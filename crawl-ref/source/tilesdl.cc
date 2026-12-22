@@ -1,5 +1,7 @@
 #include "AppHdr.h"
 
+#include <atomic> // REVIVAL: panel presentation state (below)
+
 #ifdef USE_TILE_LOCAL
 
 #include "tilesdl.h"
@@ -548,6 +550,16 @@ void TilesFramework::resize_event(int w, int h)
 
 int TilesFramework::handle_mouse(wm_mouse_event &event)
 {
+    // REVIVAL (iOS): remember whether this press lands on the pulled-up
+    // bag grid, so the bag can fold away once an item is used/selected.
+    const bool revival_press_in_bag = revival_panels_bag_open()
+        && m_active_layer == LAYER_NORMAL
+        && event.event == wm_mouse_event::PRESS
+        && event.button == wm_mouse_event::LEFT
+        && m_region_tab
+        && m_region_tab->active_tab() == TAB_ITEM
+        && m_region_tab->inside(event.px, event.py);
+
     // Note: the mouse event goes to all regions in the active layer because
     // we want to be able to start some GUI event (e.g. far viewing) and
     // stop if it moves to another region.
@@ -569,7 +581,15 @@ int TilesFramework::handle_mouse(wm_mouse_event &event)
 
     // Let regions take priority in any mouse mode.
     if (return_key)
+    {
+        // REVIVAL (iOS): the press used/selected a bag item (paging and
+        // tab switches return CK_NO_KEY, converted to 0 above, so they
+        // keep the bag up). The item action has already happened inside
+        // the region's handler; fold the bag away behind it.
+        if (revival_press_in_bag)
+            revival_close_bag();
         return return_key;
+    }
 
     // Handle "more" mode globally here, rather than duplicate across regions.
     if ((mouse_control::current_mode() == MOUSE_MODE_MORE
@@ -616,8 +636,14 @@ int TilesFramework::getch_ck()
     if (need_redraw())
         redraw();
 
+    // REVIVAL (iOS): apply any sidebar panel change the touch overlay
+    // requested (bag pull-up, stat strip expand/collapse).
+    revival_apply_panels();
+
     while (!key)
     {
+        revival_apply_panels();
+
         if (crawl_state.seen_hups)
             return ESCAPE;
 
@@ -800,6 +826,124 @@ static const int min_inv_height  = 4;
 static const int max_inv_height  = 8;
 static const int max_mon_height  = 3;
 
+// ------------------------------------------------------------------
+// REVIVAL (iOS): sidebar panel presentation state.
+//
+// Directed by Aydin's hands-on play (23 Dec 2026): the inventory bag
+// grid is too small to use comfortably and the stat panel shows far
+// more than he needs moment to moment. So on his devices the sidebar
+// becomes two pull-up panels over a compact default state:
+//
+//   * Bag: the tab region (inventory grid and friends) is collapsed
+//     to zero height until the overlay's bag button pulls it up. When
+//     up, its cells are drawn at REVIVAL_BAG_CELL_PX so items are
+//     finger-sized. Using/selecting an item folds it away again
+//     (see handle_mouse), as does a dungeon tap (overlay-side).
+//   * Stats (phone-sized screens only): the stat region collapses to
+//     a compact strip — HP, MP and status lights, the lethal facts —
+//     printed by a matching branch in output.cc's print_stats. A tap
+//     on the strip expands the full panel.
+//
+// The iOS overlay (ios_controls.mm) owns the buttons and writes this
+// state through revival_panels_set(); the writes are atomic because
+// overlay callbacks run on the UIKit thread. The game applies pending
+// changes on its own thread in getch_ck (revival_apply_panels), the
+// same context zoom_dungeon relayouts from. Presentation only: no
+// game data, saves or rules are affected.
+// ------------------------------------------------------------------
+
+static std::atomic<bool> s_revival_phone_ui{false};
+static std::atomic<bool> s_revival_bag_ui{false};
+static std::atomic<bool> s_revival_bag_open{false};
+static std::atomic<bool> s_revival_stats_open{false};
+static std::atomic<bool> s_revival_panels_dirty{false};
+
+// Tab/inventory cell size (px) while the bag is pulled up.
+static const int REVIVAL_BAG_CELL_PX = 44;
+// Compact stat strip: height in text lines (HP, MP, then up to three
+// lines of status lights) and width in characters.
+static const int REVIVAL_STRIP_LINES = 5;
+static const int REVIVAL_STRIP_CHARS = 26;
+
+void revival_panels_configure(bool phone_ui, bool bag_ui)
+{
+    s_revival_phone_ui = phone_ui;
+    s_revival_bag_ui = bag_ui;
+    s_revival_bag_open = false;
+    s_revival_stats_open = false;
+    s_revival_panels_dirty = false;
+}
+
+void revival_panels_set(bool bag_open, bool stats_open)
+{
+    if (s_revival_bag_open != bag_open || s_revival_stats_open != stats_open)
+    {
+        s_revival_bag_open = bag_open;
+        s_revival_stats_open = stats_open;
+        s_revival_panels_dirty = true;
+    }
+}
+
+bool revival_panels_bag_open()
+{
+    return s_revival_bag_ui && s_revival_bag_open;
+}
+
+bool revival_panels_stats_open()
+{
+    return s_revival_phone_ui && s_revival_stats_open;
+}
+
+int revival_tab_cell_px(int fallback)
+{
+    return revival_panels_bag_open() ? REVIVAL_BAG_CELL_PX : fallback;
+}
+
+// True when the bag UI exists and the bag is currently folded away.
+static bool _revival_bag_collapsed()
+{
+    return s_revival_bag_ui && !s_revival_bag_open;
+}
+
+bool TilesFramework::revival_stats_compact() const
+{
+    return s_revival_phone_ui && !s_revival_stats_open;
+}
+
+static int _revival_stat_lines()
+{
+    return (s_revival_phone_ui && !s_revival_stats_open)
+               ? REVIVAL_STRIP_LINES
+               : min_stat_height;
+}
+
+void TilesFramework::revival_apply_panels()
+{
+    if (!s_revival_panels_dirty)
+        return;
+    if (!m_region_tab || !m_region_stat)
+        return;
+    // Menus (CRT layer) keep their own display; the change applies
+    // when the main display is back, like a resize would.
+    if (m_active_layer != LAYER_NORMAL)
+        return;
+    s_revival_panels_dirty = false;
+    do_layout();
+    redraw_screen();
+    update_screen();
+}
+
+void TilesFramework::revival_close_bag()
+{
+    // Called on the game thread from handle_mouse, after an item in
+    // the pulled-up bag was used/selected.
+    s_revival_bag_open = false;
+    s_revival_panels_dirty = false;
+    do_layout();
+    redraw_screen();
+    update_screen();
+}
+
 static int round_up_to_multiple(int a, int b)
 {
     int m = a % b;
@@ -887,11 +1031,22 @@ void TilesFramework::do_layout()
 
         const int sidebar_min_pw = m_region_stat->grid_width_to_pixels(
                                                         Options.tile_min_stat_width_characters);
-        sidebar_pw = m_region_tab->grid_width_to_pixels(14) - 10;
-        if (sidebar_pw > m_windowsz.x / 3)
-            sidebar_pw = m_region_tab->grid_width_to_pixels(7) - 10;
-        while (sidebar_pw < sidebar_min_pw)
-            sidebar_pw += m_region_tab->grid_width_to_pixels(1);
+        // REVIVAL (iOS phone): with the bag folded away and the stat
+        // panel collapsed to its compact strip, the sidebar only has
+        // to fit the strip — hand the reclaimed width to the dungeon.
+        if (revival_stats_compact() && _revival_bag_collapsed())
+        {
+            sidebar_pw = m_region_stat->grid_width_to_pixels(
+                                                        REVIVAL_STRIP_CHARS);
+        }
+        else
+        {
+            sidebar_pw = m_region_tab->grid_width_to_pixels(14) - 10;
+            if (sidebar_pw > m_windowsz.x / 3)
+                sidebar_pw = m_region_tab->grid_width_to_pixels(7) - 10;
+            while (sidebar_pw < sidebar_min_pw)
+                sidebar_pw += m_region_tab->grid_width_to_pixels(1);
+        }
 
         // Locations in pixels. stat_x_divider is the dividing vertical line
         // between dungeon view on the left and status area on the right.
@@ -994,7 +1149,8 @@ void TilesFramework::do_layout()
         m_stat_col = m_stat_x_divider + map_stat_margin;
     m_region_stat->resize_to_fit(sidebar_pw, m_windowsz.y);
     m_region_stat->place(m_stat_col, 0, 0);
-    m_region_stat->resize(m_region_stat->mx, min_stat_height);
+    // REVIVAL: compact strip height on phones (see _revival_stat_lines).
+    m_region_stat->resize(m_region_stat->mx, _revival_stat_lines());
 
     layout_statcol();
 
@@ -1155,6 +1311,11 @@ void TilesFramework::place_tab(int idx)
     if (lines >= min_ln)
     {
         TabbedRegion* region_tab = new TabbedRegion(m_init);
+        // REVIVAL (iOS): keep a pulled-out tab on the same cell size
+        // as the tab region it came from (REVIVAL_BAG_CELL_PX while
+        // the bag is up); the placement math below uses that size.
+        region_tab->dx = m_region_tab->dx;
+        region_tab->dy = m_region_tab->dy;
         region_tab->push_tab_region(m_region_tab->get_tab_region(idx),
                                     m_region_tab->get_tab_tile(idx));
         m_tabs[idx] = region_tab;
@@ -1223,12 +1384,20 @@ void TilesFramework::layout_statcol()
     }
     else
     {
-        m_region_stat->resize(m_region_stat->mx, min_stat_height);
+        m_region_stat->resize(m_region_stat->mx, _revival_stat_lines());
 
         m_statcol_top = m_region_stat->ey;
 
         // Set the inventory region to minimal size.
         m_region_tab->set_small_layout(false, m_windowsz);
+        // REVIVAL (iOS): while the bag is pulled up, lay the tab
+        // region out with finger-sized cells (before resize_to_fit,
+        // so the column count reflects the bigger cells).
+        if (revival_panels_bag_open())
+        {
+            m_region_tab->dx = REVIVAL_BAG_CELL_PX;
+            m_region_tab->dy = REVIVAL_BAG_CELL_PX;
+        }
         m_region_tab->place(m_stat_col, m_statcol_top);
         m_region_tab->resize_to_fit(m_windowsz.x - m_region_tab->sx,
                                     m_windowsz.y - m_region_tab->sy);
@@ -1237,7 +1406,20 @@ void TilesFramework::layout_statcol()
         m_region_tab->place(m_stat_col, m_windowsz.y - m_region_tab->wy);
         m_statcol_bottom = m_region_tab->sy - m_tab_margin;
 
-        m_region_stat->resize(m_region_stat->mx, min_stat_height);
+        // REVIVAL (iOS): with the bag folded away, collapse the tab
+        // region to zero height at the bottom edge — its icons and
+        // grid all draw off-screen — and keep it collapsed through
+        // the priority loop below (no inventory growth, no pulled-out
+        // tabs; the minimap may still claim the freed column).
+        const bool revival_bag_collapsed = _revival_bag_collapsed();
+        if (revival_bag_collapsed)
+        {
+            m_region_tab->resize(m_region_tab->mx, 0);
+            m_region_tab->place(m_stat_col, m_windowsz.y);
+            m_statcol_bottom = m_windowsz.y - m_tab_margin;
+        }
+
+        m_region_stat->resize(m_region_stat->mx, _revival_stat_lines());
         m_statcol_top += m_region_stat->dy;
         bool resized_inventory = false;
 
@@ -1245,20 +1427,25 @@ void TilesFramework::layout_statcol()
         {
             if (str == "inventory")
             {
-                resize_inventory();
+                if (!revival_bag_collapsed)
+                    resize_inventory();
                 resized_inventory = true;
             }
             else if (str == "minimap" || str == "map")
             {
                 if (!resized_inventory)
                 {
-                    resize_inventory();
+                    if (!revival_bag_collapsed)
+                        resize_inventory();
                     resized_inventory = true;
                 }
                 place_minimap();
             }
             else if (!(str == "gold_turn" || str == "gold_turns")) // gold_turns no longer does anything
-                place_tab(m_region_tab->find_tab(str));
+            {
+                if (!revival_bag_collapsed)
+                    place_tab(m_region_tab->find_tab(str));
+            }
         }
         // We stretch the minimap so it is centered in the space left.
         if (m_region_map)

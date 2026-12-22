@@ -310,8 +310,11 @@ void TabbedRegion::on_resize()
         }
         else
         {
-            tab.reg->dx = tab.orig_dx;
-            tab.reg->dy = tab.orig_dy;
+            // REVIVAL (iOS): while the bag is pulled up, grid cells
+            // are drawn finger-sized (see revival_tab_cell_px in
+            // tilesdl.cc); otherwise the upstream size stands.
+            tab.reg->dx = revival_tab_cell_px(tab.orig_dx);
+            tab.reg->dy = revival_tab_cell_px(tab.orig_dy);
         }
 
         tab.reg->place(reg_sx, reg_sy);

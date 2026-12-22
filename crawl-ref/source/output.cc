@@ -65,6 +65,16 @@ static bool _is_using_small_layout()
     return false;
 }
 
+// REVIVAL (iOS phone): is the stat panel currently collapsed to its
+// compact strip (HP / MP / status lights only)? See tilesdl.cc.
+static bool _revival_stats_compact()
+{
+#ifdef USE_TILE_LOCAL
+    return tiles.revival_stats_compact();
+#endif
+    return false;
+}
+
 static string _level_description_string_hud()
 {
     const PlaceInfo& place = you.get_place_info();
@@ -661,6 +671,10 @@ void update_message_status()
 void update_turn_count()
 {
     if (crawl_state.game_is_arena())
+        return;
+
+    // REVIVAL (iOS phone): Time/Turn lives in the full panel too.
+    if (_revival_stats_compact())
         return;
 
     // Don't update turn counter when running/resting/traveling to
@@ -1559,6 +1573,41 @@ void print_stats()
         you.redraw_status_lights = true;
     }
 
+    // REVIVAL (iOS phone): compact stat strip. Only HP, MP and the
+    // status lights are printed — the strip region is a few lines
+    // tall and the full writers below would write out of bounds.
+    // Status lights stay: poisoned/frozen/confused are the facts
+    // that kill runs when missed. The redraw flags the full path
+    // would have consumed are cleared here; expanding the panel
+    // triggers a full redraw_screen, which reprints everything.
+    if (_revival_stats_compact())
+    {
+        if (you.redraw_hit_points)
+            _print_stats_hp(1, 1);
+        int status_y = 2;
+        if (!you.has_mutation(MUT_HP_CASTING))
+        {
+            if (you.redraw_magic_points)
+                _print_stats_mp(1, 2);
+            status_y = 3;
+        }
+        if (you.redraw_status_lights)
+            _print_status_lights(status_y);
+
+        you.redraw_title         = false;
+        you.redraw_stats.init(false);
+        you.redraw_armour_class  = false;
+        you.redraw_evasion       = false;
+        you.redraw_doom          = false;
+        you.redraw_contam        = false;
+        you.redraw_experience    = false;
+        you.redraw_noise         = false;
+        you.wield_change         = false;
+        you.gear_change          = false;
+        you.redraw_quiver        = false;
+        return;
+    }
+
     if (you.redraw_title)
         _redraw_title();
     if (you.redraw_hit_points)
@@ -1642,6 +1691,11 @@ void print_stats()
 
 void print_stats_level()
 {
+    // REVIVAL (iOS phone): Place: lives in the full panel, behind
+    // the tap — the compact strip is too short for this write.
+    if (_revival_stats_compact())
+        return;
+
     int ypos = 8;
     // TODO: unify this with the calculation in print_stats
     if (you.has_mutation(MUT_HP_CASTING) && !_is_using_small_layout())
@@ -1669,6 +1723,11 @@ void draw_border()
     clrscr();
 
     textcolour(Options.status_caption_colour);
+
+    // REVIVAL (iOS phone): the compact stat strip has no room for
+    // these captions, and its region is too short to take the writes.
+    if (_revival_stats_compact())
+        return;
 
     int ac_pos;
     // TODO: unify this calculation with rows_hidden in print_stats in a

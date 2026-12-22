@@ -13,10 +13,18 @@
 // (tile_viewport_scale). Called on every launch; saves are not touched.
 void RevivalWriteDeviceInit(NSString *crawlDir);
 
-// Install the touch-control overlay (scheme switcher, d-pad, swipe layer,
-// zoom and keyboard buttons) once the game's SDL window exists. The
-// overlay is installed from a helper thread; crawlDir is used for the
-// controls log file (revival-controls.log in the crawl dir).
+// Hand the device shape to the game's sidebar panel bridge (tilesdl.cc)
+// before the game starts: phone-sized screens get the compact stat
+// strip, and the bag pull-up applies on both phone and iPad. Both
+// panels start folded. Called on every launch, after
+// RevivalWriteDeviceInit.
+void RevivalConfigurePanels();
+
+// Install the touch-control overlay (settings gear, bag button, swipe
+// layer, d-pad, zoom and keyboard buttons) once the game's SDL window
+// exists. The overlay is installed from a helper thread; crawlDir is
+// used for the controls log file (revival-controls.log in the crawl
+// dir).
 void RevivalInstallControlsAsync(NSString *crawlDir);
 
 // One-shot self-verification hook. If <crawlDir>/revival-autoverify

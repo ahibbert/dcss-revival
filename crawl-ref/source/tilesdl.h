@@ -173,6 +173,14 @@ public:
     void deactivate_tab();
     void toggle_tab_icons();
 
+    // REVIVAL (iOS phone UI): sidebar panel presentation state — the
+    // bag (tab region) collapsed behind a pull-up, and the stat panel
+    // collapsed to a compact HP/MP strip. State lives in tilesdl.cc
+    // and is driven by the iOS touch overlay; see revival_panels_*.
+    bool revival_stats_compact() const;
+    void revival_apply_panels();
+    void revival_close_bag();
+
     void update_minimap(const coord_def &gc);
     void clear_minimap();
     void update_minimap_bounds();
@@ -345,6 +353,18 @@ protected:
     };
     cursor_loc m_cur_loc;
 };
+
+// REVIVAL (iOS): bridge between the iOS shim (ios_controls.mm, which
+// declares these itself — both sides are C++ in the same binary) and
+// the tiles layout. Implemented in tilesdl.cc. Presentation only: no
+// game data or rules are touched by any of this.
+void revival_panels_configure(bool phone_ui, bool bag_ui);
+void revival_panels_set(bool bag_open, bool stats_open);
+bool revival_panels_bag_open();
+bool revival_panels_stats_open();
+// Tab/inventory grid cell size to use while the bag is pulled up
+// (finger-sized), or the fallback when it is not.
+int revival_tab_cell_px(int fallback);
 
 // Main interface for tiles functions
 extern TilesFramework tiles;

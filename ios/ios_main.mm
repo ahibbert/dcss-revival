@@ -99,6 +99,11 @@ extern "C" int SDL_main(int argc, char *argv[])
         // (window size = its landscape points, phone zoom default).
         RevivalWriteDeviceInit(dest);
 
+        // Sidebar panels: tell the game this device's shape (compact
+        // stat strip on phones, bag pull-up on both) before it lays
+        // anything out. Both panels start folded.
+        RevivalConfigurePanels();
+
         // One-shot self-verification hook (see ios_controls.h). Never
         // armed in normal use; the flag file is not in the bundle.
         BOOL autoverify = RevivalConsumeAutoverify(dest);

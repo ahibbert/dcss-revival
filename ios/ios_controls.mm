@@ -29,14 +29,29 @@
 // movement commands; zoom uses the game's own Ctrl+'=' / Ctrl+'-'
 // bindings (CMD_ZOOM_IN / CMD_ZOOM_OUT in cmd-keys.h).
 //
-// A small always-visible cluster at the bottom-right switches schemes
-// (MOVE: TAP/PAD/SWIPE, persisted in NSUserDefaults), zooms (+/-), and
-// toggles the on-screen keyboard (KB). The keyboard toggle exists
-// because upstream only calls SDL_StartTextInput() on Android
-// (windowmanager-sdl.cc), so on iOS the system keyboard could never
-// appear at text prompts (name entry, search fields); with text input
-// started, the game's own SDL_TEXTINPUT path delivers typed characters
-// to those prompts.
+// A small always-visible cluster at the bottom-right zooms (+/-),
+// toggles the on-screen keyboard (KB), pulls up the bag (🎒), and
+// opens settings (⚙). The keyboard toggle exists because upstream
+// only calls SDL_StartTextInput() on Android (windowmanager-sdl.cc),
+// so on iOS the system keyboard could never appear at text prompts
+// (name entry, search fields); with text input started, the game's
+// own SDL_TEXTINPUT path delivers typed characters to those prompts.
+//
+// Scheme switching moved into the settings panel (⚙) on Aydin's
+// ruling (23 Dec 2026): SWIPE — his favourite, and the scheme his
+// hands proved — is the default, and changing scheme is a deliberate
+// settings action, not an on-screen button during play. The choice
+// still persists in NSUserDefaults.
+//
+// The bag button and the stat strip are the overlay half of the
+// sidebar panel work in tilesdl.cc (REVIVAL bridge, below): the bag
+// (tab/inventory region) is folded away until pulled up, and on
+// phone-sized screens the stat panel collapses to an HP/MP/status
+// strip that a tap expands. This file asks the game to relayout via
+// revival_panels_set() plus a wake event; the game is the source of
+// truth for panel state (it also folds the bag itself when an item
+// is used), and a sync timer mirrors the truth back into the
+// overlay's buttons.
 //
 // Every scheme switch is recorded in the device console log and in
 // revival-controls.log inside the crawl dir.
@@ -55,6 +70,31 @@
 #import "ios_controls.h"
 
 static const double kPi = 3.14159265358979323846;
+
+// REVIVAL panel bridge — implemented in tilesdl.cc in the game (same
+// binary; declared here rather than via tilesdl.h, the same way
+// ios_main.mm declares crawl_main). Presentation state for the
+// sidebar panels; the game applies changes on its own thread.
+extern void revival_panels_configure(bool phone_ui, bool bag_ui);
+extern void revival_panels_set(bool bag_open, bool stats_open);
+extern bool revival_panels_bag_open();
+extern bool revival_panels_stats_open();
+
+void RevivalConfigurePanels()
+{
+    // Landscape point height is the device's short side: phones are
+    // ~440pt, the iPad ~820. The compact stat strip is phone-only;
+    // the bag pull-up applies to both (one consistent behaviour, and
+    // the iPad's sidebar grid is still small for fingers).
+    CGRect bounds = [UIScreen mainScreen].bounds;
+    CGFloat shortSide = MIN(bounds.size.width, bounds.size.height);
+    bool phone = shortSide <= 500.0;
+    revival_panels_configure(phone, true);
+    revival_panels_set(false, false);
+    printf("REVIVAL panels: phone_ui=%s bag_ui=yes, both folded\n",
+           phone ? "yes" : "no");
+    fflush(stdout);
+}
 
 // The phone zoom default: upstream renders dungeon tiles at
 // tile_cell_pixels * tile_viewport_scale, but on a 440pt-tall phone
@@ -148,6 +188,23 @@ static void RevivalPushTap(int x, int y)
         u.button.y = y;
         SDL_PushEvent(&u);
     }).detach();
+}
+
+// Defined with the controls below: called when the swipe layer is
+// about to forward a tap as a click. Returns YES if a sidebar panel
+// was pulled up and has just been folded away — the tap is then
+// swallowed rather than forwarded (first tap dismisses).
+static BOOL RevivalDungeonTap();
+
+// A bare motion event, to wake the game loop so it applies a pending
+// panel change promptly (getch_ck applies it at its loop head).
+static void RevivalWakeGame()
+{
+    SDL_Event m{};
+    m.type = SDL_MOUSEMOTION;
+    m.motion.x = 120;
+    m.motion.y = 120;
+    SDL_PushEvent(&m);
 }
 
 // Direction sectors, clockwise from East in screen coordinates (y down):
@@ -251,6 +308,10 @@ static void RevivalLogControls(NSString *line)
     _tracking = NO;
     if (!_moved && [event timestamp] - _start < 0.35)
     {
+        // If a sidebar panel is pulled up, the tap just folds it
+        // away instead of reaching the dungeon.
+        if (RevivalDungeonTap())
+            return;
         UITouch *t = [touches anyObject];
         CGPoint p = [t locationInView:self];
         RevivalPushTap((int)lrint(p.x), (int)lrint(p.y));
@@ -266,11 +327,21 @@ static void RevivalLogControls(NSString *line)
 @interface RevivalControls : NSObject
 @property (nonatomic, strong) RevivalPassthroughView *pad;
 @property (nonatomic, strong) RevivalSwipeView *swipe;
-@property (nonatomic, strong) UIButton *modeButton;
 @property (nonatomic, strong) UIButton *kbButton;
+@property (nonatomic, strong) UIButton *bagButton;
+@property (nonatomic, strong) UIButton *gearButton;
+@property (nonatomic, strong) UIButton *stripButton;   // phone only
+@property (nonatomic, strong) UIButton *dismissButton; // panel catcher
+@property (nonatomic, strong) UIView *settingsDim;
+@property (nonatomic, strong) UIView *settingsCard;
+@property (nonatomic, strong) NSMutableArray<UIButton *> *schemeButtons;
 @property (nonatomic, assign) NSInteger mode; // 0 TAP, 1 PAD, 2 SWIPE
 @property (nonatomic, assign) BOOL kbOn;
+@property (nonatomic, assign) BOOL bagOpen;    // overlay mirror of game truth
+@property (nonatomic, assign) BOOL statsOpen;  // overlay mirror of game truth
+@property (nonatomic, assign) BOOL phoneUI;
 - (instancetype)initWithWindow:(UIWindow *)window;
+- (BOOL)dungeonTapped; // folds any open panel; YES if one was open
 @end
 
 static std::atomic<bool> gPadActive{false};
@@ -302,43 +373,94 @@ static SDL_Keycode gPadKey = SDLK_UNKNOWN;
     CGFloat W = bounds.size.width;
     CGFloat H = bounds.size.height;
 
-    _mode = [[NSUserDefaults standardUserDefaults] integerForKey:kModeKey];
-    if (_mode < 0 || _mode > 2)
-        _mode = 0;
+    NSUserDefaults *defaults = [NSUserDefaults standardUserDefaults];
+    // One-time migration (Aydin's ruling, 23 Dec 2026): SWIPE becomes
+    // the default scheme. Existing installs may hold his earlier
+    // TAP/PAD experiments, so the first launch of this build sets
+    // SWIPE outright; after that, whatever the settings panel last
+    // chose persists as before.
+    if ([defaults objectForKey:@"RevivalSwipeDefaultV1"] == nil)
+    {
+        _mode = 2;
+        [defaults setInteger:2 forKey:kModeKey];
+        [defaults setBool:YES forKey:@"RevivalSwipeDefaultV1"];
+        [defaults synchronize];
+        RevivalLogControls(@"mode default migrated to SWIPE (ruling 23 Dec)");
+    }
+    else
+    {
+        _mode = [defaults integerForKey:kModeKey];
+        if (_mode < 0 || _mode > 2)
+            _mode = 2;
+    }
 
-    // Bottom-right cluster: [zoom-] [zoom+] [KB] [MOVE: ...]
+    _phoneUI = (MIN(W, H) <= 500.0);
+
+    // Bottom-right cluster, right to left: [⚙] [🎒] [KB] [-] [+].
+    // The MOVE: cycling button is gone — scheme lives in settings.
     CGFloat y = H - 34 - 10;
-    _modeButton = [RevivalControls clusterButton:@"MOVE: TAP"];
-    _modeButton.frame = CGRectMake(W - 104 - 10, y, 104, 34);
-    _modeButton.autoresizingMask = UIViewAutoresizingFlexibleLeftMargin
-                                 | UIViewAutoresizingFlexibleTopMargin;
-    [_modeButton addTarget:self action:@selector(cycleMode)
-          forControlEvents:UIControlEventTouchUpInside];
-    [window addSubview:_modeButton];
+    CGFloat x = W - 10;
 
+    x -= 44;
+    _gearButton = [RevivalControls clusterButton:@"⚙"];
+    _gearButton.frame = CGRectMake(x, y, 44, 34);
+    _gearButton.titleLabel.font = [UIFont systemFontOfSize:17];
+    _gearButton.autoresizingMask = UIViewAutoresizingFlexibleLeftMargin
+                                 | UIViewAutoresizingFlexibleTopMargin;
+    [_gearButton addTarget:self action:@selector(toggleSettings)
+          forControlEvents:UIControlEventTouchUpInside];
+    [window addSubview:_gearButton];
+
+    x -= 6 + 44;
+    _bagButton = [RevivalControls clusterButton:@"🎒"];
+    _bagButton.frame = CGRectMake(x, y, 44, 34);
+    _bagButton.titleLabel.font = [UIFont systemFontOfSize:17];
+    _bagButton.autoresizingMask = UIViewAutoresizingFlexibleLeftMargin
+                                | UIViewAutoresizingFlexibleTopMargin;
+    [_bagButton addTarget:self action:@selector(toggleBag)
+        forControlEvents:UIControlEventTouchUpInside];
+    [window addSubview:_bagButton];
+
+    x -= 6 + 40;
     _kbButton = [RevivalControls clusterButton:@"KB"];
-    _kbButton.frame = CGRectMake(W - 104 - 10 - 6 - 40, y, 40, 34);
+    _kbButton.frame = CGRectMake(x, y, 40, 34);
     _kbButton.autoresizingMask = UIViewAutoresizingFlexibleLeftMargin
                                | UIViewAutoresizingFlexibleTopMargin;
     [_kbButton addTarget:self action:@selector(toggleKeyboard)
         forControlEvents:UIControlEventTouchUpInside];
     [window addSubview:_kbButton];
 
+    x -= 6 + 34;
     UIButton *zoomOut = [RevivalControls clusterButton:@"-"];
-    zoomOut.frame = CGRectMake(W - 104 - 10 - 6 - 40 - 6 - 34, y, 34, 34);
+    zoomOut.frame = CGRectMake(x, y, 34, 34);
     zoomOut.autoresizingMask = UIViewAutoresizingFlexibleLeftMargin
                              | UIViewAutoresizingFlexibleTopMargin;
     [zoomOut addTarget:self action:@selector(zoomOut)
         forControlEvents:UIControlEventTouchUpInside];
     [window addSubview:zoomOut];
 
+    x -= 6 + 34;
     UIButton *zoomIn = [RevivalControls clusterButton:@"+"];
-    zoomIn.frame = CGRectMake(zoomOut.frame.origin.x - 6 - 34, y, 34, 34);
+    zoomIn.frame = CGRectMake(x, y, 34, 34);
     zoomIn.autoresizingMask = UIViewAutoresizingFlexibleLeftMargin
                             | UIViewAutoresizingFlexibleTopMargin;
     [zoomIn addTarget:self action:@selector(zoomIn)
         forControlEvents:UIControlEventTouchUpInside];
     [window addSubview:zoomIn];
+
+    // Panel catcher: while the bag or the full stat panel is up, the
+    // first tap on the dungeon side folds them away (and is
+    // swallowed). Sits below the pad, so pad steps in PAD mode keep
+    // working with a panel open; hidden whenever no panel is open.
+    // (In SWIPE mode the swipe layer above it handles taps itself —
+    // see RevivalDungeonTap.)
+    _dismissButton = [UIButton buttonWithType:UIButtonTypeCustom];
+    _dismissButton.frame = CGRectMake(0, 0, W * 0.64, H);
+    _dismissButton.backgroundColor = [UIColor clearColor];
+    _dismissButton.hidden = YES;
+    [_dismissButton addTarget:self action:@selector(dismissPressed)
+        forControlEvents:UIControlEventTouchDown];
+    [window addSubview:_dismissButton];
 
     // D-pad: 3x3 grid, bottom-left, gaps pass touches through.
     const CGFloat cell = 56, gap = 5, padSize = 3 * cell + 2 * gap;
@@ -391,8 +513,235 @@ static SDL_Keycode gPadKey = SDLK_UNKNOWN;
     _swipe.autoresizingMask = UIViewAutoresizingFlexibleHeight;
     [window addSubview:_swipe];
 
+    // Stat strip tap target (phone only): a transparent button over
+    // the top-right sidebar. It toggles the compact strip <-> full
+    // panel; its height follows the state (strip vs full panel) in
+    // syncPanelUI. Sits above the game's own sidebar touches.
+    if (_phoneUI)
+    {
+        _stripButton = [UIButton buttonWithType:UIButtonTypeCustom];
+        _stripButton.frame = CGRectMake(W * 0.64, 0, W * 0.36, H * 0.30);
+        _stripButton.backgroundColor = [UIColor clearColor];
+        [_stripButton addTarget:self action:@selector(toggleStats)
+            forControlEvents:UIControlEventTouchUpInside];
+        [window addSubview:_stripButton];
+    }
+
+    [self buildSettingsPanelInWindow:window];
+
+    // The game is the source of truth for panel state (it folds the
+    // bag itself when an item is used); mirror it back into the
+    // overlay a few times a second.
+    [NSTimer scheduledTimerWithTimeInterval:0.4
+                                     target:self
+                                   selector:@selector(syncFromGame)
+                                   userInfo:nil
+                                    repeats:YES];
+
     [self applyMode];
+    [self syncPanelUI];
     return self;
+}
+
+// ------------------------------------------------------- settings panel --
+
+- (void)buildSettingsPanelInWindow:(UIWindow *)window
+{
+    CGRect bounds = window.bounds;
+    CGFloat W = bounds.size.width;
+    CGFloat H = bounds.size.height;
+
+    _settingsDim = [[UIView alloc] initWithFrame:bounds];
+    _settingsDim.backgroundColor = [[UIColor blackColor]
+                                    colorWithAlphaComponent:0.55];
+    _settingsDim.hidden = YES;
+    [window addSubview:_settingsDim];
+    UIButton *dimTap = [UIButton buttonWithType:UIButtonTypeCustom];
+    dimTap.frame = bounds;
+    [dimTap addTarget:self action:@selector(closeSettings)
+        forControlEvents:UIControlEventTouchUpInside];
+    [_settingsDim addSubview:dimTap];
+
+    const CGFloat cardW = 340, cardH = 224;
+    _settingsCard = [[UIView alloc]
+        initWithFrame:CGRectMake((W - cardW) / 2, (H - cardH) / 2,
+                                 cardW, cardH)];
+    _settingsCard.backgroundColor = [UIColor colorWithWhite:0.10 alpha:0.97];
+    _settingsCard.layer.cornerRadius = 14;
+    _settingsCard.layer.borderWidth = 1;
+    _settingsCard.layer.borderColor = [[UIColor whiteColor]
+                                       colorWithAlphaComponent:0.25].CGColor;
+    _settingsCard.hidden = YES;
+    [window addSubview:_settingsCard];
+
+    UILabel *title = [[UILabel alloc]
+        initWithFrame:CGRectMake(0, 14, cardW, 22)];
+    title.text = @"Movement controls";
+    title.textColor = [UIColor whiteColor];
+    title.font = [UIFont systemFontOfSize:16 weight:UIFontWeightSemibold];
+    title.textAlignment = NSTextAlignmentCenter;
+    [_settingsCard addSubview:title];
+
+    UILabel *note = [[UILabel alloc]
+        initWithFrame:CGRectMake(16, 38, cardW - 32, 30)];
+    note.text = @"How Spike takes his steps. Swipe is the default — "
+                @"change it here any time.";
+    note.textColor = [[UIColor whiteColor] colorWithAlphaComponent:0.65];
+    note.font = [UIFont systemFontOfSize:11];
+    note.textAlignment = NSTextAlignmentCenter;
+    note.numberOfLines = 2;
+    [_settingsCard addSubview:note];
+
+    static NSString *const kNames[3] = { @"Tap", @"Pad", @"Swipe" };
+    _schemeButtons = [NSMutableArray array];
+    const CGFloat bw = 96, bh = 52, gap = 10;
+    CGFloat startX = (cardW - (3 * bw + 2 * gap)) / 2;
+    for (int i = 0; i < 3; i++)
+    {
+        UIButton *b = [UIButton buttonWithType:UIButtonTypeCustom];
+        b.frame = CGRectMake(startX + i * (bw + gap), 78, bw, bh);
+        [b setTitle:kNames[i] forState:UIControlStateNormal];
+        [b setTitleColor:[UIColor whiteColor] forState:UIControlStateNormal];
+        b.titleLabel.font = [UIFont systemFontOfSize:15
+                                             weight:UIFontWeightSemibold];
+        b.layer.cornerRadius = 10;
+        b.layer.borderWidth = 1;
+        b.tag = i;
+        [b addTarget:self action:@selector(schemeChosen:)
+            forControlEvents:UIControlEventTouchUpInside];
+        [_settingsCard addSubview:b];
+        [_schemeButtons addObject:b];
+    }
+
+    UIButton *done = [UIButton buttonWithType:UIButtonTypeCustom];
+    done.frame = CGRectMake(16, cardH - 56, cardW - 32, 42);
+    done.backgroundColor = [[UIColor whiteColor] colorWithAlphaComponent:0.12];
+    [done setTitle:@"Done" forState:UIControlStateNormal];
+    [done setTitleColor:[UIColor whiteColor] forState:UIControlStateNormal];
+    done.titleLabel.font = [UIFont systemFontOfSize:15
+                                            weight:UIFontWeightSemibold];
+    done.layer.cornerRadius = 10;
+    [done addTarget:self action:@selector(closeSettings)
+        forControlEvents:UIControlEventTouchUpInside];
+    [_settingsCard addSubview:done];
+
+    [self refreshSchemeHighlight];
+}
+
+- (void)refreshSchemeHighlight
+{
+    for (UIButton *b in _schemeButtons)
+    {
+        BOOL selected = (b.tag == _mode);
+        b.backgroundColor = [[UIColor whiteColor]
+            colorWithAlphaComponent:selected ? 0.22 : 0.07];
+        b.layer.borderColor = [[UIColor whiteColor]
+            colorWithAlphaComponent:selected ? 0.95 : 0.30].CGColor;
+    }
+}
+
+- (void)toggleSettings
+{
+    BOOL show = _settingsCard.hidden;
+    _settingsDim.hidden = !show;
+    _settingsCard.hidden = !show;
+    if (show)
+        [self refreshSchemeHighlight];
+    RevivalLogControls(show ? @"settings open" : @"settings closed");
+}
+
+- (void)closeSettings
+{
+    _settingsDim.hidden = YES;
+    _settingsCard.hidden = YES;
+}
+
+- (void)schemeChosen:(UIButton *)sender
+{
+    [self setMode:sender.tag];
+    [self closeSettings];
+}
+
+- (void)setMode:(NSInteger)mode
+{
+    if (mode < 0 || mode > 2)
+        mode = 2;
+    _mode = mode;
+    [[NSUserDefaults standardUserDefaults] setInteger:_mode forKey:kModeKey];
+    [self applyMode];
+    [self refreshSchemeHighlight];
+}
+
+// ------------------------------------------------------------ panels --
+
+- (void)pushPanelState
+{
+    revival_panels_set(_bagOpen, _statsOpen);
+    RevivalWakeGame();
+}
+
+- (void)syncPanelUI
+{
+    _bagButton.layer.borderColor = [[UIColor whiteColor]
+        colorWithAlphaComponent:_bagOpen ? 0.95 : 0.35].CGColor;
+    _bagButton.backgroundColor = [[UIColor blackColor]
+        colorWithAlphaComponent:_bagOpen ? 0.70 : 0.45];
+    _dismissButton.hidden = !(_bagOpen || _statsOpen);
+    if (_stripButton)
+    {
+        CGRect f = _stripButton.frame;
+        CGFloat H = _stripButton.superview.bounds.size.height;
+        f.size.height = H * (_statsOpen ? 0.52 : 0.30);
+        _stripButton.frame = f;
+    }
+}
+
+- (void)syncFromGame
+{
+    BOOL bag = revival_panels_bag_open();
+    BOOL stats = revival_panels_stats_open();
+    if (bag != _bagOpen || stats != _statsOpen)
+    {
+        _bagOpen = bag;
+        _statsOpen = stats;
+        [self syncPanelUI];
+        RevivalLogControls([NSString stringWithFormat:
+            @"panels synced from game: bag=%s stats=%s",
+            bag ? "open" : "shut", stats ? "full" : "strip"]);
+    }
+}
+
+- (void)toggleBag
+{
+    _bagOpen = !_bagOpen;
+    [self pushPanelState];
+    [self syncPanelUI];
+    RevivalLogControls(_bagOpen ? @"bag pulled up" : @"bag folded away");
+}
+
+- (void)toggleStats
+{
+    _statsOpen = !_statsOpen;
+    [self pushPanelState];
+    [self syncPanelUI];
+    RevivalLogControls(_statsOpen ? @"stats expanded" : @"stats strip");
+}
+
+- (BOOL)dungeonTapped
+{
+    if (!_bagOpen && !_statsOpen)
+        return NO;
+    _bagOpen = NO;
+    _statsOpen = NO;
+    [self pushPanelState];
+    [self syncPanelUI];
+    RevivalLogControls(@"panels folded by dungeon tap");
+    return YES;
+}
+
+- (void)dismissPressed
+{
+    [self dungeonTapped];
 }
 
 - (void)applyMode
@@ -400,17 +749,7 @@ static SDL_Keycode gPadKey = SDLK_UNKNOWN;
     static NSString *const kNames[3] = { @"TAP", @"PAD", @"SWIPE" };
     _pad.hidden = (_mode != 1);
     _swipe.hidden = (_mode != 2);
-    [_modeButton setTitle:[NSString stringWithFormat:@"MOVE: %@",
-                           kNames[_mode]]
-                 forState:UIControlStateNormal];
     RevivalLogControls([NSString stringWithFormat:@"mode=%@", kNames[_mode]]);
-}
-
-- (void)cycleMode
-{
-    _mode = (_mode + 1) % 3;
-    [[NSUserDefaults standardUserDefaults] setInteger:_mode forKey:kModeKey];
-    [self applyMode];
 }
 
 - (void)zoomIn
@@ -465,6 +804,12 @@ static SDL_Keycode gPadKey = SDLK_UNKNOWN;
 @end
 
 static RevivalControls *gControls = nil;
+
+// Swipe-layer tap hook (declared near the top of this file).
+static BOOL RevivalDungeonTap()
+{
+    return gControls ? [gControls dungeonTapped] : NO;
+}
 
 void RevivalInstallControlsAsync(NSString *crawlDir)
 {

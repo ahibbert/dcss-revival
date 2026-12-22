@@ -260,3 +260,111 @@ check (devices were locked this run; see below).
 - `ios/ios_main.mm` — calls the above; autoverify character args.
 - `ios/init.txt` — fallback template with the zoom default.
 - `ios/build-game-ios.sh` — compiles ios_controls.mm.
+
+## Follow-up build — swipe default + settings, bag pull-up, compact stat strip (23 Dec 2026)
+
+Three rulings from Aydin's hands-on play of the v1-remainder build
+(86ad4e16a2) — which also closes that build's "installed but
+unproven" gap: he launched it himself, played Spike, and reported
+back within the hour.
+
+1. **"Swipe to move is great let's set that as default and hide
+   changing it into a settings"** (04:59). SWIPE is now the default.
+   A one-time migration (`RevivalSwipeDefaultV1`) sets the persisted
+   scheme to SWIPE on first launch of this build — verified in the
+   iPhone's own controls log ("mode default migrated to SWIPE",
+   then "mode=SWIPE") — so his existing installs come up in SWIPE,
+   not just fresh ones. Later settings choices persist as before.
+   The MOVE: cycling button is gone from the overlay cluster;
+   scheme selection (Tap / Pad / Swipe, current one highlighted)
+   lives in a settings panel behind a new ⚙ gear button.
+2. **Bag pull-up** (05:00: "do you think we could make it hidden
+   unless you pull it up? Like a bag icon"). The tab/inventory
+   region is collapsed to zero height by default; a 🎒 button in
+   the cluster pulls it up with finger-sized 44pt cells. It folds
+   away on a second tap, on tapping the dungeon, and — game-side,
+   in `TilesFramework::handle_mouse` — after an item in the grid is
+   used/selected (paging and tab switches return CK_NO_KEY and
+   deliberately keep it up). Presentation only; upstream inventory
+   behaviour untouched. **iPad decision: same toggle** — one
+   consistent behaviour, the iPad grid is still small for fingers,
+   and the freed column goes to the dungeon/minimap exactly as on
+   the phone.
+3. **Compact stat strip** (05:01: "Does all the stuff in the top
+   right need to be visible all the time too? Other than health and
+   mana?"). On phone-sized screens (landscape height <= 500pt) the
+   stat region collapses to a 5-line, 26-character strip: HP, MP,
+   and status lights — the safety exception is deliberate: poisoned,
+   frozen, confused etc. stay visible because those are the facts
+   that kill runs when missed. Everything else (Str/Int/Dex,
+   AC/EV/SH, XL/Next, Place, Noise, Time, quivered) sits behind a
+   tap on the strip (a transparent overlay button over the sidebar);
+   tap again or tap the dungeon to collapse. iPad keeps the full
+   panel always (plenty of room; no strip button).
+
+### How it works
+
+- A small bridge in tilesdl.cc holds the panel state
+  (`std::atomic<bool>`: phone_ui, bag_ui, bag_open, stats_open,
+  panels_dirty), written by the overlay via
+  `revival_panels_set()` and applied on the game thread at the head
+  of `getch_ck` (`revival_apply_panels` → do_layout + redraw, the
+  same pattern as zoom). The overlay wakes the loop with a motion
+  event after each change, and a 0.4s timer mirrors game truth back
+  into the overlay (the game folds the bag itself on item use).
+  `kDataVersion` is unchanged — Spike's save survives.
+- The collapsed bag is a zero-height tab region placed at the
+  window's bottom edge; the layout priority loop skips
+  `resize_inventory()`/`place_tab()` while collapsed (the minimap
+  may still claim the freed column — upstream behaviour). While
+  the bag is up, `layout_statcol` lays the tab region out at 44pt
+  cells and `TabbedRegion::on_resize` applies the same size to the
+  child grids via `revival_tab_cell_px()`.
+- The compact strip is a matching branch in output.cc's
+  `print_stats()` (HP at line 1, MP at line 2, status lights from
+  line 3). Three upstream writers that bypass print_stats —
+  `draw_border()`, `print_stats_level()`, `update_turn_count()` —
+  early-return while compact: TextRegion does not clip safely
+  (writes past the region height corrupt the heap in release
+  builds), so the guards are load-bearing, not tidy-ups.
+- Overlay cluster is now, right to left: ⚙ settings, 🎒 bag, KB,
+  −, +. A transparent "dismiss" catcher covers the dungeon side
+  while a panel is up (below the d-pad, so pad steps still work
+  with a panel open in PAD mode; in SWIPE mode the swipe layer's
+  tap-forwarding checks `RevivalDungeonTap()` first and swallows
+  the tap that folds the panels).
+
+### Verified
+
+- Clean build (0 errors); codesign OK; **installed on BOTH devices**
+  (INSTALL_EXIT=0, sign run 05:24–05:32). iPhone console confirms:
+  `REVIVAL panels: phone_ui=yes bag_ui=yes, both folded`,
+  `mode default migrated to SWIPE (ruling 23 Dec)`, `mode=SWIPE`.
+  The device-side controls log shows the same, and incidentally
+  Aydin's own scheme history from his play session (PAD, then
+  SWIPE, in the minutes before his ruling).
+- iPad installed; its launch produced no console lines (locked, as
+  in previous rounds) — first foreground launch will print
+  `phone_ui=no` and keep the full stat panel.
+- **Not yet visually verified:** an autoverify dungeon screenshot
+  was attempted at 05:34 but Aydin was awake and using the phone
+  (TikTok in front) — the attempt was abandoned rather than fight
+  him for the screen. The strip/bag states have not yet rendered
+  in a captured frame; the layout paths ran at both install
+  launches (title screen) without issue, and the compact
+  print_stats branch first runs when he next enters the dungeon.
+  His hands-on pass is the real check, as with the schemes.
+
+### Files changed
+
+- `crawl-ref/source/tilesdl.h`, `tilesdl.cc` — panel bridge,
+  layout changes, bag auto-close, place_tab cell consistency.
+- `crawl-ref/source/output.cc` — compact print_stats branch +
+  three writer guards.
+- `crawl-ref/source/tilereg-tab.cc` — child grid cell override
+  while the bag is up.
+- `ios/ios_controls.h`, `ios_controls.mm` — SWIPE default +
+  migration, settings panel, bag/strip/dismiss overlay pieces,
+  `RevivalConfigurePanels()`.
+- `ios/ios_main.mm` — calls `RevivalConfigurePanels()` before the
+  game starts.
