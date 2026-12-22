@@ -382,12 +382,14 @@ void OGLStateManager::reset_view_for_resize(const coord_def &m_windowsz,
     glLoadIdentity();
 
     // For ease, vertex positions are pixel positions.
+    // glOrthox (the ES 1.0 fixed-point entry point) interprets its
+    // arguments as GLfixed, so the plain pixel values used here
+    // collapse the frustum to a sliver at the origin and clip away
+    // every draw. Upstream's non-Android GLES branch is a leftover
+    // from ES 1.0 fixed-point hardware; ES 1.1 provides glOrthof,
+    // which is what Android already used. Use it for all GLES.
 #ifdef USE_GLES
-# ifdef __ANDROID__
     glOrthof(0, m_windowsz.x, m_windowsz.y, 0, -1000, 1000);
-# else
-    glOrthox(0, m_windowsz.x, m_windowsz.y, 0, -1000, 1000);
-# endif
 #else
     glOrtho(0, m_windowsz.x, m_windowsz.y, 0, -1000, 1000);
 #endif
@@ -423,7 +425,13 @@ void OGLStateManager::load_texture(unsigned char *pixels, unsigned int width,
                                    int xoffset, int yoffset)
 {
     // Assumptions...
-#ifdef __ANDROID__
+    // Desktop GL accepts a component count (4) as the internalformat
+    // for glTexImage2D; OpenGL ES rejects that with
+    // GL_INVALID_OPERATION and the texture upload silently fails.
+    // Upstream only ever ran the GLES path on Android; iOS is the
+    // second GLES platform, so key the format choice on USE_GLES
+    // rather than __ANDROID__.
+#ifdef USE_GLES
     const GLenum bpp = GL_RGBA;
 #else
     const unsigned int bpp = 4;

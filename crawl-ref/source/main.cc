@@ -2363,7 +2363,10 @@ void process_command(command_type cmd, command_type prev_cmd)
 #endif
         break;
 
-#ifdef TARGET_OS_MACOSX
+#if defined(TARGET_OS_OSX) && TARGET_OS_OSX
+    // (Stone Soup Revival: was `#ifdef TARGET_OS_MACOSX`, which is also
+    // true on iOS where system() is unavailable; TARGET_OS_OSX is the
+    // macOS-only condition this Finder-reveal branch actually means.)
     case CMD_REVEAL_OPTIONS:
         // TODO: implement for other OSs
         // TODO: add a way of triggering this from the main menu
