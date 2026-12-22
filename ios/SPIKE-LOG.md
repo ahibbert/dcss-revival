@@ -137,3 +137,126 @@ in the v1 remainder when it is next unlocked.
   persistence.
 - Non-fatal console noise: SDL's indirect-input hint warning and two
   "Unbalanced calls to begin/end appearance transitions" warnings.
+
+## v1 remainder — zoom + control-scheme comparison — 23 Dec 2026
+
+Direction from Aydin's hands-on play of the spike build (04:35 AEDT, his
+screenshot: Spike in Dungeon:1 after killing an endoplasm):
+
+1. "Definitely needs to be zoomed in a bit more."
+2. Tap-to-move is "kinda annoying / clunky" — build alternative control
+   schemes side by side for comparison: (a) tap baseline, (b) a native
+   transparent d-pad (his example), (c) swipe-to-move per direction
+   (specified by Aydin at 04:39: "swipe to move per direction which I
+   think could also be good for mobile", 8-way).
+3. Plus the standing remainder items: per-device window sizing,
+   on-screen keyboard story, iPad launch check.
+
+Run direct on the mini per Aydin's earlier ruling (no queue).
+
+### Zoom
+
+Root cause of the small tiles: upstream `do_layout()` in tilesdl.cc
+shrinks the dungeon tile size until the full LOS diameter (17 cells)
+fits the window height. On the phone's 440pt-tall window that forces
+~26pt tiles no matter what `tile_cell_pixels` says, and
+`zoom_dungeon()`'s own cap (window height / cell / 17 ≈ 0.8) makes
+zoom-IN mathematically impossible on the phone.
+
+Fix, in two parts:
+
+- **Default:** the shipped/shim-generated init sets
+  `tile_viewport_scale = 1.3` → dungeon tiles render at 32 × 1.3 ≈ 41pt
+  (vs ~26pt), at the cost of seeing ~10 rows / ~13 columns of the LOS
+  instead of all 17 — the trade Aydin asked for ("zoomed in a bit
+  more", "less empty black").
+- **Upstream patch #4 (tilesdl.cc, marked REVIVAL):** the three
+  shrink-to-fit clamps in `do_layout()` now apply only when
+  `scale <= 1.0` (an explicitly set zoom is respected; default
+  behaviour is byte-for-byte upstream), and `zoom_dungeon()`'s cap is
+  the larger of the LOS-fit value and a 6-visible-rows floor, so the
+  zoom keys actually work on short screens.
+- **Adjustable:** + / − buttons in the overlay cluster inject the
+  game's own zoom bindings (Ctrl+'=' / Ctrl+'−', cmd-keys.h
+  CMD_ZOOM_IN/OUT), 0.1 steps, session-only (upstream does not persist
+  the scale).
+
+### Control schemes (one build, switchable in-game)
+
+All in the new `ios/ios_controls.{h,mm}`; `ios_main.mm` only calls it.
+Everything drives the game by pushing SDL events — the same path a
+keyboard/mouse takes (windowmanager-sdl.cc translates SDLK_KP_1..9 to
+CK_NUMPAD_*, the standard numpad movement commands). A small cluster
+at the bottom-right — [+][−][KB][MOVE: …] — switches schemes; the
+choice persists in NSUserDefaults and every switch is written to the
+device console and to `revival-controls.log` in the crawl dir.
+
+- **TAP** — baseline. No overlays; upstream tap-to-move/pathfinding
+  untouched.
+- **PAD** — 3×3 grid of semi-transparent UIKit buttons, bottom-left,
+  gaps pass touches through to the game. 8 directions + centre =
+  wait (KP_5). Press injects the key; holding repeats (380ms delay,
+  then every 130ms), like holding a movement key on desktop.
+- **SWIPE** — Aydin's spec. A transparent touch layer over the left
+  64% of the screen (dungeon side; the stats/inventory sidebar keeps
+  real touches). Each ~30pt of finger travel injects one step in the
+  travel direction (8-way quantised), re-anchoring after each step,
+  so a long swipe chains steps. **Design call on hold-repeat: none.**
+  A stationary held finger never moves the character — in DCSS an
+  unintended step can be fatal, so steps cost deliberate travel. A
+  quick tap (<0.35s, no travel) is forwarded as a synthetic mouse
+  click, so tap-to-move, targeting and menu taps still work in
+  SWIPE mode.
+
+### Per-device window sizing
+
+The spike's init.txt hardcoded the iPhone 16 Pro Max's 956×440. The
+shim now regenerates the crawl dir's init.txt on every launch
+(`RevivalWriteDeviceInit`): tile_window_width/height = the running
+device's landscape points (iPhone 956×440, iPad Air 1180×820), plus
+tile_cell_pixels 32 and the 1.3 zoom default. Saves are not touched;
+the data-version copy logic is unchanged (no marker bump, so Spike's
+save survives).
+
+### On-screen keyboard
+
+Upstream calls `SDL_StartTextInput()` only `#ifdef __ANDROID__`
+(windowmanager-sdl.cc), so on iOS the system keyboard could never
+appear and SDL_TEXTINPUT events were never generated — name entry and
+search fields were dead ends. The cluster's **KB** button toggles
+SDL_StartTextInput/StopTextInput; the game's own TEXTINPUT handling
+(windowmanager-sdl.cc `send_textinput`) then delivers typed characters
+to prompts — code-verified. On-device typing still needs a hands-on
+check (devices were locked this run; see below).
+
+### Verification status — read this before claiming more
+
+- **Verified:** clean build (0 errors) with the patch and the new
+  controls file; codesign OK; **installed on BOTH devices**
+  (INSTALL_EXIT=0 for iPhone 16 Pro Max and iPad Air M3).
+- **Not yet verified — both devices were locked.** Aydin unplugged the
+  phone at ~04:32 and went to sleep; every launch attempt this run
+  was refused by the OS ("device was not, or could not be,
+  unlocked"). So: first launch of this build, the zoomed rendering,
+  all three schemes, and the iPad launch check are all still
+  UNPROVEN on device. The install is on both home screens ready for
+  his hands-on comparison.
+- **Ready-made verification for the next device session:** copy a
+  file containing `armed-v2` to `Documents/StoneSoupRevival/
+  revival-autoverify` in the app container, then launch. The shim
+  consumes it (one-shot), starts Spike (Minotaur Fighter, creation
+  args), and drives title → menu → dungeon → KP_6/KP_8 steps through
+  the same injection the PAD/SWIPE schemes use; a screenshot then
+  shows the zoomed dungeon and the movement results in the message
+  log. (A stray `revival-autoverify` file containing "test-flag" sits
+  in the iPhone container from route-testing the copy; the shim will
+  consume and ignore it on next launch — harmless.)
+
+### Files changed
+
+- `crawl-ref/source/tilesdl.cc` — patch #4 (REVIVAL, zoom clamps).
+- `ios/ios_controls.h`, `ios/ios_controls.mm` — new: init generation,
+  control schemes, keyboard toggle, autoverify hook.
+- `ios/ios_main.mm` — calls the above; autoverify character args.
+- `ios/init.txt` — fallback template with the zoom default.
+- `ios/build-game-ios.sh` — compiles ios_controls.mm.

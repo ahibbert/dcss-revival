@@ -77,6 +77,10 @@ echo "== compile iOS entry shim =="
 clang++ -target arm64-apple-ios17.0 -isysroot "$SDK" -std=c++14 -O2 \
   $INCLUDES -c "$IOSDIR/ios_main.mm" -o "$OBJ/ios_main.o"
 
+echo "== compile iOS touch controls =="
+clang++ -target arm64-apple-ios17.0 -isysroot "$SDK" -std=c++14 -O2 \
+  $INCLUDES -c "$IOSDIR/ios_controls.mm" -o "$OBJ/ios_controls.o"
+
 echo "== link =="
 clang++ -target arm64-apple-ios17.0 -isysroot "$SDK" -O2 \
   "$OBJ"/*.o \

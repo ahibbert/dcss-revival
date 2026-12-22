@@ -18,6 +18,8 @@
 
 #include <SDL.h>
 
+#import "ios_controls.h"
+
 #include <cerrno>
 #include <chrono>
 #include <cstdio>
@@ -93,6 +95,14 @@ extern "C" int SDL_main(int argc, char *argv[])
                         error:nil];
         }
 
+        // v1 remainder: regenerate the init file for THIS device
+        // (window size = its landscape points, phone zoom default).
+        RevivalWriteDeviceInit(dest);
+
+        // One-shot self-verification hook (see ios_controls.h). Never
+        // armed in normal use; the flag file is not in the bundle.
+        BOOL autoverify = RevivalConsumeAutoverify(dest);
+
         // The GL wrapper drives the OpenGL ES 1.x fixed-function
         // pipeline. Upstream requests an ES 1.0 context only on
         // Android (windowmanager-sdl.cc, __ANDROID__ block); elsewhere
@@ -150,9 +160,24 @@ extern "C" int SDL_main(int argc, char *argv[])
         args.push_back(argc > 0 ? argv[0] : (char *)"crawl");
         args.push_back((char *)"-dir");
         args.push_back(&dirStorage[0]);
+        if (autoverify)
+        {
+            args.push_back((char *)"-name");
+            args.push_back((char *)"Spike");
+            args.push_back((char *)"-species");
+            args.push_back((char *)"Minotaur");
+            args.push_back((char *)"-background");
+            args.push_back((char *)"Fighter");
+        }
         for (int i = 1; i < argc; i++)
             args.push_back(argv[i]);
         args.push_back(nullptr);
+        // Touch control schemes (TAP / PAD / SWIPE) install
+        // themselves once the game's window exists.
+        RevivalInstallControlsAsync(dest);
+        if (autoverify)
+            RevivalRunAutoverify();
+
         return crawl_main(static_cast<int>(args.size()) - 1, args.data());
     }
 }

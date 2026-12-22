@@ -859,8 +859,10 @@ void TilesFramework::do_layout()
         //   * stats region squeezed between dungeon and command tabs
 
         // scale dungeon region to fit *height* of window
+        // REVIVAL (iOS phone): don't shrink below an explicitly set
+        // zoom (tile_viewport_scale > 1); see the matching note below.
         int available_height_in_tiles = m_windowsz.y / m_region_tile->dy;
-        if (available_height_in_tiles < ENV_SHOW_DIAMETER)
+        if (available_height_in_tiles < ENV_SHOW_DIAMETER && scale <= 1.0)
         {
             m_region_tile->dy = m_windowsz.y / ENV_SHOW_DIAMETER;
             m_region_tile->dx = m_region_tile->dy;
@@ -916,14 +918,19 @@ void TilesFramework::do_layout()
 
         // If we can't fit the full LOS to the available space, try using the
         // message overlay.
-        if (available_height_in_tiles < ENV_SHOW_DIAMETER)
+        if (available_height_in_tiles < ENV_SHOW_DIAMETER && scale <= 1.0)
         {
             message_y_divider = m_windowsz.y;
             message_overlay = true;
 
             // If using message_overlay isn't enough, scale the dungeon region
             // tiles to fit full LOS into the available space.
-            if (m_windowsz.y / m_region_tile->dy < ENV_SHOW_DIAMETER)
+            // REVIVAL (iOS phone): skipped when the player has
+            // explicitly zoomed in (tile_viewport_scale > 1) — showing
+            // part of the LOS at a readable tile size is the point of
+            // the phone zoom.
+            if (scale <= 1.0
+                && m_windowsz.y / m_region_tile->dy < ENV_SHOW_DIAMETER)
             {
                 m_region_tile->dy = m_windowsz.y / ENV_SHOW_DIAMETER;
                 m_region_tile->dx = m_region_tile->dy;
@@ -1035,8 +1042,15 @@ void TilesFramework::zoom_dungeon(bool in)
                                                  :  Options.tile_viewport_scale;
     fixedp<> orig = current_scale;
     // max zoom relative to to tile size that keeps LOS in view
-    fixedp<> max_zoom = fixedp<>(m_windowsz.y) / Options.tile_cell_pixels
+    // REVIVAL (iOS phone): the LOS-fit cap makes zoom-in impossible on
+    // short phone screens (a 440pt window caps the scale at ~0.8), so
+    // also permit zooming down to a floor of 6 visible dungeon rows.
+    fixedp<> los_fit_zoom = fixedp<>(m_windowsz.y) / Options.tile_cell_pixels
                                       / ENV_SHOW_DIAMETER;
+    fixedp<> row_floor_zoom = fixedp<>(m_windowsz.y)
+                                      / Options.tile_cell_pixels / 6;
+    fixedp<> max_zoom = los_fit_zoom > row_floor_zoom ? los_fit_zoom
+                                                      : row_floor_zoom;
     current_scale = min(ceil(max_zoom*10)/10, max(0.2,
                     current_scale + (in ? ZOOM_INC : -ZOOM_INC)));
     do_layout(); // recalculate the viewport setup

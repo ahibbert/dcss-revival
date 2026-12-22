@@ -1,12 +1,19 @@
-# Stone Soup Revival — shipped init file.
+# Stone Soup Revival — shipped init file (fallback copy).
 #
-# The game sizes its window from these options before SDL creates
-# it. On iOS, SDL keeps whatever window size the game requests (it
-# does not substitute the screen size), while the UIKit window and
-# the GL drawable follow the landscape-only scene — so the requested
-# size must be the landscape point size of the target device class,
-# or the renderer lays out for a portrait canvas on a landscape
-# drawable and the picture is unusable. 956x440 is the landscape
-# point size of the iPhone 16 Pro Max; the layout adapts from there.
+# At runtime the iOS shim regenerates the init file in the app's
+# writable crawl dir on every launch, with tile_window_width/height
+# set to the landscape point size of the device actually running the
+# game (see ios_controls.mm, RevivalWriteDeviceInit) — so this file's
+# window size only matters if that regeneration ever fails. The
+# values below are the iPhone 16 Pro Max's.
+#
+# tile_viewport_scale is the phone zoom: upstream renders dungeon
+# tiles at tile_cell_pixels * tile_viewport_scale, and on a short
+# phone screen its layout would otherwise shrink tiles to ~26pt to
+# keep the whole line-of-sight visible. 1.3 gives ~41pt tiles. It can
+# be adjusted in-game with the + / - buttons (the game's own
+# Ctrl+= / Ctrl+- zoom bindings).
 tile_window_width = 956
 tile_window_height = 440
+tile_cell_pixels = 32
+tile_viewport_scale = 1.3
