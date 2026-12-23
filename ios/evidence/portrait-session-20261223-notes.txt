@@ -1,0 +1,95 @@
+DCSS Revival — portrait session notes, 23 Dec 2026 (evening)
+=============================================================
+
+Commits on revival/0.35.0-ios (all pushed; remote head c9d46ca12f):
+  cd3d881bdb  Phone portrait layout + rotation reflow
+  e9b20bc852  Autoverify v9: full portrait acceptance drive
+  91e91c821d  Autoverify v10: resize-first acceptance drive
+  c9d46ca12f  Autoverify: portraitsim lever + layout log
+
+IMPLEMENTATION (cd3d881bdb)
+- Info.plist: Portrait added to the iPhone orientation key only;
+  iPad key unchanged (landscape-only).
+- ios_main.mm: SDL_HINT_ORIENTATIONS phone-gated
+  ("Portrait LandscapeLeft LandscapeRight" on phones via a
+  short-side <= 500 test; iPad stays landscape-only).
+- ios_controls: RevivalWriteDeviceInit writes the launch-orientation
+  size on phones (iPad always landscape); RevivalControls relayouts
+  on window-bounds change via the existing 0.4s sync timer (swipe /
+  dismiss frames, stat strip band, settings card recentre, cluster
+  keyboard-shift reset).
+- tilesdl.cc: revival_portrait() = phone_ui && windowsz.x <
+  windowsz.y. Portrait branch of do_layout: full-width stat band at
+  the top sized first, dungeon/message regions divided against the
+  remaining height, minimap skipped, bag anchored under the stat
+  band / grows from above the message band. When not portrait every
+  expression reduces to the previous landscape code (offset 0), so
+  landscape is the proven configuration by construction.
+
+PROVEN ON DEVICE
+- Portrait cold launch renders the title screen correctly in
+  portrait (440x956, capture 20:52).
+- Portrait startup menu RUNS STABLY in the portrait build: the
+  22:18 sign-install launch sat at the menu the full 45s console
+  window in a real 440x956 portrait window and was ended by the
+  script's SIGTERM, not by any game fault.
+- Landscape launch unchanged: init 956x440, proven rendering
+  (v10 run, before any synthetic event was pushed).
+
+FINDING — SYNTHETIC RESIZE IS NOT A ROTATION (v8/v10 evidence
+discarded)
+Pushing SDL_WINDOWEVENT_SIZE_CHANGED with point values does not
+reproduce a real rotation: SDL's window/drawable geometry is
+unchanged, so the layout solver runs against a geometry that does
+not match the drawable. Pushed at the startup menu it produced
+crawl's fatal "Failed to find a valid window layout" dialog
+(capture: portrait-synthetic-resize-fatal.png); the drive's next
+key dismissed the dialog into exit code 1. All resize-based
+autoverify evidence (v8, v10) is therefore invalid as rotation
+proof. Physical rotation remains the only valid rotation test.
+
+OPEN — PORTRAIT GAME ENTRY NOT YET PROVEN
+The portraitsim + armed-v9 acceptance drive (22:24, real portrait
+window via the c9d46ca12f lever: "REVIVAL portraitsim: forcing
+portrait phone launch (440x956)", "REVIVAL layout: windowsz
+440x956 ... portrait 1") exited with code 1 during the tap-load /
+first-move sequence. A watchOS system alert ("Unable to Install
+Update ... on your Apple Watch") was up over the game for the
+whole run (capture: portrait-alert-blocked.png), swallowing the
+synthetic taps, so the exit cannot be attributed visually:
+candidates are (a) the game-entry layout fatal the portrait
+branch was written to fix, still firing, or (b) a startup-menu
+hotkey path taken by the injected KP_6. The 22:18 sign launch
+rules out a menu-phase fatal. One clean drive with the alert
+dismissed (a physical tap on Close) settles it.
+
+OPEN — PORTRAIT STARTUP MENU STILL CENTRE-CLIPPED
+The 20:52 capture of the portrait build (portrait-menu-clipped-
+2052.png) shows the startup menu composite laid out ~500pt wide
+and centred on the 440pt window: ~30pt clipped on each side
+("lo, welcome...", save rows truncate). The title screen renders
+at correct width, so this is specific to the startup-menu/CRT
+sizing path, which do_layout does not own before a game exists.
+The layout log added in c9d46ca12f fires before the CRT is sized
+(it prints crt 0x0); a fix round should log the CRT region at
+first menu presentation and find where its width is set.
+
+CRASH EVIDENCE (from the earlier steer, build f7e9445ea5)
+crash-Bihu-20261223-203012.txt (settings/gear press, 20:30:12)
+preserved at dcss-verify/phone-20261223/crash-20261223-2030-
+settings-press/ with NOTE.txt. Symbolicated exactly against the
+preserved pre-portrait binary: SIGABRT, uncaught ObjC exception
+in -[RevivalControls refreshSchemeHighlight] + 208 called from
+-[RevivalControls toggleSettings] + 64. The three live-play
+defects (bag tap closes pull-up, bag opens slowly, gear crash)
+are recorded on the Todoist task for the follow-up defect run;
+not chased here.
+
+DEVICE STATE AT CLOSE
+Phone has the c9d46ca12f build installed (sign+install verified
+INSTALL_EXIT=0 on iPhone and iPad, 22:18 run). Landscape behaviour
+is the proven configuration; portrait is no worse than the old
+build (menu clipped; game entry unverified) and the portrait menu
+is stable. Next hands: Aydin dismisses the watchOS alert, then
+either his own portrait play-feel or one clean autoverify drive
+finishes the acceptance.
