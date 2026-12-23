@@ -50,6 +50,9 @@ void RevivalInstallControlsAsync(NSString *crawlDir);
 //                   panels before round-tripping through H x W and back.
 //   "armed-v11 X Y" portrait startup/settings/bag/action and orientation
 //                   round-trip verification; X/Y are the Spike row centre.
+//   "armed-v14 X Y" item tap/liveness drive; X/Y are the Yhuulixu row
+//                   centre. Presence of revival-moreforce selects its
+//                   separate modal-wait drive.
 // Returns the mode (0 = not armed). The caller adds the matching
 // arguments and calls RevivalRunAutoverify(). Inert in normal use;
 // the flag file is never shipped.

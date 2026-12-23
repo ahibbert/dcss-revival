@@ -88,6 +88,7 @@ static bool gPhoneSim = false;
 // flag forces portrait for this launch without changing normal rotation.
 static bool gPortraitSim = false;
 static bool gLandscapeSim = false;
+static bool gMoreForce = false;
 
 void RevivalConfigurePanels()
 {
@@ -167,6 +168,8 @@ void RevivalWriteDeviceInit(NSString *crawlDir)
          "tile_cell_pixels = 32\n"
          "tile_viewport_scale = %s\n",
         w, h, kZoomDefault];
+    if (gMoreForce)
+        body = [body stringByAppendingString:@"force_more_message += .\n"];
     NSString *path = [crawlDir stringByAppendingPathComponent:@"init.txt"];
     [body writeToFile:path atomically:YES encoding:NSUTF8StringEncoding
                 error:nil];
@@ -1088,6 +1091,8 @@ static int gAutovMode = 0;   // 0 none, 2 full presets, 3 name prompt
 // then optionally a name-prompt button. -1 = not supplied.
 static int gAutovPts[12] = {-1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1};
 extern "C" bool revival_autoverify_item_cell(int *x, int *y);
+extern "C" bool revival_autoverify_item_cell_at(int n, int *x, int *y,
+                                                  char *desc, int desc_sz);
 
 static void RevivalSaveAutoverifyScreenshot(NSString *name)
 {
@@ -1152,6 +1157,16 @@ void RevivalDetectSimFlags(NSString *crawlDir)
             fflush(stdout);
         }
     }
+
+    NSString *moreFlag = [crawlDir stringByAppendingPathComponent:
+                          @"revival-moreforce"];
+    if ([fm fileExistsAtPath:moreFlag])
+    {
+        [fm removeItemAtPath:moreFlag error:nil]; // one-shot
+        gMoreForce = true;
+        printf("REVIVAL moreforce: adding force_more_message += . to init\n");
+        fflush(stdout);
+    }
 }
 
 bool RevivalPortraitSimForced()
@@ -1200,6 +1215,25 @@ int RevivalConsumeAutoverify(NSString *crawlDir)
         // Portrait acceptance drive: title dismiss, menu screenshot,
         // select + activate a save row, movement keys, bag, Ctrl+S.
         mode = 12;
+        NSArray<NSString *> *parts = [contents
+            componentsSeparatedByCharactersInSet:
+                [NSCharacterSet whitespaceAndNewlineCharacterSet]];
+        NSMutableArray<NSNumber *> *nums = [NSMutableArray array];
+        for (NSString *p in parts)
+        {
+            if (p.length == 0)
+                continue;
+            NSScanner *sc = [NSScanner scannerWithString:p];
+            int v;
+            if ([sc scanInt:&v] && sc.isAtEnd)
+                [nums addObject:@(v)];
+        }
+        for (NSUInteger i = 0; i < nums.count && i < 2; i++)
+            gAutovPts[i] = nums[i].intValue;
+    }
+    else if (contents && [contents containsString:@"armed-v14"])
+    {
+        mode = 14;
         NSArray<NSString *> *parts = [contents
             componentsSeparatedByCharactersInSet:
                 [NSCharacterSet whitespaceAndNewlineCharacterSet]];
@@ -1432,6 +1466,186 @@ int RevivalConsumeAutoverify(NSString *crawlDir)
 
 void RevivalRunAutoverify(void)
 {
+    if (gAutovMode == 14)
+    {
+        const int tapX = gAutovPts[0];
+        const int tapY = gAutovPts[1];
+        const bool moreRun = gMoreForce;
+        std::thread([tapX, tapY, moreRun] {
+            std::atomic<bool> heartbeatRunning{true};
+            std::thread heartbeat([&heartbeatRunning] {
+                int count = 0;
+                while (heartbeatRunning.load())
+                {
+                    std::this_thread::sleep_for(std::chrono::seconds(5));
+                    if (!heartbeatRunning.load())
+                        break;
+                    NSString *line = [NSString stringWithFormat:
+                        @"autoverify-v14 heartbeat %d", ++count];
+                    RevivalLogControls(line);
+                }
+            });
+            auto step = [](const char *what, void (^fn)(void)) {
+                NSString *line = [NSString stringWithFormat:
+                    @"autoverify-v14 %s", what];
+                printf("REVIVAL %s\n", [line UTF8String]);
+                fflush(stdout);
+                RevivalLogControls(line);
+                fn();
+            };
+            auto wait = [](int ms) {
+                std::this_thread::sleep_for(std::chrono::milliseconds(ms));
+            };
+            auto shot = [](NSString *name) {
+                dispatch_async(dispatch_get_main_queue(), ^{
+                    UIWindow *window = gControls ? gControls.hostWindow : nil;
+                    if (!window)
+                        return;
+                    UIGraphicsBeginImageContextWithOptions(window.bounds.size,
+                                                           NO, 0);
+                    [window drawViewHierarchyInRect:window.bounds
+                                  afterScreenUpdates:YES];
+                    UIImage *image = UIGraphicsGetImageFromCurrentImageContext();
+                    UIGraphicsEndImageContext();
+                    NSData *png = UIImagePNGRepresentation(image);
+                    NSString *path = [[gControlsLogPath
+                        stringByDeletingLastPathComponent]
+                        stringByAppendingPathComponent:
+                            [NSString stringWithFormat:
+                                @"revival-v14-%@.png", name]];
+                    [png writeToFile:path atomically:YES];
+                    RevivalLogControls([NSString stringWithFormat:
+                        @"autoverify-v14 screenshot %@", path]);
+                });
+            };
+            auto toggleBag = [] {
+                dispatch_async(dispatch_get_main_queue(), ^{
+                    if (gControls)
+                        [gControls toggleBag];
+                });
+            };
+            auto tapItem = [](int n) {
+                int x = 0, y = 0;
+                char desc[256] = {};
+                if (!revival_autoverify_item_cell_at(
+                        n, &x, &y, desc, sizeof(desc)))
+                {
+                    RevivalLogControls([NSString stringWithFormat:
+                        @"autoverify-v14 no item %d", n]);
+                    return false;
+                }
+                RevivalLogControls([NSString stringWithFormat:
+                    @"autoverify-v14 tapping item %d: %s at %d,%d",
+                    n, desc, x, y]);
+                RevivalPushTap(x, y);
+                return true;
+            };
+            auto messageProbe = [] {
+                const int h = gPortraitSim ? 956 : 440;
+                RevivalPushTap(60, h - 30);
+            };
+
+            step("title screen", ^{ shot(@"title"); });
+            wait(10000);
+            step("dismiss title", ^{ RevivalPushTap(220, 480); });
+            wait(3000);
+            step("startup menu", ^{ shot(@"menu"); });
+            step("select save row", ^{ RevivalPushTap(tapX, tapY); });
+            wait(2000);
+            step("activate save row", ^{ RevivalPushTap(tapX, tapY); });
+            wait(8000);
+            step("entered game", ^{});
+
+            if (moreRun)
+            {
+                for (int i = 0; i < 6; ++i)
+                {
+                    step("dismiss entry more prompt", ^{
+                        RevivalPushKey(SDLK_SPACE);
+                    });
+                    wait(500);
+                }
+                step("in-game", ^{ shot(@"in-game"); });
+                wait(1000);
+                step("move east to generate message", ^{
+                    RevivalPushKey(SDLK_KP_6);
+                });
+                wait(1500);
+                step("more pending (assumed)", ^{});
+                step("open bag", ^{ toggleBag(); });
+                wait(1500);
+                step("tap item 0", ^{ tapItem(0); });
+                wait(3000);
+                step("more item 0 screenshot", ^{ shot(@"more-item0"); });
+                step("probe tap", ^{ messageProbe(); });
+                wait(1500);
+                step("probe tap screenshot", ^{ shot(@"more-probe-tap"); });
+                step("probe space", ^{ RevivalPushKey(SDLK_SPACE); });
+                wait(1500);
+                step("probe space screenshot", ^{ shot(@"more-probe-space"); });
+                step("more section done", ^{});
+            }
+            else
+            {
+                step("open bag", ^{ toggleBag(); });
+                wait(1500);
+                for (int n = 0; n < 6; ++n)
+                {
+                    if (n > 0)
+                    {
+                        step("reopen bag", ^{ toggleBag(); });
+                        wait(1500);
+                    }
+                    int x = 0, y = 0;
+                    char desc[256] = {};
+                    if (!revival_autoverify_item_cell_at(
+                            n, &x, &y, desc, sizeof(desc)))
+                    {
+                        step("no item", ^{
+                            RevivalLogControls([NSString stringWithFormat:
+                                @"autoverify-v14 no item %d", n]);
+                        });
+                        break;
+                    }
+                    NSString *itemDescription =
+                        [NSString stringWithUTF8String:desc];
+                    step("tap inventory item", ^{
+                        RevivalLogControls([NSString stringWithFormat:
+                            @"autoverify-v14 tapping item %d: %s at %d,%d",
+                            n, itemDescription.UTF8String, x, y]);
+                        RevivalPushTap(x, y);
+                    });
+                    wait(2500);
+                    step("item screenshot", ^{
+                        shot([NSString stringWithFormat:@"item%d", n]);
+                    });
+                    step("liveness probe tap", ^{ messageProbe(); });
+                    wait(800);
+                    step("liveness probe screenshot", ^{
+                        shot([NSString stringWithFormat:@"probe%d", n]);
+                    });
+                    step("probe complete", ^{
+                        RevivalLogControls([NSString stringWithFormat:
+                            @"autoverify-v14 probe %d done", n]);
+                    });
+                    wait(500);
+                }
+                step("close bag if open", ^{
+                    if (gControls && gControls.bagOpen)
+                        toggleBag();
+                });
+                wait(1000);
+                step("save and exit (Ctrl+S)", ^{
+                    RevivalPushKey(SDLK_s, KMOD_CTRL);
+                });
+                wait(5000);
+                step("done", ^{});
+            }
+            heartbeatRunning.store(false);
+            heartbeat.join();
+        }).detach();
+        return;
+    }
     if (gAutovMode == 13)
     {
         const int tapX = gAutovPts[0];

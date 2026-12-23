@@ -183,6 +183,7 @@ public:
     void revival_apply_panels();
     void revival_close_bag();
     bool revival_first_item_center(int &x, int &y) const;
+    bool revival_item_center_at(int n, int &x, int &y, string &desc) const;
 
     void update_minimap(const coord_def &gc);
     void clear_minimap();

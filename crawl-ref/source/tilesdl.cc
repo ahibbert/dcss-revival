@@ -922,6 +922,18 @@ extern "C" bool revival_autoverify_item_cell(int *x, int *y)
     return x && y && tiles.revival_first_item_center(*x, *y);
 }
 
+extern "C" bool revival_autoverify_item_cell_at(int n, int *x, int *y,
+                                                   char *desc, int desc_sz)
+{
+    if (!x || !y || !desc || desc_sz <= 0)
+        return false;
+    string name;
+    if (!tiles.revival_item_center_at(n, *x, *y, name))
+        return false;
+    snprintf(desc, desc_sz, "%s", name.c_str());
+    return true;
+}
+
 void revival_panels_set(bool bag_open, bool stats_open)
 {
     if (s_revival_bag_open != bag_open || s_revival_stats_open != stats_open)
@@ -1025,6 +1037,16 @@ bool TilesFramework::revival_first_item_center(int &x, int &y) const
     auto *inventory = dynamic_cast<InventoryRegion *>(
         m_region_tab->get_tab_region(TAB_ITEM));
     return inventory && inventory->first_item_center(x, y);
+}
+
+bool TilesFramework::revival_item_center_at(int n, int &x, int &y,
+                                             string &desc) const
+{
+    if (!m_region_tab)
+        return false;
+    auto *inventory = dynamic_cast<InventoryRegion *>(
+        m_region_tab->get_tab_region(TAB_ITEM));
+    return inventory && inventory->item_center_at(n, x, y, desc);
 }
 
 static int round_up_to_multiple(int a, int b)
