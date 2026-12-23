@@ -1,0 +1,85 @@
+DCSS Revival — defect cycle evidence notes, 23 Dec 2026 (late evening)
+=====================================================================
+
+Commit on revival/0.35.0-ios:
+  8e712cdc8f  Fix iOS panel input and MRC ownership
+
+1) SETTINGS (GEAR) CRASH — cause convicted before coding, fix verified
+Cause: ios_controls.mm / ios_main.mm compile WITHOUT ARC (plain
+clang++, no -fobjc-arc in ios/build-game-ios.sh). Under MRC the direct
+ivar assignment `_schemeButtons = [NSMutableArray array]` never
+retained the autoreleased array; it dangled after the install pool
+drained, and the gear press enumerated reused heap — an uncaught
+forwarding exception at the `tag` send inside
+-[RevivalControls refreshSchemeHighlight] (+208 in the preserved
+f7e9445ea5 binary, disassembly-checked), called from toggleSettings
++64, matching crash-Bihu-20261223-203012.txt exactly.
+Fix: _schemeButtons and _clusterViews (same bug, array literal) now
+alloc/init; audit of the remaining autoreleased-to-ivar assignments
+cleared the rest (cluster buttons are retained by the window as
+subviews; the controls instance is held by its alloc/init global).
+Device proof (armed-v11, iPhone, BOTH orientations): the real
+toggleSettings path opened the panel, refreshSchemeHighlight rendered
+the Swipe selection, panel closed cleanly. No crash. Screenshots:
+defect-v11-settings-landscape.png (panel over the dungeon),
+defect-v11-portrait-settings-over-fatal.png.
+
+2) INVENTORY ITEM TAPS — fixed, proven end-to-end on device
+Cause: overlay interception. While the bag was open, the swipe layer,
+the stat-strip button and the dismiss catcher stayed visible over the
+tab region and ate the taps (portrait: the swipe layer is full-window;
+landscape: the strip button covers the sidebar top). Fix: syncPanelUI
+hides swipe/strip/dismiss while the bag is open, and tilesdl.cc
+handle_mouse now folds the bag and swallows a genuine dungeon-side
+press itself, preserving the old dismiss semantics inside the game.
+Device proof (armed-v11, landscape, real mouse path): bag opened,
+tap on the first occupied cell (688,242) logged tab_inside=1 and
+returned CK_MOUSE_CMD (-9998); the item's default action executed —
+see defect-v11-item-tap-landscape.png: the tapped scroll was READ
+("scroll labelled HUEN POFIB... It was a scroll of immolation") and
+the bag folded behind the completed action, per design.
+DISCLOSURE: the drive loaded Aydin's BIHU save (the (487,272) row
+held Bihu in this menu state, not Spike) and the proof tap consumed
+one scroll of immolation in that game and passed a turn. No other
+state was changed; Spike's save was not touched.
+
+3) BAG OPEN LAG — does not reproduce on the fixed build; measured
+Timing instrumentation added in revival_panels_set /
+revival_apply_panels (kept in the build). Device numbers from the
+landscape drive: request->apply delay 17,994us; layout=400us
+redraw=588us update=0us total=1,079us. The open is effectively
+instant (~19ms end to end). Aydin's 1-2s lag was on the pre-fix
+build; it may have been a side effect of the same heap corruption
+as (1) — not proven. If it recurs in play, the timing lines are in
+the log path to convict it. Bag-open screenshot:
+defect-v11-bag-landscape.png (bag up at 44pt cells over the dungeon).
+
+4) PORTRAIT STARTUP-MENU CLIP — clamp in place, log-proven on device
+ui.cc Popup::_allocate_region: when tiles.revival_portrait() and no
+valid species (pre-game), the popup width is clamped to the window
+width minus padding, with printf logging. Device log (portraitsim
+launch, 440x956): "REVIVAL startup popup: available=440x956
+child-min=491 nat=582" -> "width-clamp=491->312" — the ~500pt
+composite is now sized inside the 440pt window. Taps on the clamped
+menu activated a save row (game entry was attempted — see below),
+so the menu is interactable in the new geometry. A clean visual of
+the unclipped menu is still owed: both v11 drives' screenshot slots
+landed on the title screen / post-entry states. Watch item: the
+child's preferred min (491) exceeds the clamp (312); long save-row
+text may truncate inside the narrower popup — Aydin's glance when
+portrait entry works will settle readability.
+
+REPRODUCED, NOT FIXED (portrait run's open item): portrait game
+entry still fatals — "Failed to find a valid window layout: screen
+too small or game_scale too large?" — when a clamped-menu tap
+entered a game in portrait (defect-v11-portrait-fatal.png, and
+visible behind the settings panel in
+defect-v11-portrait-settings-over-fatal.png). This is the same
+fatal Aydin photographed at 20:39 and the portrait session left
+open; the defect cycle did not make it worse (the menu now fits;
+entry itself is the layout solver's portrait branch).
+
+DEVICE STATE: build 8e712cdc8f installed on iPhone and iPad
+(INSTALL_EXIT=0 both). iPad launch verification was blocked — the
+iPad was locked all evening. The phone's game was left terminated
+after the drives; saves intact apart from the Bihu scroll above.
