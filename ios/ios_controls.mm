@@ -1547,7 +1547,7 @@ void RevivalRunAutoverify(void)
 
             step("title screen", ^{ shot(@"title"); });
             wait(10000);
-            step("dismiss title", ^{ RevivalPushTap(220, 480); });
+            step("dismiss title", ^{ RevivalPushTap(gPortraitSim ? 220 : 478, gPortraitSim ? 480 : 220); });
             wait(3000);
             step("startup menu", ^{ shot(@"menu"); });
             step("select save row", ^{ RevivalPushTap(tapX, tapY); });
