@@ -1,0 +1,12 @@
+REVIVAL init: window 1373x954 tile_viewport_scale 1.3
+REVIVAL panels: phone_ui=no bag_ui=yes, both folded
+REVIVAL autoverify: flag consumed, armed=yes
+REVIVAL controls: mode=SWIPE
+REVIVAL controls installed
+REVIVAL autoverify: title keypress (RETURN)
+REVIVAL autoverify: menu confirmation (tap centre)
+REVIVAL autoverify: confirm (RETURN)
+REVIVAL autoverify: tap centre
+REVIVAL autoverify: move east x2 (KP_6)
+REVIVAL autoverify: move north (KP_8)
+REVIVAL autoverify: done

@@ -15,6 +15,15 @@
 #define MONOSPACED_FONT "DejaVuSansMono.ttf"
 #endif
 
+// Marker for the Revival iOS build, so game sources can gate
+// touch-first presentation changes (finger-sized tap targets and the
+// like) to this port without affecting other builds of the same tree.
+// The iOS build script force-includes this header for every game
+// source; other builds never see it.
+#ifndef REVIVAL_IOS
+#define REVIVAL_IOS 1
+#endif
+
 // syscalls.cc's dir_exists() uses ::stat only when HAVE_STAT is
 // defined; nothing in the upstream tree or build system ever defines
 // it, so every platform silently takes the opendir() fallback. That

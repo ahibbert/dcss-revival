@@ -28,12 +28,28 @@ void RevivalConfigurePanels();
 void RevivalInstallControlsAsync(NSString *crawlDir);
 
 // One-shot self-verification hook. If <crawlDir>/revival-autoverify
-// exists, it is deleted; if its contents contain "armed-v2" this returns
-// YES and the caller should add the fixed character-creation arguments
-// (-name Spike -species Minotaur -background Fighter) and then call
-// RevivalRunAutoverify() to drive a scripted title -> dungeon -> move
-// sequence with the same synthetic SDL events the control schemes use.
-// Exists so zoom + key injection can be verified on a device with no
-// hands on it; inert in normal use (the flag file is never shipped).
-BOOL RevivalConsumeAutoverify(NSString *crawlDir);
+// exists, it is deleted and its contents select a scripted run:
+//   "armed-v2"      full character presets (-name Spike -species
+//                   Minotaur -background Fighter); the script drives
+//                   title -> dungeon -> moves.
+//   "armed-v3 X Y"  species/background presets only, so the run stops
+//                   at the name prompt; the script then taps the
+//                   name-prompt button at window point (X, Y) — the
+//                   exact RevivalPushTap path a player's SWIPE-mode
+//                   tap takes — proving the prompt's options are
+//                   tappable with no keyboard. Without coordinates it
+//                   just parks at the prompt for a screenshot.
+// Returns the mode (0 = not armed). The caller adds the matching
+// arguments and calls RevivalRunAutoverify(). Inert in normal use;
+// the flag file is never shipped.
+int RevivalConsumeAutoverify(NSString *crawlDir);
 void RevivalRunAutoverify(void);
+
+// Simulation flags for reproducing phone-only behaviour on any
+// device. If <crawlDir>/revival-phonesim exists when this is called
+// (early, before RevivalWriteDeviceInit), the launch pretends to be
+// a phone: the init file is written at 956x440 and the compact stat
+// strip is enabled, whatever the hardware. Used to exercise the
+// phone layout/stat code paths — which otherwise only ever run on
+// the phone — on the iPad sitting at home. One-shot; never shipped.
+void RevivalDetectSimFlags(NSString *crawlDir);

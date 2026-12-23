@@ -378,6 +378,22 @@ static int _translate_keysym(SDL_Keysym &keysym)
     return _apply_modifiers(keysym.sym, mod);
 }
 
+// REVIVAL (iOS): last raw mouse position reported by an SDL mouse
+// event, and whether any has been seen. SDL_GetMouseState() only
+// tracks input the SDL driver itself sent; taps the touch overlay
+// forwards via SDL_PushEvent never update it. The UI layer takes
+// every mouse position from get_mouse_state() (hover targeting in
+// ui.cc's update_hover_path, and MouseEvent's own coordinates), so a
+// forwarded tap used to hover and click at (0,0) — menu buttons
+// could never be activated by one, which left touch players stuck
+// at keyboard-only prompts. Tracking the position from the events
+// themselves makes get_mouse_state() report where the input the
+// game actually received last pointed. Real driver input passes
+// through the same translators, so its behaviour is unchanged.
+static int s_revival_mouse_x = 0;
+static int s_revival_mouse_y = 0;
+static bool s_revival_mouse_seen = false;
+
 static void _translate_event(const SDL_MouseMotionEvent &sdl_event,
                              wm_mouse_event &tile_event)
 {
@@ -386,6 +402,9 @@ static void _translate_event(const SDL_MouseMotionEvent &sdl_event,
     tile_event.button = wm_mouse_event::NONE;
     tile_event.px     = display_density.apply_game_scale(sdl_event.x);
     tile_event.py     = display_density.apply_game_scale(sdl_event.y);
+    s_revival_mouse_x = sdl_event.x;
+    s_revival_mouse_y = sdl_event.y;
+    s_revival_mouse_seen = true;
     tile_event.held   = wm->get_mouse_state(nullptr, nullptr);
     tile_event.mod    = wm->get_mod_state();
 
@@ -416,6 +435,9 @@ static void _translate_event(const SDL_MouseButtonEvent &sdl_event,
     }
     tile_event.px = display_density.apply_game_scale(sdl_event.x);
     tile_event.py = display_density.apply_game_scale(sdl_event.y);
+    s_revival_mouse_x = sdl_event.x;
+    s_revival_mouse_y = sdl_event.y;
+    s_revival_mouse_seen = true;
     tile_event.held = wm->get_mouse_state(nullptr, nullptr);
     tile_event.mod = wm->get_mod_state();
 }
@@ -807,6 +829,16 @@ void SDLWrapper::set_mouse_cursor(mouse_cursor_type type)
 unsigned short SDLWrapper::get_mouse_state(int *x, int *y) const
 {
     Uint32 state = SDL_GetMouseState(x, y);
+    // REVIVAL (iOS): report the tracked event position (see
+    // s_revival_mouse_x above); the game-scale conversion below
+    // applies to it exactly as it does to SDL's own state.
+    if (s_revival_mouse_seen)
+    {
+        if (x)
+            *x = s_revival_mouse_x;
+        if (y)
+            *y = s_revival_mouse_y;
+    }
     if (x)
         *x = display_density.apply_game_scale(*x);
     if (y)

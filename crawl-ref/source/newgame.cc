@@ -534,7 +534,14 @@ static void _add_menu_sub_item(shared_ptr<OuterMenu>& menu, int x, int y, const 
 {
     auto tmp = make_shared<Text>();
     tmp->set_text(formatted_string(text, BROWN));
+#ifdef REVIVAL_IOS
+    // REVIVAL (iOS): finger-sized tap targets. These buttons are the
+    // touch path at the name prompt (Quit / Random name), so they get
+    // real finger height instead of desktop mouse padding.
+    tmp->set_margin_for_sdl(12, 14);
+#else
     tmp->set_margin_for_sdl(4,8);
+#endif
     tmp->set_margin_for_crt(0, 2, 0, 0);
 
     auto btn = make_shared<MenuButton>();
@@ -635,7 +642,13 @@ static void _choose_name(newgame_def& ng, newgame_def& choice)
             }
             return true;
         });
+#ifdef REVIVAL_IOS
+        // REVIVAL (iOS): finger-sized tap target, as in
+        // _add_menu_sub_item above.
+        tmp->set_margin_for_sdl(12, 14);
+#else
         tmp->set_margin_for_sdl(4,8);
+#endif
         tmp->set_margin_for_crt(0, 2, 0, 0);
         btn->set_child(std::move(tmp));
         btn->id = CK_ENTER;

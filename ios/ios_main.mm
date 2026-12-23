@@ -95,6 +95,10 @@ extern "C" int SDL_main(int argc, char *argv[])
                         error:nil];
         }
 
+        // Simulation flags (revival-phonesim) must be read before the
+        // init file is written and the panels are configured.
+        RevivalDetectSimFlags(dest);
+
         // v1 remainder: regenerate the init file for THIS device
         // (window size = its landscape points, phone zoom default).
         RevivalWriteDeviceInit(dest);
@@ -106,7 +110,7 @@ extern "C" int SDL_main(int argc, char *argv[])
 
         // One-shot self-verification hook (see ios_controls.h). Never
         // armed in normal use; the flag file is not in the bundle.
-        BOOL autoverify = RevivalConsumeAutoverify(dest);
+        int autoverify = RevivalConsumeAutoverify(dest);
 
         // The GL wrapper drives the OpenGL ES 1.x fixed-function
         // pipeline. Upstream requests an ES 1.0 context only on
@@ -165,10 +169,19 @@ extern "C" int SDL_main(int argc, char *argv[])
         args.push_back(argc > 0 ? argv[0] : (char *)"crawl");
         args.push_back((char *)"-dir");
         args.push_back(&dirStorage[0]);
-        if (autoverify)
+        if (autoverify == 2)
         {
             args.push_back((char *)"-name");
             args.push_back((char *)"Spike");
+            args.push_back((char *)"-species");
+            args.push_back((char *)"Minotaur");
+            args.push_back((char *)"-background");
+            args.push_back((char *)"Fighter");
+        }
+        else if (autoverify == 3)
+        {
+            // No -name: the run stops at the name prompt, which is
+            // what the v3 script tests.
             args.push_back((char *)"-species");
             args.push_back((char *)"Minotaur");
             args.push_back((char *)"-background");
