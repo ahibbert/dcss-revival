@@ -11,6 +11,9 @@
 #include <stdint.h>
 
 #include "AppHdr.h"
+#ifdef REVIVAL_IOS
+#include "RevivalMovement.h"
+#endif
 
 #include "files.h"
 
@@ -2657,6 +2660,9 @@ static void _save_game_exit()
 
 void save_game(bool leave_game, const char *farewellmsg)
 {
+#ifdef REVIVAL_IOS
+    revival_movement::context().interrupt();
+#endif
     unwind_bool saving_game(crawl_state.saving_game, true);
     // Should you.no_save disable more here? Currently it entails an empty
     // package, and persists won't save, but there's a bunch of other stuff

@@ -4,6 +4,9 @@
 **/
 
 #include "AppHdr.h"
+#ifdef REVIVAL_IOS
+#include "RevivalMovement.h"
+#endif
 
 #include "state.h"
 
@@ -89,6 +92,9 @@ game_state::game_state()
  */
 void game_state::reset_game()
 {
+#ifdef REVIVAL_IOS
+    revival_movement::context().interrupt();
+#endif
     game_started = false;
     // need_save is unset by death, but not by saving with restart_after_save.
     need_save = false;

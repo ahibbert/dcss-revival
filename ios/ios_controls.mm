@@ -68,6 +68,7 @@
 #include <thread>
 
 #import "ios_controls.h"
+#include "../crawl-ref/source/RevivalMovement.h"
 
 static const double kPi = 3.14159265358979323846;
 
@@ -151,6 +152,32 @@ static void RevivalPushKey(SDL_Keycode sym, SDL_Keymod mod = KMOD_NONE)
         std::this_thread::sleep_for(std::chrono::milliseconds(40));
         RevivalPushKeyEvent(sym, mod, SDL_KEYUP);
     }).detach();
+}
+
+// Tagged native input retains its gesture generation until the engine read.
+static void RevivalPushMovement(SDL_Keycode sym, revival_movement::token token)
+{
+    if (!revival_movement::context().can_emit(token))
+        return;
+    int direction = 0;
+    switch (sym) {
+    case SDLK_KP_1: direction = 1; break;
+    case SDLK_KP_2: direction = 2; break;
+    case SDLK_KP_3: direction = 3; break;
+    case SDLK_KP_4: direction = 4; break;
+    case SDLK_KP_5: direction = 5; break;
+    case SDLK_KP_6: direction = 6; break;
+    case SDLK_KP_7: direction = 7; break;
+    case SDLK_KP_8: direction = 8; break;
+    case SDLK_KP_9: direction = 9; break;
+    default: return;
+    }
+    SDL_Event event{};
+    event.type = SDL_USEREVENT;
+    event.user.code = revival_movement::event_code;
+    event.user.data1 = reinterpret_cast<void *>(static_cast<uintptr_t>(direction));
+    event.user.data2 = reinterpret_cast<void *>(token);
+    SDL_PushEvent(&event);
 }
 
 // A tap, as SDL touch-to-mouse would deliver it: motion, button down,
@@ -285,6 +312,8 @@ static inline void RevivalMovementOverlayVisibility(
     NSTimeInterval _start;
     BOOL _tracking;
     BOOL _moved;
+    revival_movement::token _movementToken;
+    revival_movement::token _gestureToken;
 }
 - (void)touchesBegan:(NSSet<UITouch *> *)touches withEvent:(UIEvent *)event
 {
@@ -293,6 +322,10 @@ static inline void RevivalMovementOverlayVisibility(
     UITouch *t = [touches anyObject];
     _anchor = [t locationInView:self];
     _start = [event timestamp];
+    const auto snapshot = revival_movement::context().snapshot();
+    _movementToken = (snapshot & 1) ? snapshot : 0;
+    _gestureToken = snapshot;
+    // Keep short taps working in menus; travel requires an eligible begin.
     _tracking = YES;
     _moved = NO;
     if (RevivalBagOpenOverlay())
@@ -304,13 +337,18 @@ static inline void RevivalMovementOverlayVisibility(
 {
     if (!_tracking)
         return;
+    if (!revival_movement::context().same(_gestureToken))
+    {
+        [self resetTracking];
+        return;
+    }
     UITouch *t = [touches anyObject];
     CGPoint p = [t locationInView:self];
     double dx = p.x - _anchor.x;
     double dy = p.y - _anchor.y;
     if (hypot(dx, dy) >= 30.0)
     {
-        RevivalPushKey(RevivalKeyForVector(dx, dy));
+        RevivalPushMovement(RevivalKeyForVector(dx, dy), _movementToken);
         _anchor = p;
         _moved = YES;
     }
@@ -319,6 +357,11 @@ static inline void RevivalMovementOverlayVisibility(
 {
     if (!_tracking)
         return;
+    if (!revival_movement::context().same(_gestureToken))
+    {
+        [self resetTracking];
+        return;
+    }
     _tracking = NO;
     if (!_moved && [event timestamp] - _start < 0.35)
     {
@@ -334,12 +377,15 @@ static inline void RevivalMovementOverlayVisibility(
 - (void)touchesCancelled:(NSSet<UITouch *> *)touches
                withEvent:(UIEvent *)event
 {
+    revival_movement::context().interrupt(true);
     [self resetTracking];
 }
 - (void)resetTracking
 {
     _tracking = NO;
     _moved = NO;
+    _movementToken = 0;
+    _gestureToken = 0;
 }
 @end
 
@@ -367,6 +413,7 @@ static inline void RevivalMovementOverlayVisibility(
 @property (nonatomic, assign) UIWindow *hostWindow;
 @property (nonatomic, retain) NSTimer *padRepeatTimer;
 @property (nonatomic, assign) NSInteger padOwnerKey;
+@property (nonatomic, assign) uintptr_t padMovementToken;
 - (instancetype)initWithWindow:(UIWindow *)window;
 - (void)relayoutForWindowBounds;
 - (void)toggleBag;
@@ -558,8 +605,9 @@ static inline void RevivalMovementOverlayVisibility(
         [b addTarget:self action:@selector(padUp:)
             forControlEvents:UIControlEventTouchUpInside
                              | UIControlEventTouchUpOutside
-                             | UIControlEventTouchCancel
-                             | UIControlEventTouchDragExit];
+                             ];
+        [b addTarget:self action:@selector(padCancelled:)
+            forControlEvents:UIControlEventTouchCancel | UIControlEventTouchDragExit];
         [_pad addSubview:b];
     }
     [window addSubview:_pad];
@@ -927,6 +975,13 @@ static inline void RevivalMovementOverlayVisibility(
 
 - (void)cancelMovementInput
 {
+    revival_movement::context().interrupt(true);
+    [self stopMovementInput];
+}
+
+// Finger release stops future repeats without invalidating its queued deliberate step.
+- (void)stopMovementInput
+{
     [_swipe resetTracking];
     [_padRepeatTimer invalidate];
     self.padRepeatTimer = nil;
@@ -1037,8 +1092,14 @@ static inline void RevivalMovementOverlayVisibility(
         [self cancelMovementInput];
         return;
     }
+    if (!revival_movement::context().same(_padMovementToken))
+    {
+        [self stopMovementInput];
+        return;
+    }
     SDL_Keycode key = (SDL_Keycode)_padOwnerKey;
-    RevivalPushKey(key);
+    // A normal turn may temporarily be unready. Keep the owner and timer.
+    RevivalPushMovement(key, _padMovementToken);
     // The first timer is one-shot at 380ms. Replace it with the repeating
     // 130ms timer only after identity and owner have been confirmed.
     if (!timer.userInfo)
@@ -1052,25 +1113,36 @@ static inline void RevivalMovementOverlayVisibility(
 
 - (void)padDown:(UIButton *)sender
 {
-    [self cancelMovementInput];
+    [self stopMovementInput];
     SDL_Keycode key = (SDL_Keycode)sender.tag;
     bool padVisible = false, swipeVisible = false;
     RevivalMovementOverlayVisibility((int)_mode, _bagOpen,
         !_settingsCard.hidden, padVisible, swipeVisible);
     if (!padVisible)
         return;
+    const auto snapshot = revival_movement::context().snapshot();
+    if (!(snapshot & 1)
+        || UIApplication.sharedApplication.applicationState != UIApplicationStateActive)
+        return;
+    _padMovementToken = snapshot;
     _padOwnerKey = (NSInteger)key;
-    RevivalPushKey(key);
+    RevivalPushMovement(key, _padMovementToken);
     NSTimer *first = [NSTimer scheduledTimerWithTimeInterval:0.38
         target:self selector:@selector(padRepeatTimerFired:)
         userInfo:nil repeats:NO];
     self.padRepeatTimer = first;
 }
 
-- (void)padUp:(UIButton *)sender
+- (void)padCancelled:(UIButton *)sender
 {
     if (_padOwnerKey == sender.tag)
         [self cancelMovementInput];
+}
+
+- (void)padUp:(UIButton *)sender
+{
+    if (_padOwnerKey == sender.tag)
+        [self stopMovementInput];
 }
 
 @end

@@ -1,4 +1,7 @@
 #include "AppHdr.h"
+#ifdef REVIVAL_IOS
+#include "RevivalMovement.h"
+#endif
 
 #include <atomic> // REVIVAL: panel presentation state (below)
 #include <chrono>
@@ -250,6 +253,9 @@ void TilesFramework::draw_doll_edit()
 
 void TilesFramework::set_map_display(const bool display)
 {
+#ifdef REVIVAL_IOS
+    revival_movement::context().interrupt();
+#endif
     m_map_mode_enabled = display;
     if (!display && !tiles.is_using_small_layout() && m_region_tab)
         m_region_tab->activate_tab(TAB_ITEM);
@@ -265,6 +271,9 @@ bool TilesFramework::get_map_display()
 
 void TilesFramework::do_map_display()
 {
+#ifdef REVIVAL_IOS
+    revival_movement::context().interrupt();
+#endif
     m_map_mode_enabled = true;
     do_layout(); // recalculate the viewport setup for zoom levels
     redraw_screen(false);
@@ -652,6 +661,9 @@ static unsigned int _timer_callback(unsigned int ticks, void *param)
 
 int TilesFramework::getch_ck()
 {
+#ifdef REVIVAL_IOS
+    revival_movement::ready_scope native_ready;
+#endif
     wm_event event;
     cursor_loc last_redraw_loc = m_cur_loc;
 
@@ -685,8 +697,40 @@ int TilesFramework::getch_ck()
 
         unsigned int ticks = 0;
 
+#ifdef REVIVAL_IOS
+        const bool native_eligible = revival_movement::context().slot
+            && mouse_control::current_mode() == MOUSE_MODE_COMMAND
+            && !ui::has_layout() && m_active_layer == LAYER_NORMAL
+            && !m_map_mode_enabled && crawl_state.game_started
+            && crawl_state.need_save && !crawl_state.saving_game
+            && !crawl_state.seen_hups && !crawl_state.title_screen;
+        revival_movement::context().ready(native_eligible);
+#endif
         if (wm->wait_event(&event, INT_MAX))
         {
+#ifdef REVIVAL_IOS
+            if (event.type == WME_CUSTOMEVENT
+                && event.custom.code == revival_movement::event_code)
+            {
+                const auto token = reinterpret_cast<uintptr_t>(event.custom.data2);
+                const int direction = static_cast<int>(reinterpret_cast<uintptr_t>(event.custom.data1));
+                // Keys match SDLWrapper's unmodified SDLK_KP_1..9 translation,
+                // including Pad centre (wait); existing user keymaps still apply.
+                static const int keypad[] = { CK_NO_KEY, CK_NUMPAD_1, CK_NUMPAD_2,
+                    CK_NUMPAD_3, CK_NUMPAD_4, CK_NUMPAD_5, CK_NUMPAD_6,
+                    CK_NUMPAD_7, CK_NUMPAD_8, CK_NUMPAD_9 };
+                const bool eligible_now = revival_movement::context().slot
+            && mouse_control::current_mode() == MOUSE_MODE_COMMAND
+            && !ui::has_layout() && m_active_layer == LAYER_NORMAL
+            && !m_map_mode_enabled && crawl_state.game_started
+            && crawl_state.need_save && !crawl_state.saving_game
+            && !crawl_state.seen_hups && !crawl_state.title_screen;
+                if (direction >= 1 && direction <= 9
+                    && revival_movement::context().consume(token, eligible_now))
+                    return keypad[direction];
+                continue;
+            }
+#endif
             ticks = wm->get_ticks();
             if (!mouse_target_mode && event.type != WME_CUSTOMEVENT)
             {
@@ -783,6 +827,9 @@ int TilesFramework::getch_ck()
                 break;
 
             case WME_QUIT:
+#ifdef REVIVAL_IOS
+                revival_movement::context().interrupt();
+#endif
                 crawl_state.seen_hups++;
                 return ESCAPE;
 
@@ -1708,6 +1755,9 @@ void TilesFramework::set_cursor_region(GotoRegion region)
     switch (region)
     {
     case GOTO_CRT:
+#ifdef REVIVAL_IOS
+        revival_movement::context().interrupt();
+#endif
         m_active_layer = LAYER_CRT;
         TextRegion::text_mode = m_region_crt;
         break;

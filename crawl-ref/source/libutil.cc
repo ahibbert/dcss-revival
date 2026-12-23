@@ -4,6 +4,9 @@
 **/
 
 #include "AppHdr.h"
+#ifdef REVIVAL_IOS
+#include "RevivalMovement.h"
+#endif
 
 #include "libutil.h"
 
@@ -494,10 +497,18 @@ mouse_control::mouse_control(mouse_mode mode, bool notify)
 
     m_previous_mode = ms_current_mode;
     ms_current_mode = mode;
+#ifdef REVIVAL_IOS
+    if (mode != MOUSE_MODE_NORMAL && mode != MOUSE_MODE_COMMAND)
+        revival_movement::context().interrupt();
+#endif
 }
 
 mouse_control::~mouse_control()
 {
+#ifdef REVIVAL_IOS
+    if (ms_current_mode != MOUSE_MODE_NORMAL && ms_current_mode != MOUSE_MODE_COMMAND)
+        revival_movement::context().interrupt();
+#endif
 #ifdef USE_TILE_WEB
     if (m_notify)
         tiles.update_input_mode(m_previous_mode);

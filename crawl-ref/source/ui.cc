@@ -4,6 +4,9 @@
 **/
 
 #include "AppHdr.h"
+#ifdef REVIVAL_IOS
+#include "RevivalMovement.h"
+#endif
 
 #include <numeric>
 #include <stack>
@@ -2460,6 +2463,9 @@ void PlayerDoll::_allocate_region()
 
 void UIRoot::push_child(shared_ptr<Widget> ch, KeymapContext km)
 {
+#ifdef REVIVAL_IOS
+    revival_movement::context().interrupt();
+#endif
     Widget* focus;
     if (auto popup = dynamic_cast<Popup*>(ch.get()))
         focus = popup->get_child().get();
@@ -2489,6 +2495,9 @@ void UIRoot::push_child(shared_ptr<Widget> ch, KeymapContext km)
 
 void UIRoot::pop_child()
 {
+#ifdef REVIVAL_IOS
+    revival_movement::context().interrupt();
+#endif
     top_child()->_emit_layout_pop();
     m_root.pop_child();
     m_needs_layout = true;
@@ -2885,6 +2894,10 @@ bool UIRoot::on_event(wm_event& event)
         case WME_CUSTOMEVENT:
 #ifdef USE_TILE_LOCAL
         {
+#ifdef REVIVAL_IOS
+            if (event.custom.code == revival_movement::event_code)
+                break;
+#endif
             auto callback = reinterpret_cast<wm_timer_callback>(event.custom.data1);
             callback(0, nullptr);
             break;
@@ -3236,6 +3249,12 @@ void pump_events(int wait_event_timeout)
                 return;
         }
 
+#ifdef REVIVAL_IOS
+        // Must precede event_filter, remap_key and the custom timer callback.
+        if (event.type == WME_CUSTOMEVENT
+            && event.custom.code == revival_movement::event_code)
+            continue;
+#endif
         // For consecutive mouse events, ignore all but the last,
         // since these can come in faster than crawl can redraw.
         if (event.type == WME_MOUSEMOTION && wm && wm->next_event_is(WME_MOUSEMOTION))
@@ -3266,6 +3285,9 @@ void pump_events(int wait_event_timeout)
             break;
 
         case WME_QUIT:
+#ifdef REVIVAL_IOS
+            revival_movement::context().interrupt();
+#endif
             crawl_state.seen_hups++;
             break;
 
@@ -3352,6 +3374,9 @@ NORETURN void restart_layout()
 
 int getch(KeymapContext km)
 {
+#ifdef REVIVAL_IOS
+    revival_movement::interruption_scope native_prompt;
+#endif
     // getch() can be called when there are no widget layouts, i.e.
     // older layout/rendering code is being used. these parts of code don't
     // set a dirty region, so we should do that now. One example of this

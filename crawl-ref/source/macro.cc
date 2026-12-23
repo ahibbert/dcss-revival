@@ -19,6 +19,9 @@
  */
 
 #include "AppHdr.h"
+#ifdef REVIVAL_IOS
+#include "RevivalMovement.h"
+#endif
 
 #include "macro.h"
 
@@ -817,10 +820,17 @@ void macro_save()
  * Reads as many keypresses as are available (waiting for at least one),
  * and returns them as a single keyseq.
  */
-static keyseq _getch_mul()
+static keyseq _getch_mul(bool native_command = false)
 {
     keyseq keys;
     int    a;
+#ifdef REVIVAL_IOS
+    bool first_physical = true;
+#endif
+    bool native_accepted = false;
+#ifndef REVIVAL_IOS
+    (void)native_command;
+#endif
 
     // Something's gone wrong with replaying keys if crawl needs to
     // get new keys from the user.
@@ -835,14 +845,22 @@ static keyseq _getch_mul()
     // have a vague recollection of it being a kludge for conio support.
     do
     {
+#ifdef REVIVAL_IOS
+        revival_movement::physical_read native_read(native_command && first_physical);
+#endif
         a = getch_ck();
+#ifdef REVIVAL_IOS
+        if (a != CK_NO_KEY)
+            first_physical = false;
+        native_accepted = native_read.accepted();
+#endif
         if (a != CK_NO_KEY)
             keys.push_back(a);
     }
     // Break if we hit a mouse command, as we must not process multiple of
     // those without the turn ending.
-    while (keys.size() == 0
-           || (a != CK_MOUSE_CMD && (kbhit() || a == 0) && a != CK_REDRAW));
+    while (!native_accepted && (keys.size() == 0
+           || (a != CK_MOUSE_CMD && (kbhit() || a == 0) && a != CK_REDRAW)));
 
     return keys;
 }
@@ -897,7 +915,7 @@ int getch_with_command_macros()
 
     if (Buffer.empty())
     {
-        keyseq keys = _getch_mul();
+        keyseq keys = _getch_mul(true);
         macro_buf_add_with_keymap(keys, KMC_DEFAULT);
     }
 
