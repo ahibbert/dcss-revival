@@ -10,8 +10,10 @@
 #include <sys/types.h>
 #include <memory>
 
+#ifndef REVIVAL_IOS
 #define SQLITE_INT64_TYPE int
 #define SQLITE_UINT64_TYPE unsigned int
+#endif
 
 #include <sqlite3.h>
 #include <string>

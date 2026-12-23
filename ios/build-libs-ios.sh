@@ -34,8 +34,7 @@ fi
 TARGET=(-target "$TARGET_TRIPLE" -isysroot "$SDK")
 RUN=$(basename "$(mktemp -d "$OUT/run.XXXXXXXX")")
 LUA_OBJ="$OUT/$RUN/obj-lua"
-SQLITE_OBJ="$OUT/$RUN/obj-sqlite"
-mkdir -p "$LUA_OBJ" "$SQLITE_OBJ"
+mkdir -p "$LUA_OBJ"
 
 echo "== Lua (plain, no JIT - LuaJIT is not viable on iOS) =="
 LUA_OBJS=()
@@ -57,21 +56,8 @@ LUA_TMP="$OUT/$RUN/liblua.a"
 ar rcs "$LUA_TMP" "${LUA_OBJS[@]}"
 mv -f "$LUA_TMP" "$OUT/liblua.a"
 
-echo "== SQLite (amalgamation from contrib) =="
-SQLITE_SRC="$GAME/contrib/sqlite/sqlite3.c"
-[ -f "$SQLITE_SRC" ] || { echo "missing SQLite source: $SQLITE_SRC" >&2; exit 1; }
-SQLITE_TMP="$OUT/$RUN/libsqlite3.a"
-if ! clang "${TARGET[@]}" -O2 -g -DSQLITE_THREADSAFE=1 -DSQLITE_ENABLE_FTS4 \
-  -DSQLITE_DEFAULT_MEMSTATUS=0 -DSQLITE_OMIT_DEPRECATED \
-  -I"$GAME/contrib/sqlite" -c "$SQLITE_SRC" -o "$SQLITE_OBJ/sqlite3.o" >"$SYMBOLS_DIR/sqlite.log" 2>&1; then
-  cat "$SYMBOLS_DIR/sqlite.log"
-  exit 1
-fi
-ar rcs "$SQLITE_TMP" "$SQLITE_OBJ/sqlite3.o"
-mv -f "$SQLITE_TMP" "$OUT/libsqlite3.a"
-
 ls -la "$OUT"/*.a >"$SYMBOLS_DIR/archives-list.log" 2>&1
-revival_verify_built_archives "$OUT/liblua.a" "$OUT/libsqlite3.a" >"$SYMBOLS_DIR/archive-audit.log" 2>&1 || {
+revival_verify_built_archives "$OUT/liblua.a" >"$SYMBOLS_DIR/archive-audit.log" 2>&1 || {
   cat "$SYMBOLS_DIR/archive-audit.log"
   exit 1
 }

@@ -63,7 +63,7 @@ done < "$LIST"
 echo "$(wc -l < "$LIST") game sources"
 
 DEFINES="-DUSE_TILE -DUSE_TILE_LOCAL -DUSE_SDL -DUSE_GL -DUSE_GLES -DUSE_FT"
-INCLUDES="-I$GAME -I$GAME/rltiles -I$VCPKG/include -I$VCPKG/include/SDL2 -I$VCPKG/include/freetype2 -I$VCPKG/include/libpng16 -I$GAME/contrib/lua/src -I$GAME/contrib/sqlite -I$SHIM"
+INCLUDES="-I$GAME -I$GAME/rltiles -I$VCPKG/include -I$VCPKG/include/SDL2 -I$VCPKG/include/freetype2 -I$VCPKG/include/libpng16 -I$GAME/contrib/lua/src -I$SHIM"
 export GAME OBJ DEFINES INCLUDES IOSDIR TARGET_TRIPLE
 
 compile_one() {
@@ -105,11 +105,11 @@ LINK_OBJS+=("$OBJ/ios_main.o" "$OBJ/ios_controls.o")
 echo "== link =="
 clang++ -target "$TARGET_TRIPLE" -isysroot "$SDK" -O2 -g \
   "${LINK_OBJS[@]}" \
-  "$BUILD/libs/liblua.a" "$BUILD/libs/libsqlite3.a" \
+  "$BUILD/libs/liblua.a" \
   "$VCPKG/lib/libSDL2_image.a" "$VCPKG/lib/libSDL2main.a" "$VCPKG/lib/libSDL2.a" \
   "$VCPKG/lib/libfreetype.a" "$VCPKG/lib/libbz2.a" "$VCPKG/lib/libbrotlidec.a" "$VCPKG/lib/libbrotlicommon.a" "$PNG_LIB" \
   "$VCPKG/lib/libjpeg.a" "$VCPKG/lib/libwebp.a" "$VCPKG/lib/libwebpdemux.a" "$VCPKG/lib/libwebpdecoder.a" \
-  "$VCPKG/lib/libz.a" \
+  "$VCPKG/lib/libz.a" -lsqlite3 \
   -framework CoreVideo -framework CoreAudio -framework AudioToolbox \
   -framework AVFoundation -framework CoreBluetooth -framework CoreGraphics \
   -framework CoreMotion -framework Foundation -weak_framework GameController \
