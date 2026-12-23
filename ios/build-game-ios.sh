@@ -3,10 +3,9 @@
 # and package an UNSIGNED .app (signing/install is sign-and-install.sh,
 # which must run in the GUI session).
 #
-# Source list comes from upstream's own Android build
-# (android-project/jni/src/Android.mk) — the reference mobile build of
-# this exact tiles client — minus the Android SDL entry, which is
-# replaced by ios/ios_main.mm.
+# The source list comes from the committed Android.mk for this checkout;
+# Stage A refreshes its ignored generated headers and tile assets before
+# the iOS compile, replacing only Android's SDL entry with ios_main.mm.
 set -euo pipefail
 SRC=$(cd "$(dirname "$0")/.." && pwd -P)
 [ "$(basename "$SRC")" = src ] || { echo "Expected a dedicated WORK/src checkout" >&2; exit 2; }
@@ -37,6 +36,9 @@ JOBS=${JOBS:-$(sysctl -n hw.ncpu)}
 echo "== verify reusable vcpkg archives for $DCSS_SDK =="
 revival_verify_vcpkg_archives
 echo "png: $PNG_LIB"
+
+echo "== regenerate committed-source headers and tiles =="
+FRESHNESS_LANE_LOCK_HELD=1 WORK="$WORK" DCSS_SDK="$DCSS_SDK" "$IOSDIR/gen-host.sh"
 
 echo "== GLES shim includes (iOS has <OpenGLES/...>, the GL wrapper wants <GLES/...>) =="
 SHIM=$IOSDIR/gles-shim
