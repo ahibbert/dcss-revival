@@ -261,13 +261,26 @@ static void RevivalLogControls(NSString *line)
 
 static BOOL RevivalBagOpenOverlay();
 
+// Pure policy shared by construction, panel synchronization, and rotation.
+// Stats expansion leaves the dungeon-side controls available as before.
+static inline void RevivalMovementOverlayVisibility(
+    int mode, bool bagOpen, bool settingsOpen,
+    bool &padVisible, bool &swipeVisible)
+{
+    const bool gameplayOverlayEligible = !bagOpen && !settingsOpen;
+    padVisible = (mode == 1) && gameplayOverlayEligible;
+    swipeVisible = (mode == 2) && gameplayOverlayEligible;
+}
+
 // The SWIPE layer: owns touches over the dungeon side of the screen.
 // Sits at the window origin, so its local coordinates are window
 // coordinates, which is what forwarded taps need.
 @interface RevivalSwipeView : UIView
+- (void)resetTracking;
 @end
 @implementation RevivalSwipeView
 {
+
     CGPoint _anchor;
     NSTimeInterval _start;
     BOOL _tracking;
@@ -321,7 +334,12 @@ static BOOL RevivalBagOpenOverlay();
 - (void)touchesCancelled:(NSSet<UITouch *> *)touches
                withEvent:(UIEvent *)event
 {
+    [self resetTracking];
+}
+- (void)resetTracking
+{
     _tracking = NO;
+    _moved = NO;
 }
 @end
 
@@ -347,15 +365,14 @@ static BOOL RevivalBagOpenOverlay();
 @property (nonatomic, assign) CGFloat clusterBaseBottom;
 @property (nonatomic, assign) CGFloat clusterShift;
 @property (nonatomic, assign) UIWindow *hostWindow;
+@property (nonatomic, retain) NSTimer *padRepeatTimer;
+@property (nonatomic, assign) NSInteger padOwnerKey;
 - (instancetype)initWithWindow:(UIWindow *)window;
 - (void)relayoutForWindowBounds;
 - (void)toggleBag;
 - (void)toggleStats;
 - (BOOL)dungeonTapped; // folds any open panel; YES if one was open
 @end
-
-static std::atomic<bool> gPadActive{false};
-static SDL_Keycode gPadKey = SDLK_UNKNOWN;
 
 @implementation RevivalControls
 
@@ -406,6 +423,7 @@ static SDL_Keycode gPadKey = SDLK_UNKNOWN;
 
     _phoneUI = (MIN(W, H) <= 500.0);
     _lastWindowSize = bounds.size;
+    _padOwnerKey = SDLK_UNKNOWN;
 
     // Bottom-right cluster, right to left: [⚙] [🎒] [KB] [-] [+].
     // The MOVE: cycling button is gone — scheme lives in settings.
@@ -482,6 +500,11 @@ static SDL_Keycode gPadKey = SDLK_UNKNOWN;
            selector:@selector(keyboardWillHide:)
                name:UIKeyboardWillHideNotification
              object:nil];
+    [[NSNotificationCenter defaultCenter]
+        addObserver:self
+           selector:@selector(applicationWillResignActive:)
+               name:UIApplicationWillResignActiveNotification
+             object:nil];
 
     // Panel catcher: while the bag or the full stat panel is up, the
     // first tap on the dungeon side folds them away (and is
@@ -490,7 +513,7 @@ static SDL_Keycode gPadKey = SDLK_UNKNOWN;
     // (In SWIPE mode the swipe layer above it handles taps itself —
     // see RevivalDungeonTap.)
     _dismissButton = [UIButton buttonWithType:UIButtonTypeCustom];
-    _dismissButton.frame = CGRectMake(0, 0, W * 0.64, H);
+    _dismissButton.frame = CGRectMake(0, 0, H > W ? W : W * 0.64, H);
     _dismissButton.backgroundColor = [UIColor clearColor];
     _dismissButton.hidden = YES;
     [_dismissButton addTarget:self action:@selector(dismissPressed)
@@ -535,7 +558,8 @@ static SDL_Keycode gPadKey = SDLK_UNKNOWN;
         [b addTarget:self action:@selector(padUp:)
             forControlEvents:UIControlEventTouchUpInside
                              | UIControlEventTouchUpOutside
-                             | UIControlEventTouchCancel];
+                             | UIControlEventTouchCancel
+                             | UIControlEventTouchDragExit];
         [_pad addSubview:b];
     }
     [window addSubview:_pad];
@@ -543,7 +567,7 @@ static SDL_Keycode gPadKey = SDLK_UNKNOWN;
     // Swipe layer over the dungeon side of the screen (the stats /
     // inventory sidebar on the right keeps receiving real touches).
     _swipe = [[RevivalSwipeView alloc]
-        initWithFrame:CGRectMake(0, 0, W * 0.64, H)];
+        initWithFrame:CGRectMake(0, 0, H > W ? W : W * 0.64, H)];
     _swipe.backgroundColor = [UIColor clearColor];
     _swipe.autoresizingMask = UIViewAutoresizingFlexibleHeight;
     [window addSubview:_swipe];
@@ -575,6 +599,7 @@ static SDL_Keycode gPadKey = SDLK_UNKNOWN;
 
     [self applyMode];
     [self syncPanelUI];
+    [self applyOverlayZOrder];
     return self;
 }
 
@@ -679,9 +704,11 @@ static SDL_Keycode gPadKey = SDLK_UNKNOWN;
 
 - (void)toggleSettings
 {
+    [self cancelMovementInput];
     BOOL show = _settingsCard.hidden;
     _settingsDim.hidden = !show;
     _settingsCard.hidden = !show;
+    [self syncMovementVisibility];
     if (show)
         [self refreshSchemeHighlight];
     RevivalLogControls(show ? @"settings open" : @"settings closed");
@@ -689,8 +716,10 @@ static SDL_Keycode gPadKey = SDLK_UNKNOWN;
 
 - (void)closeSettings
 {
+    [self cancelMovementInput];
     _settingsDim.hidden = YES;
     _settingsCard.hidden = YES;
+    [self syncMovementVisibility];
 }
 
 - (void)schemeChosen:(UIButton *)sender
@@ -701,6 +730,7 @@ static SDL_Keycode gPadKey = SDLK_UNKNOWN;
 
 - (void)setMode:(NSInteger)mode
 {
+    [self cancelMovementInput];
     if (mode < 0 || mode > 2)
         mode = 2;
     _mode = mode;
@@ -726,7 +756,7 @@ static SDL_Keycode gPadKey = SDLK_UNKNOWN;
     // REVIVAL: let inventory cells receive UIKit touches while the bag is
     // open. tilesdl handles dungeon-side dismissal using rendered geometry.
     _dismissButton.hidden = _bagOpen || !_statsOpen;
-    _swipe.hidden = _bagOpen;
+    [self syncMovementVisibility];
     CGRect bounds = _hostWindow.bounds;
     CGFloat W = bounds.size.width;
     CGFloat H = bounds.size.height;
@@ -745,6 +775,7 @@ static SDL_Keycode gPadKey = SDLK_UNKNOWN;
         _stripButton.frame = f;
         _stripButton.hidden = _bagOpen;
     }
+    [self applyOverlayZOrder];
     RevivalLogControls([NSString stringWithFormat:
         @"panel hit geometry bag=%d window=%.0fx%.0f swipe=%@ dismiss=%@ strip=%@",
         _bagOpen ? 1 : 0, W, H, NSStringFromCGRect(_swipe.frame),
@@ -754,6 +785,7 @@ static SDL_Keycode gPadKey = SDLK_UNKNOWN;
 
 - (void)relayoutForWindowBounds
 {
+    [self cancelMovementInput];
     CGRect bounds = _hostWindow.bounds;
     CGFloat W = bounds.size.width;
     CGFloat H = bounds.size.height;
@@ -802,6 +834,7 @@ static SDL_Keycode gPadKey = SDLK_UNKNOWN;
     BOOL stats = revival_panels_stats_open();
     if (bag != _bagOpen || stats != _statsOpen)
     {
+        [self cancelMovementInput];
         _bagOpen = bag;
         _statsOpen = stats;
         [self syncPanelUI];
@@ -813,6 +846,7 @@ static SDL_Keycode gPadKey = SDLK_UNKNOWN;
 
 - (void)toggleBag
 {
+    [self cancelMovementInput];
     _bagOpen = !_bagOpen;
     [self pushPanelState];
     [self syncPanelUI];
@@ -821,6 +855,7 @@ static SDL_Keycode gPadKey = SDLK_UNKNOWN;
 
 - (void)toggleStats
 {
+    [self cancelMovementInput];
     _statsOpen = !_statsOpen;
     [self pushPanelState];
     [self syncPanelUI];
@@ -845,6 +880,7 @@ static SDL_Keycode gPadKey = SDLK_UNKNOWN;
     }
     if (!_bagOpen && !_statsOpen)
         return NO;
+    [self cancelMovementInput];
     _bagOpen = NO;
     _statsOpen = NO;
     [self pushPanelState];
@@ -858,12 +894,55 @@ static SDL_Keycode gPadKey = SDLK_UNKNOWN;
     [self dungeonTapped];
 }
 
+- (void)syncMovementVisibility
+{
+    bool padVisible = false, swipeVisible = false;
+    RevivalMovementOverlayVisibility((int)_mode, _bagOpen,
+        !_settingsCard.hidden, padVisible, swipeVisible);
+    _pad.hidden = !padVisible;
+    _swipe.hidden = !swipeVisible;
+}
+
 - (void)applyMode
 {
     static NSString *const kNames[3] = { @"TAP", @"PAD", @"SWIPE" };
-    _pad.hidden = (_mode != 1);
-    _swipe.hidden = (_mode != 2);
+    [self syncMovementVisibility];
     RevivalLogControls([NSString stringWithFormat:@"mode=%@", kNames[_mode]]);
+}
+
+- (void)applyOverlayZOrder
+{
+    // Explicit order: movement and catcher, action cluster, stat catcher,
+    // settings dim and card. The card remains above the dim and all controls.
+    [_hostWindow bringSubviewToFront:_dismissButton];
+    [_hostWindow bringSubviewToFront:_pad];
+    [_hostWindow bringSubviewToFront:_swipe];
+    if (_stripButton)
+        [_hostWindow bringSubviewToFront:_stripButton];
+    for (UIView *view in _clusterViews)
+        [_hostWindow bringSubviewToFront:view];
+    [_hostWindow bringSubviewToFront:_settingsDim];
+    [_hostWindow bringSubviewToFront:_settingsCard];
+}
+
+- (void)cancelMovementInput
+{
+    [_swipe resetTracking];
+    [_padRepeatTimer invalidate];
+    self.padRepeatTimer = nil;
+    _padOwnerKey = SDLK_UNKNOWN;
+}
+
+- (void)applicationWillResignActive:(NSNotification *)note
+{
+    [self cancelMovementInput];
+}
+
+- (void)dealloc
+{
+    [self cancelMovementInput];
+    [[NSNotificationCenter defaultCenter] removeObserver:self];
+    [super dealloc];
 }
 
 - (void)zoomIn
@@ -902,6 +981,7 @@ static SDL_Keycode gPadKey = SDLK_UNKNOWN;
 
 - (void)keyboardWillShow:(NSNotification *)note
 {
+    [self cancelMovementInput];
     _kbOn = YES;
     _kbButton.layer.borderColor = [[UIColor whiteColor]
         colorWithAlphaComponent:0.9].CGColor;
@@ -919,6 +999,7 @@ static SDL_Keycode gPadKey = SDLK_UNKNOWN;
 
 - (void)keyboardWillHide:(NSNotification *)note
 {
+    [self cancelMovementInput];
     _kbOn = NO;
     _kbButton.layer.borderColor = [[UIColor whiteColor]
         colorWithAlphaComponent:0.35].CGColor;
@@ -927,6 +1008,7 @@ static SDL_Keycode gPadKey = SDLK_UNKNOWN;
 
 - (void)toggleKeyboard
 {
+    [self cancelMovementInput];
     // _kbOn is synced with the real keyboard by the WillShow /
     // WillHide observers, so this decision is right even when the
     // keyboard was raised by someone else. The optimistic flip
@@ -942,28 +1024,53 @@ static SDL_Keycode gPadKey = SDLK_UNKNOWN;
     RevivalLogControls(_kbOn ? @"keyboard shown" : @"keyboard hidden");
 }
 
+- (void)padRepeatTimerFired:(NSTimer *)timer
+{
+    if (timer != _padRepeatTimer || _padOwnerKey == SDLK_UNKNOWN)
+        return;
+    bool padVisible = false, swipeVisible = false;
+    RevivalMovementOverlayVisibility((int)_mode, _bagOpen,
+        !_settingsCard.hidden, padVisible, swipeVisible);
+    if (!padVisible || UIApplication.sharedApplication.applicationState
+                           != UIApplicationStateActive)
+    {
+        [self cancelMovementInput];
+        return;
+    }
+    SDL_Keycode key = (SDL_Keycode)_padOwnerKey;
+    RevivalPushKey(key);
+    // The first timer is one-shot at 380ms. Replace it with the repeating
+    // 130ms timer only after identity and owner have been confirmed.
+    if (!timer.userInfo)
+    {
+        NSTimer *repeat = [NSTimer scheduledTimerWithTimeInterval:0.13
+            target:self selector:@selector(padRepeatTimerFired:)
+            userInfo:@YES repeats:YES];
+        self.padRepeatTimer = repeat;
+    }
+}
+
 - (void)padDown:(UIButton *)sender
 {
+    [self cancelMovementInput];
     SDL_Keycode key = (SDL_Keycode)sender.tag;
-    gPadKey = key;
-    gPadActive = true;
+    bool padVisible = false, swipeVisible = false;
+    RevivalMovementOverlayVisibility((int)_mode, _bagOpen,
+        !_settingsCard.hidden, padVisible, swipeVisible);
+    if (!padVisible)
+        return;
+    _padOwnerKey = (NSInteger)key;
     RevivalPushKey(key);
-    // Hold-to-repeat, like holding a movement key on a desktop:
-    // first repeat after 380ms, then every 130ms while held.
-    std::thread([key] {
-        std::this_thread::sleep_for(std::chrono::milliseconds(380));
-        while (gPadActive && gPadKey == key)
-        {
-            RevivalPushKey(key);
-            std::this_thread::sleep_for(std::chrono::milliseconds(130));
-        }
-    }).detach();
+    NSTimer *first = [NSTimer scheduledTimerWithTimeInterval:0.38
+        target:self selector:@selector(padRepeatTimerFired:)
+        userInfo:nil repeats:NO];
+    self.padRepeatTimer = first;
 }
 
 - (void)padUp:(UIButton *)sender
 {
-    if (gPadKey == (SDL_Keycode)sender.tag)
-        gPadActive = false;
+    if (_padOwnerKey == sender.tag)
+        [self cancelMovementInput];
 }
 
 @end
