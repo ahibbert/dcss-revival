@@ -1708,7 +1708,28 @@ void Popup::_allocate_region()
     region.height -= 2*pad + m_depth*m_depth_indent*(!m_centred);
 
     SizeReq hsr = m_child->get_preferred_size(HORZ, -1);
+#ifdef USE_TILE_LOCAL
+    // REVIVAL (iOS portrait): pre-game composite menus can report a minimum
+    // width larger than the phone window. Keep their child inside the actual
+    // portrait viewport; in-game prompts and the portrait title layout retain
+    // their existing sizing.
+    const bool revival_startup_portrait = tiles.revival_portrait()
+        && !species::is_valid(you.species);
+    if (revival_startup_portrait)
+        printf("REVIVAL startup popup: available=%dx%d child-min=%d nat=%d\n",
+               m_region.width, m_region.height, hsr.min, hsr.nat);
+#endif
+#ifdef USE_TILE_LOCAL
     region.width = max(hsr.min, min(region.width, hsr.nat));
+    if (revival_startup_portrait)
+    {
+        const int before = region.width;
+        region.width = max(1, min(region.width,
+                                  m_region.width - 2 * pad));
+        printf("REVIVAL startup popup: width-clamp=%d->%d\n",
+               before, region.width);
+    }
+#endif
     SizeReq vsr = m_child->get_preferred_size(VERT, region.width);
     region.height = max(vsr.min, min(region.height, vsr.nat));
 

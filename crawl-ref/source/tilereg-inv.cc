@@ -37,6 +37,24 @@ InventoryRegion::InventoryRegion(const TileRegionInit &init) : GridRegion(init)
 {
 }
 
+bool InventoryRegion::first_item_center(int &x, int &y) const
+{
+    for (int i = 0; i < (int)m_items.size(); ++i)
+    {
+        const InventoryTile &item = m_items[i];
+        if (item.empty() || (item.flag & TILEI_FLAG_FLOOR))
+            continue;
+        const int page_start = m_grid_page * mx * my - m_grid_page * 2;
+        const int cell = i - page_start;
+        if (cell < 0 || mx <= 0)
+            continue;
+        x = sx + ox + (cell % mx) * dx + dx / 2;
+        y = sy + oy + (cell / mx) * dy + dy / 2;
+        return true;
+    }
+    return false;
+}
+
 static tileidx_t _get_floor_tile_cycling(unsigned int i)
 {
     tileidx_t base_tile = tile_env.default_flavour.floor;

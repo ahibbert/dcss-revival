@@ -302,6 +302,8 @@ static void RevivalLogControls(NSString *line)
 }
 @end
 
+static BOOL RevivalBagOpenOverlay();
+
 // The SWIPE layer: owns touches over the dungeon side of the screen.
 // Sits at the window origin, so its local coordinates are window
 // coordinates, which is what forwarded taps need.
@@ -323,6 +325,10 @@ static void RevivalLogControls(NSString *line)
     _start = [event timestamp];
     _tracking = YES;
     _moved = NO;
+    if (RevivalBagOpenOverlay())
+        RevivalLogControls([NSString stringWithFormat:
+            @"overlay hit: swipe at %.0f,%.0f while bag open",
+            _anchor.x, _anchor.y]);
 }
 - (void)touchesMoved:(NSSet<UITouch *> *)touches withEvent:(UIEvent *)event
 {
@@ -504,8 +510,9 @@ static SDL_Keycode gPadKey = SDLK_UNKNOWN;
     // the keyboard frame, float the cluster above it, and treat the
     // notifications as the ground truth for _kbOn, whoever raised
     // the keyboard.
-    _clusterViews = @[_gearButton, _bagButton, _kbButton,
-                      zoomOut, zoomIn];
+    // REVIVAL: this file is compiled without ARC; own the array explicitly.
+    _clusterViews = [[NSArray alloc] initWithObjects:_gearButton,
+                     _bagButton, _kbButton, zoomOut, zoomIn, nil];
     _clusterBaseBottom = CGRectGetMaxY(zoomIn.frame);
     _hostWindow = window;
     [[NSNotificationCenter defaultCenter]
@@ -664,7 +671,9 @@ static SDL_Keycode gPadKey = SDLK_UNKNOWN;
     [_settingsCard addSubview:note];
 
     static NSString *const kNames[3] = { @"Tap", @"Pad", @"Swipe" };
-    _schemeButtons = [NSMutableArray array];
+    // REVIVAL: direct ivar assignment bypasses the strong property's setter
+    // under MRC, so retain the collection for the controller's lifetime.
+    _schemeButtons = [[NSMutableArray alloc] init];
     const CGFloat bw = 96, bh = 52, gap = 10;
     CGFloat startX = (cardW - (3 * bw + 2 * gap)) / 2;
     for (int i = 0; i < 3; i++)
@@ -757,13 +766,16 @@ static SDL_Keycode gPadKey = SDLK_UNKNOWN;
         colorWithAlphaComponent:_bagOpen ? 0.95 : 0.35].CGColor;
     _bagButton.backgroundColor = [[UIColor blackColor]
         colorWithAlphaComponent:_bagOpen ? 0.70 : 0.45];
-    _dismissButton.hidden = !(_bagOpen || _statsOpen);
+    // REVIVAL: let inventory cells receive UIKit touches while the bag is
+    // open. tilesdl handles dungeon-side dismissal using rendered geometry.
+    _dismissButton.hidden = _bagOpen || !_statsOpen;
+    _swipe.hidden = _bagOpen;
+    CGRect bounds = _hostWindow.bounds;
+    CGFloat W = bounds.size.width;
+    CGFloat H = bounds.size.height;
     if (_stripButton)
     {
         CGRect f = _stripButton.frame;
-        CGRect bounds = _hostWindow.bounds;
-        CGFloat W = bounds.size.width;
-        CGFloat H = bounds.size.height;
         if (H > W)
         {
             f = CGRectMake(0, 0, W, _statsOpen ? 228 : 88);
@@ -774,7 +786,13 @@ static SDL_Keycode gPadKey = SDLK_UNKNOWN;
                            H * (_statsOpen ? 0.52 : 0.30));
         }
         _stripButton.frame = f;
+        _stripButton.hidden = _bagOpen;
     }
+    RevivalLogControls([NSString stringWithFormat:
+        @"panel hit geometry bag=%d window=%.0fx%.0f swipe=%@ dismiss=%@ strip=%@",
+        _bagOpen ? 1 : 0, W, H, NSStringFromCGRect(_swipe.frame),
+        NSStringFromCGRect(_dismissButton.frame),
+        _stripButton ? NSStringFromCGRect(_stripButton.frame) : @"none"]);
 }
 
 - (void)relayoutForWindowBounds
@@ -1001,6 +1019,11 @@ static BOOL RevivalDungeonTap()
     return gControls ? [gControls dungeonTapped] : NO;
 }
 
+static BOOL RevivalBagOpenOverlay()
+{
+    return gControls ? gControls.bagOpen : NO;
+}
+
 void RevivalInstallControlsAsync(NSString *crawlDir)
 {
     gControlsLogPath = [crawlDir stringByAppendingPathComponent:
@@ -1058,6 +1081,27 @@ static int gAutovMode = 0;   // 0 none, 2 full presets, 3 name prompt
 // actual device): the startup menu's name field and "New Game" item,
 // then optionally a name-prompt button. -1 = not supplied.
 static int gAutovPts[12] = {-1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1};
+extern "C" bool revival_autoverify_item_cell(int *x, int *y);
+
+static void RevivalSaveAutoverifyScreenshot(NSString *name)
+{
+    dispatch_async(dispatch_get_main_queue(), ^{
+        UIWindow *window = gControls ? gControls.hostWindow : nil;
+        if (!window)
+            return;
+        UIGraphicsBeginImageContextWithOptions(window.bounds.size, NO, 0);
+        [window drawViewHierarchyInRect:window.bounds afterScreenUpdates:YES];
+        UIImage *image = UIGraphicsGetImageFromCurrentImageContext();
+        UIGraphicsEndImageContext();
+        NSData *png = UIImagePNGRepresentation(image);
+        NSString *path = [[gControlsLogPath stringByDeletingLastPathComponent]
+            stringByAppendingPathComponent:
+                [NSString stringWithFormat:@"revival-v11-%@.png", name]];
+        [png writeToFile:path atomically:YES];
+        RevivalLogControls([NSString stringWithFormat:
+            @"autoverify-v11 screenshot %@", path]);
+    });
+}
 
 void RevivalDetectSimFlags(NSString *crawlDir)
 {
@@ -1106,7 +1150,26 @@ int RevivalConsumeAutoverify(NSString *crawlDir)
                                                       error:nil];
     [fm removeItemAtPath:flag error:nil]; // one-shot, whatever it said
     int mode = 0;
-    if (contents && [contents containsString:@"armed-v10"])
+    if (contents && [contents containsString:@"armed-v11"])
+    {
+        mode = 11;
+        NSArray<NSString *> *parts = [contents
+            componentsSeparatedByCharactersInSet:
+                [NSCharacterSet whitespaceAndNewlineCharacterSet]];
+        NSMutableArray<NSNumber *> *nums = [NSMutableArray array];
+        for (NSString *p in parts)
+        {
+            if (p.length == 0)
+                continue;
+            NSScanner *sc = [NSScanner scannerWithString:p];
+            int v;
+            if ([sc scanInt:&v] && sc.isAtEnd)
+                [nums addObject:@(v)];
+        }
+        for (NSUInteger i = 0; i < nums.count && i < 2; i++)
+            gAutovPts[i] = nums[i].intValue;
+    }
+    else if (contents && [contents containsString:@"armed-v10"])
     {
         // Resize before tap-load, then prove movement and both panels
         // in the resized orientation before the orientation round-trip.
@@ -1301,6 +1364,101 @@ int RevivalConsumeAutoverify(NSString *crawlDir)
 
 void RevivalRunAutoverify(void)
 {
+    if (gAutovMode == 11)
+    {
+        const int tapX = gAutovPts[0];
+        const int tapY = gAutovPts[1];
+        std::thread([tapX, tapY] {
+            auto step = [](int delaySec, const char *what, void (^fn)(void)) {
+                std::this_thread::sleep_for(std::chrono::seconds(delaySec));
+                printf("REVIVAL autoverify-v11: %s\n", what);
+                fflush(stdout);
+                fn();
+            };
+            auto resize = [](int w, int h) {
+                SDL_Event e{};
+                e.type = SDL_WINDOWEVENT;
+                e.window.event = SDL_WINDOWEVENT_SIZE_CHANGED;
+                e.window.data1 = w;
+                e.window.data2 = h;
+                SDL_PushEvent(&e);
+            };
+            auto toggleSettings = [] {
+                dispatch_async(dispatch_get_main_queue(), ^{
+                    if (gControls)
+                        [gControls toggleSettings];
+                    else
+                        RevivalLogControls(@"autoverify-v11 controls missing");
+                });
+            };
+            auto toggleBag = [] {
+                dispatch_async(dispatch_get_main_queue(), ^{
+                    if (gControls)
+                        [gControls toggleBag];
+                    else
+                        RevivalLogControls(@"autoverify-v11 controls missing");
+                });
+            };
+            auto tapItem = [] {
+                int x = 0, y = 0;
+                if (!revival_autoverify_item_cell(&x, &y))
+                {
+                    printf("REVIVAL autoverify-v11: no occupied bag cell\n");
+                    fflush(stdout);
+                    return;
+                }
+                printf("REVIVAL autoverify-v11: first item centre=%d,%d\n", x, y);
+                SDL_Event down{};
+                down.type = SDL_MOUSEBUTTONDOWN;
+                down.button.button = SDL_BUTTON_LEFT;
+                down.button.state = SDL_PRESSED;
+                down.button.x = x;
+                down.button.y = y;
+                SDL_PushEvent(&down);
+                SDL_Event up = down;
+                up.type = SDL_MOUSEBUTTONUP;
+                up.button.state = SDL_RELEASED;
+                SDL_PushEvent(&up);
+            };
+
+            step(10, "portrait startup menu", ^{
+                RevivalSaveAutoverifyScreenshot(@"startup");
+            });
+            step(0, "tap Spike row (first load tap)", ^{
+                RevivalPushTap(tapX, tapY);
+            });
+            step(2, "tap Spike row (second load tap)", ^{
+                RevivalPushTap(tapX, tapY);
+            });
+            step(6, "dungeon loaded", ^{});
+            step(0, "open settings via gear action", ^{ toggleSettings(); });
+            step(2, "settings open", ^{
+                RevivalLogControls(@"autoverify-v11 settings survival check");
+                RevivalSaveAutoverifyScreenshot(@"settings");
+            });
+            step(0, "close settings", ^{ toggleSettings(); });
+            step(1, "open bag", ^{ toggleBag(); });
+            step(3, "bag layout settled", ^{
+                RevivalLogControls(@"autoverify-v11 bag open timing checkpoint");
+                RevivalSaveAutoverifyScreenshot(@"bag");
+            });
+            step(0, "tap first occupied item through SDL mouse path", ^{
+                tapItem();
+            });
+            step(3, "item action result", ^{
+                RevivalSaveAutoverifyScreenshot(@"item-tap");
+                RevivalLogControls([NSString stringWithFormat:
+                    @"autoverify-v11 bag state after item tap=%s",
+                    gControls.bagOpen ? "open" : "folded"]);
+            });
+            step(0, "resize landscape", ^{ resize(956, 440); });
+            step(3, "landscape settled", ^{});
+            step(0, "resize portrait", ^{ resize(440, 956); });
+            step(4, "portrait round-trip settled", ^{});
+            step(0, "done", ^{});
+        }).detach();
+        return;
+    }
     if (gAutovMode == 10)
     {
         const int width = gAutovPts[0];

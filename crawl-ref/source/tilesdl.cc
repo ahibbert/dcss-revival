@@ -1,6 +1,7 @@
 #include "AppHdr.h"
 
 #include <atomic> // REVIVAL: panel presentation state (below)
+#include <chrono>
 
 #ifdef USE_TILE_LOCAL
 
@@ -554,6 +555,32 @@ void TilesFramework::resize_event(int w, int h)
 
 int TilesFramework::handle_mouse(wm_mouse_event &event)
 {
+    // REVIVAL: trace real game-side mouse routing while diagnosing bag taps.
+    const bool revival_tab_inside = m_region_tab
+        && m_region_tab->inside(event.px, event.py);
+    const bool revival_dungeon_inside = m_region_tile
+        && m_region_tile->inside(event.px, event.py);
+    if (revival_panels_bag_open() && event.event == wm_mouse_event::PRESS)
+        printf("REVIVAL bag mouse: px=%d py=%d button=%d active=%d tab=%d "
+               "tab_inside=%d dungeon_inside=%d\n", event.px, event.py,
+               event.button, m_active_layer,
+               m_region_tab ? m_region_tab->active_tab() : -1,
+               revival_tab_inside ? 1 : 0, revival_dungeon_inside ? 1 : 0);
+
+    // REVIVAL: when overlays pass through a pulled-up bag, dungeon-side
+    // taps still fold the panels and are swallowed before map navigation.
+    if (revival_panels_bag_open()
+        && m_active_layer == LAYER_NORMAL
+        && event.event == wm_mouse_event::PRESS
+        && event.button == wm_mouse_event::LEFT
+        && revival_dungeon_inside && !revival_tab_inside)
+    {
+        printf("REVIVAL bag mouse: dungeon dismissal at %d,%d\n",
+               event.px, event.py);
+        revival_close_bag();
+        return 0;
+    }
+
     // REVIVAL (iOS): remember whether this press lands on the pulled-up
     // bag grid, so the bag can fold away once an item is used/selected.
     const bool revival_press_in_bag = revival_panels_bag_open()
@@ -591,7 +618,11 @@ int TilesFramework::handle_mouse(wm_mouse_event &event)
         // keep the bag up). The item action has already happened inside
         // the region's handler; fold the bag away behind it.
         if (revival_press_in_bag)
+        {
+            printf("REVIVAL bag mouse: item action key=%d at %d,%d; folding\n",
+                   return_key, event.px, event.py);
             revival_close_bag();
+        }
         return return_key;
     }
 
@@ -861,6 +892,13 @@ static std::atomic<bool> s_revival_bag_ui{false};
 static std::atomic<bool> s_revival_bag_open{false};
 static std::atomic<bool> s_revival_stats_open{false};
 static std::atomic<bool> s_revival_panels_dirty{false};
+static std::atomic<int64_t> s_revival_panel_request_us{0};
+
+static int64_t revival_now_us()
+{
+    return std::chrono::duration_cast<std::chrono::microseconds>(
+        std::chrono::steady_clock::now().time_since_epoch()).count();
+}
 
 // Tab/inventory cell size (px) while the bag is pulled up.
 static const int REVIVAL_BAG_CELL_PX = 44;
@@ -878,6 +916,11 @@ void revival_panels_configure(bool phone_ui, bool bag_ui)
     s_revival_panels_dirty = false;
 }
 
+extern "C" bool revival_autoverify_item_cell(int *x, int *y)
+{
+    return x && y && tiles.revival_first_item_center(*x, *y);
+}
+
 void revival_panels_set(bool bag_open, bool stats_open)
 {
     if (s_revival_bag_open != bag_open || s_revival_stats_open != stats_open)
@@ -885,6 +928,12 @@ void revival_panels_set(bool bag_open, bool stats_open)
         s_revival_bag_open = bag_open;
         s_revival_stats_open = stats_open;
         s_revival_panels_dirty = true;
+        const int64_t now = revival_now_us();
+        s_revival_panel_request_us = now;
+        printf("REVIVAL bag timing: request bag=%d stats=%d t=%lldus\n",
+               bag_open ? 1 : 0, stats_open ? 1 : 0,
+               static_cast<long long>(now));
+        fflush(stdout);
     }
 }
 
@@ -937,10 +986,24 @@ void TilesFramework::revival_apply_panels()
     // when the main display is back, like a resize would.
     if (m_active_layer != LAYER_NORMAL)
         return;
+    const int64_t requested = s_revival_panel_request_us.load();
+    const int64_t apply_start = revival_now_us();
     s_revival_panels_dirty = false;
+    printf("REVIVAL bag timing: apply delay=%lldus\n",
+           static_cast<long long>(apply_start - requested));
+    const int64_t layout_start = revival_now_us();
     do_layout();
+    const int64_t layout_end = revival_now_us();
     redraw_screen();
+    const int64_t redraw_end = revival_now_us();
     update_screen();
+    const int64_t update_end = revival_now_us();
+    printf("REVIVAL bag timing: layout=%lldus redraw=%lldus update=%lldus total=%lldus\n",
+           static_cast<long long>(layout_end - layout_start),
+           static_cast<long long>(redraw_end - layout_end),
+           static_cast<long long>(update_end - redraw_end),
+           static_cast<long long>(update_end - apply_start));
+    fflush(stdout);
 }
 
 void TilesFramework::revival_close_bag()
@@ -952,6 +1015,15 @@ void TilesFramework::revival_close_bag()
     do_layout();
     redraw_screen();
     update_screen();
+}
+
+bool TilesFramework::revival_first_item_center(int &x, int &y) const
+{
+    if (!m_region_tab)
+        return false;
+    auto *inventory = dynamic_cast<InventoryRegion *>(
+        m_region_tab->get_tab_region(TAB_ITEM));
+    return inventory && inventory->first_item_center(x, y);
 }
 
 static int round_up_to_multiple(int a, int b)

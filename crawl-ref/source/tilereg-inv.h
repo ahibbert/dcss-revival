@@ -10,6 +10,7 @@ public:
 
     virtual void update() override;
     virtual int handle_mouse(wm_mouse_event &event) override;
+    bool first_item_center(int &x, int &y) const;
     virtual bool update_tip_text(string &tip) override;
     virtual bool update_tab_tip_text(string &tip, bool active) override;
     virtual bool update_alt_text(string &alt) override;
