@@ -15,6 +15,7 @@
 #include "env.h"
 #include "files.h"
 #include "glwrapper.h"
+#include "initfile.h" // REVIVAL: SysEnv for the portrait layout log
 #include "libutil.h"
 #include "map-knowledge.h"
 #include "menu.h"
@@ -1191,7 +1192,13 @@ void TilesFramework::do_layout()
             }
         }
         else
-            message_y_divider = m_windowsz.y - min_msg_h;
+            // REVIVAL (iOS portrait): the divider is relative to the
+            // layout area, which starts revival_top below the window
+            // top (the stat band). m_windowsz.y alone is absolute and
+            // starved the message region to zero lines in portrait;
+            // revival_top is 0 in every other layout, so the proven
+            // landscape numbers are unchanged.
+            message_y_divider = m_windowsz.y - revival_top - min_msg_h;
     }
 
     // Calculate message_y_divider. First off, if we have already decided to
@@ -1270,6 +1277,37 @@ void TilesFramework::do_layout()
     crawl_view.viewsz.y = m_region_tile->my;
     crawl_view.msgsz.x = m_region_msg->mx;
     crawl_view.msgsz.y = m_region_msg->my;
+    if (portrait)
+    {
+        // REVIVAL (iOS portrait): solver inputs/outputs, one line per
+        // layout, so a rejected layout can be convicted from numbers.
+        // Written to stdout and to revival-layout.log in the crawl dir
+        // (the file survives a stalled console stream).
+        char revival_line[512];
+        snprintf(revival_line, sizeof(revival_line),
+                 "REVIVAL do_layout: win %dx%d tile %dx%d statdy %d "
+                 "msgdy %d top %d layouth %d maxtileh %d minmsgh %d "
+                 "overlay %d divider %d tileiw %d tileih %d "
+                 "viewsz %dx%d msgsz %dx%d\n",
+                 m_windowsz.x, m_windowsz.y, m_region_tile->dx,
+                 m_region_tile->dy, m_region_stat->dy, m_region_msg->dy,
+                 revival_top, layout_height, max_tile_h, min_msg_h,
+                 message_overlay ? 1 : 0, message_y_divider, tile_iw,
+                 tile_ih, crawl_view.viewsz.x, crawl_view.viewsz.y,
+                 crawl_view.msgsz.x, crawl_view.msgsz.y);
+        printf("%s", revival_line);
+        fflush(stdout);
+        if (!SysEnv.crawl_dir.empty())
+        {
+            FILE *revival_log = fopen(
+                (SysEnv.crawl_dir + "revival-layout.log").c_str(), "a");
+            if (revival_log)
+            {
+                fputs(revival_line, revival_log);
+                fclose(revival_log);
+            }
+        }
+    }
     if (crawl_view.viewsz.x == 0 || crawl_view.viewsz.y == 0
         || crawl_view.msgsz.y == 0)
     {

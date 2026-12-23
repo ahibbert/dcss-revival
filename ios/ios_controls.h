@@ -70,3 +70,4 @@ void RevivalDetectSimFlags(NSString *crawlDir);
 // True only for a phone launch armed with revival-portraitsim. iPad
 // launches ignore the flag and remain landscape-only.
 bool RevivalPortraitSimForced();
+bool RevivalLandscapeSimForced();

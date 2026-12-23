@@ -130,7 +130,9 @@ extern "C" int SDL_main(int argc, char *argv[])
         BOOL phoneUI = MIN(screenBounds.size.width, screenBounds.size.height)
                        <= 500.0;
         SDL_SetHint(SDL_HINT_ORIENTATIONS,
-                    phoneUI && RevivalPortraitSimForced()
+                    phoneUI && RevivalLandscapeSimForced()
+                        ? "LandscapeRight"
+                        : phoneUI && RevivalPortraitSimForced()
                         ? "Portrait"
                         : phoneUI ? "Portrait LandscapeLeft LandscapeRight"
                             : "LandscapeLeft LandscapeRight");
