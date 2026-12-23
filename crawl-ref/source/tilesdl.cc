@@ -6,6 +6,12 @@
 #include <atomic> // REVIVAL: panel presentation state (below)
 #include <chrono>
 
+#if defined(REVIVAL_VERBOSE_DIAGNOSTICS)
+#define REVIVAL_DIAGNOSTIC(...) printf(__VA_ARGS__)
+#else
+#define REVIVAL_DIAGNOSTIC(...) ((void)0)
+#endif
+
 #ifdef USE_TILE_LOCAL
 
 #include "tilesdl.h"
@@ -445,10 +451,9 @@ bool TilesFramework::initialise()
     cgotoxy(1, 1, GOTO_CRT);
 
     resize();
-    printf("REVIVAL layout: windowsz %dx%d crt %dx%d portrait %d\n",
-           m_windowsz.x, m_windowsz.y, m_region_crt->wx, m_region_crt->wy,
-           revival_portrait() ? 1 : 0);
-    fflush(stdout);
+    REVIVAL_DIAGNOSTIC("REVIVAL layout: windowsz %dx%d crt %dx%d portrait %d\n",
+                       m_windowsz.x, m_windowsz.y, m_region_crt->wx, m_region_crt->wy,
+                       revival_portrait() ? 1 : 0);
 
     return true;
 }
@@ -571,11 +576,11 @@ int TilesFramework::handle_mouse(wm_mouse_event &event)
     const bool revival_dungeon_inside = m_region_tile
         && m_region_tile->inside(event.px, event.py);
     if (revival_panels_bag_open() && event.event == wm_mouse_event::PRESS)
-        printf("REVIVAL bag mouse: px=%d py=%d button=%d active=%d tab=%d "
-               "tab_inside=%d dungeon_inside=%d\n", event.px, event.py,
-               event.button, m_active_layer,
-               m_region_tab ? m_region_tab->active_tab() : -1,
-               revival_tab_inside ? 1 : 0, revival_dungeon_inside ? 1 : 0);
+        REVIVAL_DIAGNOSTIC("REVIVAL bag mouse: px=%d py=%d button=%d active=%d tab=%d "
+                           "tab_inside=%d dungeon_inside=%d\n", event.px, event.py,
+                           event.button, m_active_layer,
+                           m_region_tab ? m_region_tab->active_tab() : -1,
+                           revival_tab_inside ? 1 : 0, revival_dungeon_inside ? 1 : 0);
 
     // REVIVAL: when overlays pass through a pulled-up bag, dungeon-side
     // taps still fold the panels and are swallowed before map navigation.
@@ -585,8 +590,8 @@ int TilesFramework::handle_mouse(wm_mouse_event &event)
         && event.button == wm_mouse_event::LEFT
         && revival_dungeon_inside && !revival_tab_inside)
     {
-        printf("REVIVAL bag mouse: dungeon dismissal at %d,%d\n",
-               event.px, event.py);
+        REVIVAL_DIAGNOSTIC("REVIVAL bag mouse: dungeon dismissal at %d,%d\n",
+                           event.px, event.py);
         revival_close_bag();
         return 0;
     }
@@ -629,8 +634,8 @@ int TilesFramework::handle_mouse(wm_mouse_event &event)
         // the region's handler; fold the bag away behind it.
         if (revival_press_in_bag)
         {
-            printf("REVIVAL bag mouse: item action key=%d at %d,%d; folding\n",
-                   return_key, event.px, event.py);
+            REVIVAL_DIAGNOSTIC("REVIVAL bag mouse: item action key=%d at %d,%d; folding\n",
+                               return_key, event.px, event.py);
             revival_close_bag();
         }
         return return_key;
@@ -940,6 +945,7 @@ static std::atomic<bool> s_revival_bag_ui{false};
 static std::atomic<bool> s_revival_bag_open{false};
 static std::atomic<bool> s_revival_stats_open{false};
 static std::atomic<bool> s_revival_panels_dirty{false};
+#if defined(REVIVAL_VERBOSE_DIAGNOSTICS)
 static std::atomic<int64_t> s_revival_panel_request_us{0};
 
 static int64_t revival_now_us()
@@ -947,6 +953,7 @@ static int64_t revival_now_us()
     return std::chrono::duration_cast<std::chrono::microseconds>(
         std::chrono::steady_clock::now().time_since_epoch()).count();
 }
+#endif
 
 // Tab/inventory cell size (px) while the bag is pulled up.
 static const int REVIVAL_BAG_CELL_PX = 44;
@@ -988,12 +995,13 @@ void revival_panels_set(bool bag_open, bool stats_open)
         s_revival_bag_open = bag_open;
         s_revival_stats_open = stats_open;
         s_revival_panels_dirty = true;
+#if defined(REVIVAL_VERBOSE_DIAGNOSTICS)
         const int64_t now = revival_now_us();
         s_revival_panel_request_us = now;
-        printf("REVIVAL bag timing: request bag=%d stats=%d t=%lldus\n",
-               bag_open ? 1 : 0, stats_open ? 1 : 0,
-               static_cast<long long>(now));
-        fflush(stdout);
+        REVIVAL_DIAGNOSTIC("REVIVAL bag timing: request bag=%d stats=%d t=%lldus\n",
+                           bag_open ? 1 : 0, stats_open ? 1 : 0,
+                           static_cast<long long>(now));
+#endif
     }
 }
 
@@ -1046,24 +1054,33 @@ void TilesFramework::revival_apply_panels()
     // when the main display is back, like a resize would.
     if (m_active_layer != LAYER_NORMAL)
         return;
+#if defined(REVIVAL_VERBOSE_DIAGNOSTICS)
     const int64_t requested = s_revival_panel_request_us.load();
     const int64_t apply_start = revival_now_us();
+#endif
     s_revival_panels_dirty = false;
-    printf("REVIVAL bag timing: apply delay=%lldus\n",
-           static_cast<long long>(apply_start - requested));
+#if defined(REVIVAL_VERBOSE_DIAGNOSTICS)
+    REVIVAL_DIAGNOSTIC("REVIVAL bag timing: apply delay=%lldus\n",
+                       static_cast<long long>(apply_start - requested));
     const int64_t layout_start = revival_now_us();
+#endif
     do_layout();
+#if defined(REVIVAL_VERBOSE_DIAGNOSTICS)
     const int64_t layout_end = revival_now_us();
+#endif
     redraw_screen();
+#if defined(REVIVAL_VERBOSE_DIAGNOSTICS)
     const int64_t redraw_end = revival_now_us();
+#endif
     update_screen();
+#if defined(REVIVAL_VERBOSE_DIAGNOSTICS)
     const int64_t update_end = revival_now_us();
-    printf("REVIVAL bag timing: layout=%lldus redraw=%lldus update=%lldus total=%lldus\n",
-           static_cast<long long>(layout_end - layout_start),
-           static_cast<long long>(redraw_end - layout_end),
-           static_cast<long long>(update_end - redraw_end),
-           static_cast<long long>(update_end - apply_start));
-    fflush(stdout);
+    REVIVAL_DIAGNOSTIC("REVIVAL bag timing: layout=%lldus redraw=%lldus update=%lldus total=%lldus\n",
+                       static_cast<long long>(layout_end - layout_start),
+                       static_cast<long long>(redraw_end - layout_end),
+                       static_cast<long long>(update_end - redraw_end),
+                       static_cast<long long>(update_end - apply_start));
+#endif
 }
 
 void TilesFramework::revival_close_bag()
@@ -1346,6 +1363,7 @@ void TilesFramework::do_layout()
     crawl_view.viewsz.y = m_region_tile->my;
     crawl_view.msgsz.x = m_region_msg->mx;
     crawl_view.msgsz.y = m_region_msg->my;
+#if defined(REVIVAL_VERBOSE_DIAGNOSTICS)
     if (portrait)
     {
         // REVIVAL (iOS portrait): solver inputs/outputs, one line per
@@ -1377,6 +1395,7 @@ void TilesFramework::do_layout()
             }
         }
     }
+#endif
     if (crawl_view.viewsz.x == 0 || crawl_view.viewsz.y == 0
         || crawl_view.msgsz.y == 0)
     {

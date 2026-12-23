@@ -70,6 +70,12 @@
 #import "ios_controls.h"
 #include "../crawl-ref/source/RevivalMovement.h"
 
+#if defined(REVIVAL_VERBOSE_DIAGNOSTICS)
+#define REVIVAL_DIAGNOSTIC(...) printf(__VA_ARGS__)
+#else
+#define REVIVAL_DIAGNOSTIC(...) ((void)0)
+#endif
+
 static const double kPi = 3.14159265358979323846;
 
 // REVIVAL panel bridge — implemented in tilesdl.cc in the game (same
@@ -91,9 +97,8 @@ void RevivalConfigurePanels()
     bool phone = shortSide <= 500.0;
     revival_panels_configure(phone, true);
     revival_panels_set(false, false);
-    printf("REVIVAL panels: phone_ui=%s bag_ui=yes, both folded\n",
-           phone ? "yes" : "no");
-    fflush(stdout);
+    REVIVAL_DIAGNOSTIC("REVIVAL panels: phone_ui=%s bag_ui=yes, both folded\n",
+                       phone ? "yes" : "no");
 }
 
 // Keep window dimensions in memory. Defaults live in the signed init.txt.
@@ -248,6 +253,7 @@ static SDL_Keycode RevivalKeyForVector(double dx, double dy)
 // ------------------------------------------------------------ controls --
 
 static NSString *const kModeKey = @"RevivalControlMode";
+#if defined(REVIVAL_VERBOSE_DIAGNOSTICS)
 static NSString *gControlsLogPath = nil;
 
 static void RevivalLogControls(NSString *line)
@@ -273,6 +279,9 @@ static void RevivalLogControls(NSString *line)
         }
     }
 }
+#else
+#define RevivalLogControls(...) ((void)0)
+#endif
 
 // Container that only intercepts touches landing on its subviews, so
 // the gaps in the d-pad grid pass through to the game.
@@ -1162,8 +1171,10 @@ static BOOL RevivalBagOpenOverlay()
 
 void RevivalInstallControlsAsync(NSString *crawlDir)
 {
+#if defined(REVIVAL_VERBOSE_DIAGNOSTICS)
     gControlsLogPath = [crawlDir stringByAppendingPathComponent:
                         @"revival-controls.log"];
+#endif
     std::thread([] {
         for (int i = 0; i < 120 && !gControls; i++)
         {
@@ -1203,8 +1214,7 @@ void RevivalInstallControlsAsync(NSString *crawlDir)
                 if (!win)
                     return;
                 gControls = [[RevivalControls alloc] initWithWindow:win];
-                printf("REVIVAL controls installed\n");
-                fflush(stdout);
+                REVIVAL_DIAGNOSTIC("REVIVAL controls installed\n");
             });
         }
     }).detach();
@@ -1254,9 +1264,8 @@ void RevivalDetectSimFlags(NSString *crawlDir)
     {
         [fm removeItemAtPath:flag error:nil]; // one-shot
         gPhoneSim = true;
-        printf("REVIVAL phonesim: simulating phone geometry (956x440, "
-               "compact stat strip) on this device\n");
-        fflush(stdout);
+        REVIVAL_DIAGNOSTIC("REVIVAL phonesim: simulating phone geometry (956x440, "
+                           "compact stat strip) on this device\n");
     }
 
     NSString *portraitFlag = [crawlDir stringByAppendingPathComponent:
@@ -1268,9 +1277,8 @@ void RevivalDetectSimFlags(NSString *crawlDir)
         if (MIN(bounds.size.width, bounds.size.height) <= 500.0)
         {
             gPortraitSim = true;
-            printf("REVIVAL portraitsim: forcing portrait phone launch "
-                   "(440x956)\n");
-            fflush(stdout);
+            REVIVAL_DIAGNOSTIC("REVIVAL portraitsim: forcing portrait phone launch "
+                               "(440x956)\n");
         }
     }
 
@@ -1283,9 +1291,8 @@ void RevivalDetectSimFlags(NSString *crawlDir)
         if (MIN(bounds.size.width, bounds.size.height) <= 500.0)
         {
             gLandscapeSim = true;
-            printf("REVIVAL landscapesim: forcing landscape phone launch "
-                   "(956x440)\n");
-            fflush(stdout);
+            REVIVAL_DIAGNOSTIC("REVIVAL landscapesim: forcing landscape phone launch "
+                               "(956x440)\n");
         }
     }
 
@@ -1295,8 +1302,7 @@ void RevivalDetectSimFlags(NSString *crawlDir)
     {
         [fm removeItemAtPath:moreFlag error:nil]; // one-shot
         gMoreForce = true;
-        printf("REVIVAL moreforce: adding force_more_message += . to init\n");
-        fflush(stdout);
+        REVIVAL_DIAGNOSTIC("REVIVAL moreforce: adding force_more_message += . to init\n");
     }
 }
 

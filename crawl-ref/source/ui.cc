@@ -13,6 +13,12 @@
 #include <chrono>
 #include <cwctype>
 
+#if defined(REVIVAL_VERBOSE_DIAGNOSTICS)
+#define REVIVAL_DIAGNOSTIC(...) printf(__VA_ARGS__)
+#else
+#define REVIVAL_DIAGNOSTIC(...) ((void)0)
+#endif
+
 #include "ui.h"
 #include "cio.h"
 #include "macro.h"
@@ -1719,8 +1725,8 @@ void Popup::_allocate_region()
     const bool revival_startup_portrait = tiles.revival_portrait()
         && !species::is_valid(you.species);
     if (revival_startup_portrait)
-        printf("REVIVAL startup popup: available=%dx%d child-min=%d nat=%d\n",
-               m_region.width, m_region.height, hsr.min, hsr.nat);
+        REVIVAL_DIAGNOSTIC("REVIVAL startup popup: available=%dx%d child-min=%d nat=%d\n",
+                           m_region.width, m_region.height, hsr.min, hsr.nat);
 #endif
 #ifdef USE_TILE_LOCAL
     region.width = max(hsr.min, min(region.width, hsr.nat));
@@ -1729,8 +1735,8 @@ void Popup::_allocate_region()
         const int before = region.width;
         region.width = max(1, min(region.width,
                                   m_region.width - 2 * pad));
-        printf("REVIVAL startup popup: width-clamp=%d->%d\n",
-               before, region.width);
+        REVIVAL_DIAGNOSTIC("REVIVAL startup popup: width-clamp=%d->%d\n",
+                           before, region.width);
     }
 #endif
     SizeReq vsr = m_child->get_preferred_size(VERT, region.width);
