@@ -8,6 +8,7 @@
 
 #include <atomic> // REVIVAL: panel presentation state (below)
 #include <chrono>
+#include <mutex>
 
 #if defined(REVIVAL_VERBOSE_DIAGNOSTICS)
 #define REVIVAL_DIAGNOSTIC(...) printf(__VA_ARGS__)
@@ -18,6 +19,7 @@
 #ifdef USE_TILE_LOCAL
 
 #include "tilesdl.h"
+#include "RevivalBagLayout.h"
 
 #include "ability.h"
 #include "artefact.h"
@@ -41,6 +43,11 @@
 #include "rltiles/tiledef-gui.h"
 #include "rltiles/tiledef-main.h"
 #include "tilefont.h"
+#ifdef REVIVAL_IOS
+#include "tilebuf.h"
+#include "stringutil.h"
+extern void RevivalDismissBagKeyboard();
+#endif
 #include "tilereg-abl.h"
 #include "tilereg-cmd.h"
 #include "tilereg-crt.h"
@@ -571,14 +578,95 @@ void TilesFramework::resize_event(int w, int h)
     wm->resize(m_windowsz);
 }
 
+#ifdef REVIVAL_IOS
+bool TilesFramework::revival_sheet_active() const
+{
+    return m_active_layer == LAYER_NORMAL && m_revival_layout_bag_open
+        && m_revival_bag_layout.mode != revival_bag_layout::bag_mode::ordinary;
+}
+
+int TilesFramework::revival_sheet_mouse(wm_mouse_event &event)
+{
+    using namespace revival_bag_layout;
+    auto &sheet = m_revival_bag_layout;
+    const int x = event.px, y = event.py;
+    const control hit = toolbar_hit(sheet, m_revival_layout_keyboard_visible, x, y);
+    if (event.event == wm_mouse_event::MOVE)
+    {
+        if (hit != m_revival_toolbar_press)
+            m_revival_toolbar_press = control::none;
+        return 0;
+    }
+    if (event.event == wm_mouse_event::RELEASE)
+    {
+        const control pressed = m_revival_toolbar_press;
+        m_revival_toolbar_press = control::none;
+        m_revival_sheet_release = false;
+        if (pressed != hit || event.button != wm_mouse_event::LEFT)
+            return 0;
+        if (hit == control::close)
+            revival_close_bag();
+        else if (hit == control::keyboard)
+            RevivalDismissBagKeyboard();
+        else if (hit == control::up || hit == control::down)
+        {
+            const int delta = hit == control::up ? -1 : 1;
+            sheet.row_offset = max(0, min(sheet.logical_rows - sheet.visible_rows,
+                                          sheet.row_offset + delta));
+            m_region_tab->place(sheet.sheet_x, sheet.clip_y - sheet.row_offset * 44);
+            set_need_redraw();
+        }
+        return 0;
+    }
+    if (event.event != wm_mouse_event::PRESS)
+        return 0;
+    m_revival_sheet_release = true;
+    m_revival_toolbar_press = control::none;
+    if (event.button == wm_mouse_event::LEFT && hit != control::none)
+    {
+        m_revival_toolbar_press = hit;
+        return 0;
+    }
+    if (!contains_content(sheet, x, y))
+    {
+        const bool toolbar = sheet.toolbar_visible && x >= sheet.sheet_x
+            && x < sheet.sheet_x + sheet.sheet_width
+            && y >= sheet.toolbar_y && y < sheet.clip_y;
+        if (!toolbar && event.button == wm_mouse_event::LEFT
+            && sheet.mode != bag_mode::unmatched)
+            revival_close_bag();
+        return 0;
+    }
+    if (!m_region_tab || !m_region_tab->inside(x, y))
+        return 0;
+    // The actual region and child already have the scrolled screen origin.
+    // Keep the stock press, item checks, prompts and command return values.
+    const int before = m_region_tab->active_tab();
+    const int key = m_region_tab->handle_mouse(event);
+    if (revival_sheet_active() && before != m_region_tab->active_tab())
+    {
+        sheet.row_offset = 0;
+        m_region_tab->place(sheet.sheet_x, sheet.clip_y);
+        set_need_redraw();
+    }
+    if (key == CK_NO_KEY || !key)
+        return 0;
+    if (before == TAB_ITEM && event.button == wm_mouse_event::LEFT
+        && revival_sheet_active())
+        revival_close_bag();
+    return key;
+}
+#endif
+
 int TilesFramework::handle_mouse(wm_mouse_event &event)
 {
+    const bool revival_bag_open = revival_panels_bag_open();
     // REVIVAL: trace real game-side mouse routing while diagnosing bag taps.
     const bool revival_tab_inside = m_region_tab
         && m_region_tab->inside(event.px, event.py);
     const bool revival_dungeon_inside = m_region_tile
         && m_region_tile->inside(event.px, event.py);
-    if (revival_panels_bag_open() && event.event == wm_mouse_event::PRESS)
+    if (revival_bag_open && event.event == wm_mouse_event::PRESS)
         REVIVAL_DIAGNOSTIC("REVIVAL bag mouse: px=%d py=%d button=%d active=%d tab=%d "
                            "tab_inside=%d dungeon_inside=%d\n", event.px, event.py,
                            event.button, m_active_layer,
@@ -602,17 +690,46 @@ int TilesFramework::handle_mouse(wm_mouse_event &event)
             || event.button == wm_mouse_event::RIGHT))
     {
         REVIVAL_DIAGNOSTIC("REVIVAL modal guard: press during modal wait; resolving modal\n");
+#ifdef REVIVAL_IOS
+        if (revival_sheet_active())
+        {
+            m_revival_sheet_release = true;
+            m_revival_toolbar_press = revival_bag_layout::control::none;
+        }
+#endif
         return event.button == wm_mouse_event::LEFT
                ? CK_MOUSE_CLICK : CK_MOUSE_CMD;
     }
 
-    const bool revival_bag_hit = revival_panels_bag_open()
+#ifdef REVIVAL_IOS
+    if (event.event == wm_mouse_event::PRESS)
+    {
+        m_revival_sheet_release = false;
+        m_revival_toolbar_press = revival_bag_layout::control::none;
+    }
+    if (revival_sheet_active() && mouse_control::current_mode() == MOUSE_MODE_COMMAND
+        && !m_map_mode_enabled)
+        return revival_sheet_mouse(event);
+    if (event.event == wm_mouse_event::MOVE && m_revival_sheet_release)
+    {
+        m_revival_toolbar_press = revival_bag_layout::control::none;
+        return 0;
+    }
+    if (event.event == wm_mouse_event::RELEASE && m_revival_sheet_release)
+    {
+        m_revival_sheet_release = false;
+        m_revival_toolbar_press = revival_bag_layout::control::none;
+        return 0;
+    }
+#endif
+
+    const bool revival_bag_hit = revival_bag_open
         && m_active_layer == LAYER_NORMAL
         && revival_bag_inside(event.px, event.py);
 
     // REVIVAL: when overlays pass through a pulled-up bag, dungeon-side
     // taps still fold the panels and are swallowed before map navigation.
-    if (revival_panels_bag_open()
+    if (revival_bag_open
         && m_active_layer == LAYER_NORMAL
         && event.event == wm_mouse_event::PRESS
         && event.button == wm_mouse_event::LEFT
@@ -626,7 +743,7 @@ int TilesFramework::handle_mouse(wm_mouse_event &event)
 
     // REVIVAL (iOS): remember whether this press lands on the pulled-up
     // bag grid, so the bag can fold away once an item is used/selected.
-    const bool revival_press_in_bag = revival_panels_bag_open()
+    const bool revival_press_in_bag = revival_bag_open
         && m_active_layer == LAYER_NORMAL
         && event.event == wm_mouse_event::PRESS
         && event.button == wm_mouse_event::LEFT
@@ -641,7 +758,11 @@ int TilesFramework::handle_mouse(wm_mouse_event &event)
     for (int i = m_layers[m_active_layer].m_regions.size() - 1; i >= 0 ; --i)
     {
         Region *region = m_layers[m_active_layer].m_regions[i];
-        const bool bag_panel_press = revival_panels_bag_open()
+#ifdef REVIVAL_IOS
+        if (region == m_region_tab && revival_sheet_active())
+            continue;
+#endif
+        const bool bag_panel_press = revival_bag_open
             && m_active_layer == LAYER_NORMAL
             && event.event == wm_mouse_event::PRESS
             && ((region == m_region_tab
@@ -831,6 +952,19 @@ int TilesFramework::getch_ck()
                     if (wm->next_event_is(WME_MOUSEMOTION))
                         continue;
 
+#ifdef REVIVAL_IOS
+                    if (m_revival_sheet_release
+                        || (revival_sheet_active()
+                            && mouse_control::current_mode() == MOUSE_MODE_COMMAND
+                            && !m_map_mode_enabled))
+                    {
+                        m_cur_loc.reg = nullptr;
+                        m_show_tooltip = false;
+                        m_tooltip.clear();
+                        key = handle_mouse(event.mouse_event);
+                        break;
+                    }
+#endif
                     // Record mouse pos for tooltip timer
                     m_mouse.x = event.mouse_event.px;
                     m_mouse.y = event.mouse_event.py;
@@ -922,6 +1056,10 @@ int TilesFramework::getch_ck()
                 {
                     for (Region *reg : m_layers[m_active_layer].m_regions)
                     {
+#ifdef REVIVAL_IOS
+                        if (revival_sheet_active())
+                            break;
+#endif
                         if (!reg->inside(m_mouse.x, m_mouse.y))
                             continue;
                         if (reg->update_tip_text(m_tooltip))
@@ -994,6 +1132,22 @@ static std::atomic<bool> s_revival_bag_ui{false};
 static std::atomic<bool> s_revival_bag_open{false};
 static std::atomic<bool> s_revival_stats_open{false};
 static std::atomic<bool> s_revival_panels_dirty{false};
+struct revival_control_geometry
+{
+    double aspect = 0;
+    double safe_bottom = 0;
+    double cluster_top = 0;
+    double safe_left = 0;
+    double safe_right = 0;
+    double keyboard_x = 0;
+    double keyboard_y = 0;
+    double keyboard_width = 0;
+    double keyboard_height = 0;
+    bool keyboard_visible = false;
+    bool valid = false;
+};
+static std::mutex s_revival_control_geometry_mutex;
+static revival_control_geometry s_revival_control_geometry;
 #if defined(REVIVAL_VERBOSE_DIAGNOSTICS)
 static std::atomic<int64_t> s_revival_panel_request_us{0};
 
@@ -1064,6 +1218,57 @@ bool revival_panels_stats_open()
     return s_revival_phone_ui && s_revival_stats_open;
 }
 
+bool revival_publish_control_geometry(double aspect, double safe_bottom,
+                                      double cluster_top, double safe_left,
+                                      double safe_right, double keyboard_x,
+                                      double keyboard_y, double keyboard_width,
+                                      double keyboard_height, bool keyboard_visible)
+{
+    std::lock_guard<std::mutex> lock(s_revival_control_geometry_mutex);
+    const bool valid = std::isfinite(aspect) && std::isfinite(safe_bottom)
+        && std::isfinite(cluster_top) && std::isfinite(safe_left)
+        && std::isfinite(safe_right) && std::isfinite(keyboard_x)
+        && std::isfinite(keyboard_y) && std::isfinite(keyboard_width)
+        && std::isfinite(keyboard_height) && aspect > 0
+        && safe_bottom >= 0 && cluster_top >= 0
+        && safe_left >= 0 && safe_right >= 0
+        && (!keyboard_visible || (keyboard_width > 0 && keyboard_height > 0));
+    const revival_control_geometry next = {aspect, safe_bottom, cluster_top,
+        safe_left, safe_right, keyboard_x, keyboard_y, keyboard_width,
+        keyboard_height, keyboard_visible, valid};
+    const bool changed = next.valid != s_revival_control_geometry.valid
+        || next.aspect != s_revival_control_geometry.aspect
+        || next.safe_bottom != s_revival_control_geometry.safe_bottom
+        || next.cluster_top != s_revival_control_geometry.cluster_top
+        || next.safe_left != s_revival_control_geometry.safe_left
+        || next.safe_right != s_revival_control_geometry.safe_right
+        || next.keyboard_x != s_revival_control_geometry.keyboard_x
+        || next.keyboard_y != s_revival_control_geometry.keyboard_y
+        || next.keyboard_width != s_revival_control_geometry.keyboard_width
+        || next.keyboard_height != s_revival_control_geometry.keyboard_height
+        || next.keyboard_visible != s_revival_control_geometry.keyboard_visible;
+    s_revival_control_geometry = next;
+    // Only the first pending geometry update needs to enqueue a wake. Further
+    // updates are covered by the same dirty state and the next layout pass.
+    return changed && s_revival_bag_open
+        && !s_revival_panels_dirty.exchange(true);
+}
+
+static revival_bag_layout::usable_area _revival_capture_bag_geometry(
+    int normal_bottom, int width, int height)
+{
+    revival_control_geometry geometry;
+    {
+        std::lock_guard<std::mutex> lock(s_revival_control_geometry_mutex);
+        geometry = s_revival_control_geometry;
+    }
+    return revival_bag_layout::capture(width, height, normal_bottom,
+        geometry.aspect, geometry.safe_bottom, geometry.cluster_top,
+        geometry.safe_left, geometry.safe_right, geometry.keyboard_x,
+        geometry.keyboard_y, geometry.keyboard_width, geometry.keyboard_height,
+        geometry.keyboard_visible, geometry.valid);
+}
+
 int revival_tab_cell_px(int fallback)
 {
     return revival_panels_bag_open() ? REVIVAL_BAG_CELL_PX : fallback;
@@ -1071,6 +1276,16 @@ int revival_tab_cell_px(int fallback)
 
 bool TilesFramework::revival_bag_inside(int px, int py) const
 {
+#ifdef REVIVAL_IOS
+    if (m_revival_layout_bag_open
+        && m_revival_bag_layout.mode != revival_bag_layout::bag_mode::ordinary)
+    {
+        return revival_bag_layout::toolbar_hit(m_revival_bag_layout,
+            m_revival_layout_keyboard_visible, px, py)
+                != revival_bag_layout::control::none
+            || revival_bag_layout::contains_content(m_revival_bag_layout, px, py);
+    }
+#endif
     if (m_region_tab && m_region_tab->inside(px, py))
         return true;
     for (const auto &tab : m_tabs)
@@ -1089,11 +1304,6 @@ bool TilesFramework::revival_extracted_panel_inside(Region *region,
 }
 
 // True when the bag UI exists and the bag is currently folded away.
-static bool _revival_bag_collapsed()
-{
-    return s_revival_bag_ui && !s_revival_bag_open;
-}
-
 // REVIVAL (iOS portrait): stack the phone stat band above the dungeon.
 bool TilesFramework::revival_portrait() const
 {
@@ -1102,31 +1312,90 @@ bool TilesFramework::revival_portrait() const
 
 bool TilesFramework::revival_stats_compact() const
 {
-    return s_revival_phone_ui && !s_revival_stats_open;
+    return m_revival_layout_stats_compact;
+}
+
+bool TilesFramework::revival_compute_stats_compact() const
+{
+    if (!s_revival_phone_ui)
+        return false;
+    if (!m_revival_layout_stats_open)
+        return true;
+
+    if (!revival_portrait() && m_revival_layout_bag_open
+        && m_region_stat && m_region_stat->dy > 0
+        && m_region_msg && m_region_msg->dy > 0)
+    {
+        const int expanded_height = min_stat_height * m_region_stat->dy;
+        const int compact_height = REVIVAL_STRIP_LINES * m_region_stat->dy;
+        const int min_message = m_region_msg->grid_height_to_pixels(Options.msg_min_height);
+        if (m_windowsz.y - expanded_height - min_message < 6 * REVIVAL_BAG_CELL_PX
+            && m_windowsz.y - compact_height - min_message >= 2 * REVIVAL_BAG_CELL_PX)
+            return true;
+    }
+
+    // Keep six finger-sized rows available in portrait when the requested
+    // expanded stats plus message and UIKit control exclusions would starve
+    // the open bag. Use the stat font's actual line height.
+    if (revival_portrait() && m_revival_layout_bag_open
+        && m_region_stat && m_region_stat->dy > 0
+        && m_region_msg && m_region_msg->dy > 0
+        && m_region_tile && m_region_tile->dy > 0
+        && m_windowsz.x > 0 && m_windowsz.y > 0)
+    {
+        const int stat_height = min_stat_height * m_region_stat->dy;
+        const int layout_height = m_windowsz.y - stat_height;
+        const int min_msg_h = m_region_msg->grid_height_to_pixels(Options.msg_min_height);
+        const int max_msg_h = m_region_msg->grid_height_to_pixels(Options.msg_max_height);
+        const int max_tile_h = m_region_tile->grid_height_to_pixels(
+            max(Options.view_max_height, ENV_SHOW_DIAMETER));
+        const fixedp<> scale = m_map_mode_enabled ? Options.tile_map_scale
+                                                   : Options.tile_viewport_scale;
+        bool overlay = Options.tile_force_overlay;
+        int divider;
+        if (max_tile_h + min_msg_h <= layout_height && !overlay)
+            divider = max(max_tile_h, layout_height - max_msg_h);
+        else
+        {
+            const int available = (layout_height - (overlay ? 0 : min_msg_h))
+                / m_region_tile->dy;
+            if (available < ENV_SHOW_DIAMETER && scale <= 1.0)
+                overlay = true;
+            divider = overlay ? layout_height : layout_height - min_msg_h;
+        }
+        if (overlay)
+            divider = layout_height;
+        int message_height = layout_height - divider;
+        message_height = message_height / m_region_msg->dy * m_region_msg->dy;
+        divider = layout_height - message_height;
+        const int bag_top = stat_height + (overlay ? min_msg_h : 0);
+        const int normal_bottom = overlay ? m_windowsz.y : stat_height + divider;
+        const int bottom = min(normal_bottom, m_revival_layout_bag_bottom);
+        if (!revival_bag_layout::fits_rows(bag_top, bottom, REVIVAL_BAG_CELL_PX, 6))
+            return true;
+    }
+    return false;
 }
 
 static int _revival_stat_lines()
 {
-    return (s_revival_phone_ui && !s_revival_stats_open)
-               ? REVIVAL_STRIP_LINES
-               : min_stat_height;
+    return tiles.revival_stats_compact() ? REVIVAL_STRIP_LINES : min_stat_height;
 }
 
 void TilesFramework::revival_apply_panels()
 {
-    if (!s_revival_panels_dirty)
-        return;
     if (!m_region_tab || !m_region_stat)
         return;
     // Menus (CRT layer) keep their own display; the change applies
     // when the main display is back, like a resize would.
     if (m_active_layer != LAYER_NORMAL)
         return;
+    if (!s_revival_panels_dirty.exchange(false))
+        return;
 #if defined(REVIVAL_VERBOSE_DIAGNOSTICS)
     const int64_t requested = s_revival_panel_request_us.load();
     const int64_t apply_start = revival_now_us();
 #endif
-    s_revival_panels_dirty = false;
 #if defined(REVIVAL_VERBOSE_DIAGNOSTICS)
     REVIVAL_DIAGNOSTIC("REVIVAL bag timing: apply delay=%lldus\n",
                        static_cast<long long>(apply_start - requested));
@@ -1211,12 +1480,31 @@ void TilesFramework::do_layout()
         return;
     }
 
+    // Latch panel requests and control geometry once for this layout. The
+    // usable bottom then stays stable across every sizing and placement pass.
+#ifdef REVIVAL_IOS
+    m_revival_toolbar_press = revival_bag_layout::control::none;
+    m_show_tooltip = false;
+    m_tooltip.clear();
+#endif
+    m_revival_layout_bag_open = revival_panels_bag_open();
+    m_revival_layout_stats_open = revival_panels_stats_open();
+
     // View size in pixels is ((dx, dy) * crawl_view.viewsz)
     const fixedp<> scale = m_map_mode_enabled ? Options.tile_map_scale
                                               : Options.tile_viewport_scale;
     ASSERT(scale > 0.0);
     m_region_tile->dx = static_cast<int>(Options.tile_cell_pixels * scale);
     m_region_tile->dy = static_cast<int>(Options.tile_cell_pixels * scale);
+    const revival_bag_layout::usable_area bag_geometry =
+        _revival_capture_bag_geometry(m_windowsz.y, m_windowsz.x, m_windowsz.y);
+    m_revival_layout_area = bag_geometry;
+    m_revival_layout_geometry_matched = bag_geometry.matched;
+    m_revival_layout_safe_left = bag_geometry.safe_left;
+    m_revival_layout_safe_right = bag_geometry.safe_right;
+    m_revival_layout_keyboard_visible = bag_geometry.keyboard_visible;
+    m_revival_layout_bag_bottom = bag_geometry.bottom;
+    m_revival_layout_stats_compact = revival_compute_stats_compact();
 
     int message_y_divider = 0;
     int sidebar_pw;
@@ -1287,7 +1575,8 @@ void TilesFramework::do_layout()
         // REVIVAL (iOS phone): with the bag folded away and the stat
         // panel collapsed to its compact strip, the sidebar only has
         // to fit the strip — hand the reclaimed width to the dungeon.
-        if (revival_stats_compact() && _revival_bag_collapsed())
+        if (revival_stats_compact()
+            && s_revival_bag_ui && !m_revival_layout_bag_open)
         {
             sidebar_pw = m_region_stat->grid_width_to_pixels(
                                                         REVIVAL_STRIP_CHARS);
@@ -1492,7 +1781,7 @@ void TilesFramework::do_layout()
 bool TilesFramework::is_using_small_layout()
 {
     // REVIVAL (iOS portrait): the stacked bands replace this sidebar layout.
-    if (revival_portrait())
+    if (revival_portrait() || m_revival_layout_bag_open)
         return false;
     if (Options.tile_use_small_layout == maybe_bool::maybe
         && m_stat_font && m_msg_font)
@@ -1634,12 +1923,13 @@ void TilesFramework::place_tab(int idx)
         region_tab->dy = m_region_tab->dy;
         region_tab->push_tab_region(m_region_tab->get_tab_region(idx),
                                     m_region_tab->get_tab_tile(idx));
-        region_tab->set_bag_layout(revival_panels_bag_open());
+        region_tab->set_bag_layout(m_revival_layout_bag_open);
         m_tabs[idx] = region_tab;
         region_tab->activate_tab(0);
         m_region_tab->disable_tab(idx);
         m_layers[LAYER_NORMAL].m_regions.push_back(region_tab);
-        region_tab->place(m_stat_col, m_statcol_bottom
+        region_tab->place(m_revival_layout_bag_open ? m_region_tab->sx : m_stat_col,
+                          m_statcol_bottom
                                      - lines * m_region_tab->dy);
         region_tab->resize(m_region_tab->mx, lines);
         m_statcol_bottom = region_tab->sy - m_tab_margin;
@@ -1656,7 +1946,7 @@ void TilesFramework::resize_inventory()
     int prev_size = m_region_tab->wy;
 
     int tabs_height = m_region_tab->min_height_for_items();
-    if (revival_panels_bag_open())
+    if (m_revival_layout_bag_open)
         // min_height_for_items is in native 32px icon coordinates. Convert
         // that extent to 44px cell rows using the artwork's native scale.
         tabs_height = round_up_to_multiple(tabs_height, 32) / 32;
@@ -1664,14 +1954,24 @@ void TilesFramework::resize_inventory()
         tabs_height = round_up_to_multiple(tabs_height, m_region_tab->dx)
                       / m_region_tab->dx;
 
-    m_region_tab->resize(m_region_tab->mx, max(min_inv_height + lines, tabs_height));
+    int inventory_rows = max(min_inv_height + lines, tabs_height);
+    if (m_revival_layout_bag_open)
+        inventory_rows = max(6, min(max_inv_height, m_region_tab->my + max(0, lines)));
+    m_region_tab->resize(m_region_tab->mx, inventory_rows);
     // REVIVAL (iOS portrait): grow the pulled-up bag from the bottom of the
     // dungeon band, just above messages; landscape stays window-bottom based.
     // In portrait overlay mode, messages are placed at the stat band's
     // lower edge, so that origin is not the bottom of the playable window.
-    const int inventory_bottom = revival_portrait() && !m_revival_message_overlay
+    int inventory_bottom = revival_portrait() && !m_revival_message_overlay
         ? m_region_msg->sy : m_windowsz.y;
-    m_region_tab->place(m_stat_col, inventory_bottom - m_region_tab->wy);
+    if (m_revival_layout_bag_open)
+        inventory_bottom = min(inventory_bottom, m_revival_layout_bag_bottom);
+    const int inventory_x = m_revival_layout_bag_open
+        ? (revival_portrait() ? m_revival_layout_safe_left
+            : max(m_revival_layout_safe_left,
+                  m_revival_layout_safe_right - m_region_tab->wx))
+        : m_stat_col;
+    m_region_tab->place(inventory_x, inventory_bottom - m_region_tab->wy);
 
     int delta_y = m_region_tab->wy - prev_size;
     for (tab_iterator it = m_tabs.begin(); it != m_tabs.end(); ++it)
@@ -1683,7 +1983,8 @@ void TilesFramework::resize_inventory()
 void TilesFramework::layout_statcol()
 {
     const bool portrait = revival_portrait();
-    bool use_small_layout = is_using_small_layout();
+    bool use_small_layout = is_using_small_layout()
+        && !m_revival_layout_bag_open;
     if (in_headless_mode())
         return;
 
@@ -1694,11 +1995,59 @@ void TilesFramework::layout_statcol()
     }
     m_tabs.clear();
 
+    if (m_revival_layout_bag_open)
+        for (int idx = 0; idx < m_region_tab->num_tabs(); ++idx)
+            m_region_tab->enable_tab(idx);
+    else
+        m_revival_bag_layout = revival_bag_layout::bag_layout{};
+
     if (m_region_map)
     {
         delete m_region_map;
         m_region_map = nullptr;
         m_layers[LAYER_NORMAL].m_regions.pop_back();
+    }
+
+    if (m_revival_layout_bag_open)
+    {
+        m_region_tab->set_small_layout(false, m_windowsz);
+        m_region_tab->dx = REVIVAL_BAG_CELL_PX;
+        m_region_tab->dy = REVIVAL_BAG_CELL_PX;
+        m_region_tab->set_bag_layout(true);
+        const int stat_bottom = portrait
+            ? _revival_stat_lines() * m_region_stat->dy : m_region_stat->ey;
+        const int full_top = m_revival_message_overlay
+            ? max(stat_bottom, m_region_msg->ey) : stat_bottom;
+        const int full_bottom = m_revival_message_overlay
+            ? m_windowsz.y : m_region_msg->sy;
+        // Landscape messages end at the sidebar. A full-width fallback
+        // instead has to avoid the entire message band, in both orientations.
+        const int ordinary_top = portrait ? full_top : stat_bottom + m_region_stat->dy;
+        const int ordinary_bottom = min(m_revival_layout_bag_bottom,
+                                        portrait ? full_bottom : m_windowsz.y);
+        const int ordinary_left = max(m_stat_col, m_revival_layout_safe_left);
+        const int margins = 2 * m_region_tab->ox;
+        const int safe_width = m_revival_layout_safe_right - m_revival_layout_safe_left;
+        const int columns = max(0, (safe_width - margins) / REVIVAL_BAG_CELL_PX);
+        const bool ordinary_fits =
+            ordinary_bottom - ordinary_top >= 6 * REVIVAL_BAG_CELL_PX
+            && m_revival_layout_safe_right - ordinary_left
+               >= margins + 3 * REVIVAL_BAG_CELL_PX;
+        m_revival_bag_layout = revival_bag_layout::plan_bag_layout(
+            m_revival_layout_area, full_top, full_bottom, columns, ordinary_fits,
+            m_revival_bag_layout.row_offset);
+        if (m_revival_bag_layout.mode != revival_bag_layout::bag_mode::ordinary)
+        {
+            const auto &sheet = m_revival_bag_layout;
+            m_statcol_top = full_top;
+            m_statcol_bottom = max(full_top, min(full_bottom, m_revival_layout_bag_bottom));
+            // A pending/recovery grid is deliberately non-rendered and cannot
+            // receive hits. Keep a valid logical capacity for child updates.
+            m_region_tab->resize(max(3, columns), sheet.logical_rows);
+            m_region_tab->place(sheet.sheet_x,
+                                sheet.clip_y - sheet.row_offset * REVIVAL_BAG_CELL_PX);
+            return;
+        }
     }
 
     if (use_small_layout)
@@ -1729,23 +2078,38 @@ void TilesFramework::layout_statcol()
         // REVIVAL (iOS): while the bag is pulled up, lay the tab
         // region out with finger-sized cells (before resize_to_fit,
         // so the column count reflects the bigger cells).
-        if (revival_panels_bag_open())
+        if (m_revival_layout_bag_open)
         {
             m_region_tab->dx = REVIVAL_BAG_CELL_PX;
             m_region_tab->dy = REVIVAL_BAG_CELL_PX;
         }
-        m_region_tab->set_bag_layout(revival_panels_bag_open());
-        m_region_tab->place(portrait ? 0 : m_stat_col, m_statcol_top);
+        m_region_tab->set_bag_layout(m_revival_layout_bag_open);
+        const int bag_safe_width = max(0, m_revival_layout_safe_right
+            - max(m_revival_layout_safe_left, m_stat_col));
+        m_region_tab->place(m_revival_layout_bag_open
+            ? (portrait ? m_revival_layout_safe_left
+                : max(m_revival_layout_safe_left,
+                      m_revival_layout_safe_right - m_region_tab->wx))
+            : (portrait ? 0 : m_stat_col), m_statcol_top);
         // REVIVAL (iOS portrait): stop the bag at the message band.
-        const int tab_bottom = portrait && !m_revival_message_overlay
+        int tab_bottom = portrait && !m_revival_message_overlay
             ? m_region_msg->sy : m_windowsz.y;
-        m_region_tab->resize_to_fit(m_windowsz.x - m_region_tab->sx,
+        if (m_revival_layout_bag_open)
+            tab_bottom = min(tab_bottom, m_revival_layout_bag_bottom);
+        m_region_tab->resize_to_fit(m_revival_layout_bag_open
+                                        ? bag_safe_width
+                                        : m_windowsz.x - m_region_tab->sx,
                                     tab_bottom - m_region_tab->sy);
         // The upstream non-bag layout extends about 1/2 tile past the window.
         m_region_tab->resize(m_region_tab->mx
-                             + (revival_panels_bag_open() ? 0 : 1),
-                             min_inv_height);
-        m_region_tab->place(portrait ? 0 : m_stat_col,
+                             + (m_revival_layout_bag_open ? 0 : 1),
+                             m_revival_layout_bag_open
+                                 ? max(6, min_inv_height) : min_inv_height);
+        m_region_tab->place(m_revival_layout_bag_open
+            ? (portrait ? m_revival_layout_safe_left
+                : max(m_revival_layout_safe_left,
+                      m_revival_layout_safe_right - m_region_tab->wx))
+            : (portrait ? 0 : m_stat_col),
                             tab_bottom - m_region_tab->wy);
         m_statcol_bottom = m_region_tab->sy - m_tab_margin;
 
@@ -1754,7 +2118,8 @@ void TilesFramework::layout_statcol()
         // grid all draw off-screen — and keep it collapsed through
         // the priority loop below (no inventory growth, no pulled-out
         // tabs; the minimap may still claim the freed column).
-        const bool revival_bag_collapsed = _revival_bag_collapsed();
+        const bool revival_bag_collapsed = s_revival_bag_ui
+            && !m_revival_layout_bag_open;
         if (revival_bag_collapsed)
         {
             m_region_tab->resize(m_region_tab->mx, 0);
@@ -1899,8 +2264,7 @@ void TilesFramework::redraw()
 
     glmanager->reset_view_for_redraw();
 
-    for (Region *region : m_layers[m_active_layer].m_regions)
-        region->render();
+    render_current_regions();
 
     // Draw tooltip
     if (Options.tile_tooltip_ms > 0 && !m_tooltip.empty())
@@ -1926,10 +2290,156 @@ void TilesFramework::maybe_redraw_screen()
     }
 }
 
+#ifdef REVIVAL_IOS
+void TilesFramework::revival_render_sheet()
+{
+    using namespace revival_bag_layout;
+    const auto &sheet = m_revival_bag_layout;
+    if (!sheet.toolbar_visible)
+        return;
+    const int left = sheet.sheet_x, right = left + sheet.sheet_width;
+    const int top = sheet.toolbar_y, bottom = sheet.clip_y + sheet.visible_rows * 44;
+    glmanager->reset_transform();
+    ShapeBuffer base;
+    base.add(left, top, right, bottom, VColour(24, 24, 24, 255));
+    base.draw();
+    if (sheet.mode == bag_mode::scrolling && sheet.visible_rows > 0)
+    {
+        glmanager->set_scissor(left, sheet.clip_y, sheet.sheet_width, sheet.visible_rows * 44);
+        m_region_tab->render();
+        glmanager->reset_scissor();
+        glmanager->reset_transform();
+    }
+
+    const auto label = [&](int x, int width, const string &title, bool dim)
+    {
+        if (!m_lbl_font || width <= 0)
+            return false;
+        const formatted_string text(title, dim ? DARKGREY : WHITE);
+        const int w = m_lbl_font->string_width(text);
+        const int h = m_lbl_font->char_height();
+        if (w > width - 4 || h > 44)
+            return false;
+        m_lbl_font->render_string(x + (width - w) / 2, top + (44 - h) / 2, text);
+        return true;
+    };
+    const auto icon = [&](const button &btn, bool dim)
+    {
+        const int cx = btn.x + btn.width / 2, cy = top + 22;
+        const VColour colour = dim ? VColour(100, 100, 100, 255)
+                                   : VColour(225, 225, 225, 255);
+        ShapeBuffer glyph;
+        if (btn.action == control::up || btn.action == control::down)
+        {
+            const int direction = btn.action == control::up ? 1 : -1;
+            for (int step = 0; step < 6; ++step)
+            {
+                const int y = cy + direction * (2 * step - 5);
+                glyph.add(cx - 2 * step - 1, y - 1,
+                          cx - 2 * step + 2, y + 2, colour);
+                glyph.add(cx + 2 * step - 1, y - 1,
+                          cx + 2 * step + 2, y + 2, colour);
+            }
+        }
+        else if (btn.action == control::keyboard)
+        {
+            glyph.add(cx - 13, cy - 9, cx + 13, cy - 7, colour);
+            glyph.add(cx - 13, cy + 7, cx + 13, cy + 9, colour);
+            glyph.add(cx - 13, cy - 7, cx - 11, cy + 7, colour);
+            glyph.add(cx + 11, cy - 7, cx + 13, cy + 7, colour);
+            for (int row = 0; row < 2; ++row)
+                for (int key = 0; key < 5; ++key)
+                    glyph.add(cx - 9 + 4 * key, cy - 5 + 4 * row,
+                              cx - 7 + 4 * key, cy - 3 + 4 * row, colour);
+            glyph.add(cx - 7, cy + 3, cx + 7, cy + 5, colour);
+        }
+        else
+        {
+            for (int step = -4; step <= 4; ++step)
+            {
+                glyph.add(cx + 2 * step - 1, cy + 2 * step - 1,
+                          cx + 2 * step + 2, cy + 2 * step + 2, colour);
+                glyph.add(cx - 2 * step - 1, cy + 2 * step - 1,
+                          cx - 2 * step + 2, cy + 2 * step + 2, colour);
+            }
+        }
+        glyph.draw();
+    };
+    const bool keys = m_revival_layout_keyboard_visible;
+    for (int i = 0; i < 3; ++i)
+    {
+        const button btn = toolbar_button(sheet, keys, i);
+        if (btn.action == control::none)
+            continue;
+        ShapeBuffer background;
+        background.add(btn.x + 1, top + 1, btn.x + btn.width - 1,
+                       top + 43, VColour(45, 48, 52, 255));
+        background.draw();
+        const bool dim = (btn.action == control::up && sheet.row_offset == 0)
+            || (btn.action == control::down
+                && sheet.row_offset + sheet.visible_rows >= sheet.logical_rows);
+        const char *title = btn.action == control::up ? "Up"
+            : btn.action == control::down ? "Down"
+            : btn.action == control::keyboard ? "Hide keyboard"
+            : sheet.mode == bag_mode::recovery && !keys ? "Rotate to fit / Close"
+            : "Close";
+        if (!label(btn.x, btn.width, title, dim)
+            && !label(btn.x, btn.width, btn.action == control::up ? "^"
+                : btn.action == control::down ? "v"
+                : btn.action == control::keyboard ? "KB"
+                : sheet.mode == bag_mode::recovery && !keys ? "Rotate / X" : "X", dim))
+        {
+            icon(btn, dim);
+        }
+    }
+    if (sheet.mode == bag_mode::scrolling)
+    {
+        const button prev = toolbar_button(sheet, keys, 1);
+        const int x = prev.x + prev.width;
+        const int width = toolbar_button(sheet, keys, 2).x - x;
+        const string rows = make_stringf("%d-%d/%d", sheet.row_offset + 1,
+            sheet.row_offset + sheet.visible_rows, sheet.logical_rows);
+        const int idx = m_region_tab->active_tab();
+        const auto *child = idx >= 0 ? m_region_tab->get_tab_region(idx) : nullptr;
+        const bool status = child
+            && label(x, width, child->name() + " " + rows, false);
+        if (!status && !label(x, width, rows, false) && sheet.visible_rows > 0)
+        {
+            // The existing right margin leaves room for a position marker
+            // without reducing cells or covering the fixed toolbar labels.
+            const int track_top = sheet.clip_y + 4, track_height = bottom - track_top - 4;
+            const int total = max(1, sheet.logical_rows);
+            const int thumb_height = min(track_height,
+                max(6, track_height * sheet.visible_rows / total));
+            const int last = max(0, sheet.logical_rows - sheet.visible_rows);
+            const int offset = max(0, min(last, sheet.row_offset));
+            const int thumb_top = track_top + (last
+                ? (track_height - thumb_height) * offset / last : 0);
+            ShapeBuffer position;
+            position.add(right - 6, track_top, right - 2, track_top + track_height,
+                         VColour(68, 68, 68, 255));
+            position.add(right - 6, thumb_top, right - 2, thumb_top + thumb_height,
+                         VColour(180, 210, 225, 255));
+            position.draw();
+        }
+    }
+    glmanager->reset_transform();
+}
+#endif
+
 void TilesFramework::render_current_regions()
 {
     for (Region *region : m_layers[m_active_layer].m_regions)
+    {
+#ifdef REVIVAL_IOS
+        if (region == m_region_tab && revival_sheet_active())
+        {
+            revival_render_sheet();
+            continue;
+        }
+#endif
         region->render();
+    }
 }
 
 void TilesFramework::update_minimap(const coord_def& gc)

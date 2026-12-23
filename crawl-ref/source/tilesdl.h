@@ -12,6 +12,7 @@
 #include "cursor-type.h"
 #include "text-tag-type.h"
 #include "tilereg.h"
+#include "RevivalBagLayout.h"
 
 using std::vector;
 
@@ -180,6 +181,7 @@ public:
     // REVIVAL (iOS portrait): stacked top stat band layout predicate.
     bool revival_portrait() const;
     bool revival_stats_compact() const;
+    bool revival_compute_stats_compact() const;
     void revival_apply_panels();
     void revival_close_bag();
     bool revival_first_item_center(int &x, int &y) const;
@@ -315,6 +317,23 @@ protected:
     int m_statcol_bottom;
     int m_map_pixels;
     bool m_revival_message_overlay = false;
+    bool m_revival_layout_stats_compact = false;
+    bool m_revival_layout_bag_open = false;
+    bool m_revival_layout_stats_open = false;
+    bool m_revival_layout_geometry_matched = false;
+    bool m_revival_layout_keyboard_visible = false;
+    int m_revival_layout_safe_left = 0;
+    int m_revival_layout_safe_right = 0;
+    int m_revival_layout_bag_bottom = 0;
+    revival_bag_layout::usable_area m_revival_layout_area;
+    revival_bag_layout::bag_layout m_revival_bag_layout;
+#ifdef REVIVAL_IOS
+    revival_bag_layout::control m_revival_toolbar_press = revival_bag_layout::control::none;
+    bool m_revival_sheet_release = false;
+    bool revival_sheet_active() const;
+    int revival_sheet_mouse(wm_mouse_event &event);
+    void revival_render_sheet();
+#endif
 
     void do_layout();
     int calc_tab_lines(const int num_elements);
@@ -369,6 +388,15 @@ void revival_panels_configure(bool phone_ui, bool bag_ui);
 void revival_panels_set(bool bag_open, bool stats_open);
 bool revival_panels_bag_open();
 bool revival_panels_stats_open();
+bool revival_publish_control_geometry(double aspect, double safe_bottom,
+                                      double cluster_top,
+                                      double safe_left = 0,
+                                      double safe_right = 0,
+                                      double keyboard_x = 0,
+                                      double keyboard_y = 0,
+                                      double keyboard_width = 0,
+                                      double keyboard_height = 0,
+                                      bool keyboard_visible = false);
 // Tab/inventory grid cell size to use while the bag is pulled up
 // (finger-sized), or the fallback when it is not.
 int revival_tab_cell_px(int fallback);

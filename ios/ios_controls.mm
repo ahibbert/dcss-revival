@@ -89,6 +89,15 @@ extern void revival_panels_configure(bool phone_ui, bool bag_ui);
 extern void revival_panels_set(bool bag_open, bool stats_open);
 extern bool revival_panels_bag_open();
 extern bool revival_panels_stats_open();
+extern bool revival_publish_control_geometry(double aspect, double safe_bottom,
+                                             double cluster_top,
+                                             double safe_left = 0,
+                                             double safe_right = 0,
+                                             double keyboard_x = 0,
+                                             double keyboard_y = 0,
+                                             double keyboard_width = 0,
+                                             double keyboard_height = 0,
+                                             bool keyboard_visible = false);
 
 void RevivalConfigurePanels()
 {
@@ -207,6 +216,7 @@ static void RevivalPushTap(int x, int y)
 // was pulled up and has just been folded away — the tap is then
 // swallowed rather than forwarded (first tap dismisses).
 static BOOL RevivalDungeonTap();
+static void RevivalWakePanelGeometry(UIWindow *host);
 
 // A bare motion event, to wake the game loop so it applies a pending
 // panel change promptly (getch_ck applies it at its loop head).
@@ -436,6 +446,7 @@ static inline void RevivalMovementOverlayVisibility(
 - (CGRect)visibleKeyboardRectForScreenFrame:(CGRect)screenFrame;
 - (void)updateKeyboardFrame:(CGRect)screenFrame;
 - (void)applyKeyboardAvoidance;
+- (void)publishControlGeometry;
 - (void)relayoutForWindowBounds;
 - (void)cancelMovementInput;
 - (void)attachToWindow:(UIWindow *)window;
@@ -930,6 +941,15 @@ static inline void RevivalMovementOverlayVisibility(
 
 - (void)syncPanelUI
 {
+    [_bagButton setTitle:_bagOpen ? @"Close" : @"🎒" forState:UIControlStateNormal];
+    _bagButton.titleLabel.font = _bagOpen
+        ? [UIFont systemFontOfSize:13 weight:UIFontWeightSemibold]
+        : [UIFont systemFontOfSize:17];
+    _bagButton.titleLabel.adjustsFontSizeToFitWidth = _bagOpen;
+    _bagButton.accessibilityLabel = _bagOpen ? @"Close bag" : @"Open bag";
+    _bagButton.accessibilityHint = _bagOpen
+        ? @"Closes the bag. Hide the keyboard or rotate the device if space is tight."
+        : @"Opens the bag.";
     _bagButton.layer.borderColor = [[UIColor whiteColor]
         colorWithAlphaComponent:_bagOpen ? 0.95 : 0.35].CGColor;
     _bagButton.backgroundColor = [[UIColor blackColor]
@@ -1002,6 +1022,7 @@ static inline void RevivalMovementOverlayVisibility(
     UIView *zoomIn = _clusterViews.lastObject;
     _clusterBaseBottom = CGRectGetMaxY(zoomIn.frame);
     [self applyKeyboardAvoidance];
+    [self publishControlGeometry];
 
     RevivalLogControls([NSString stringWithFormat:
         @"relayout window %.0fx%.0f phone_ui=%s",
@@ -1134,6 +1155,7 @@ static inline void RevivalMovementOverlayVisibility(
 
 - (void)detachFromWindow
 {
+    UIWindow *host = _hostWindow;
     [self invalidateMoreGesture];
     _moreButton.hidden = YES;
     _moreButton.enabled = NO;
@@ -1144,6 +1166,8 @@ static inline void RevivalMovementOverlayVisibility(
     for (UIView *view in _ownedViews)
         [view removeFromSuperview];
     _hostWindow = nil;
+    if (revival_publish_control_geometry(0, 0, 0))
+        RevivalWakePanelGeometry(host);
 }
 
 - (void)attachToWindow:(UIWindow *)window
@@ -1230,6 +1254,43 @@ static inline void RevivalMovementOverlayVisibility(
     _clusterShift = want;
 }
 
+- (void)publishControlGeometry
+{
+    CGRect bounds = _hostWindow.bounds;
+    if (!_hostWindow || bounds.size.width <= 0 || bounds.size.height <= 0
+        || !_clusterViews.count)
+    {
+        if (revival_publish_control_geometry(0, 0, 0))
+            RevivalWakePanelGeometry(_hostWindow);
+        return;
+    }
+    CGFloat top = CGRectGetMaxY(bounds);
+    for (UIView *view in _clusterViews)
+        top = MIN(top, CGRectGetMinY(view.frame));
+    const UIEdgeInsets safe = _hostWindow.safeAreaInsets;
+    const double safeBottom = (CGRectGetMaxY(bounds) - safe.bottom
+        - CGRectGetMinY(bounds)) / bounds.size.height;
+    const double clusterTop = (top - CGRectGetMinY(bounds)) / bounds.size.height;
+    const CGRect keyboard = [self visibleKeyboardRectForScreenFrame:_keyboardScreenFrame];
+    const bool keyboardVisible = !CGRectIsEmpty(keyboard);
+    const double safeLeft = safe.left / bounds.size.width;
+    const double safeRight = safe.right / bounds.size.width;
+    const double keyboardX = keyboardVisible
+        ? (CGRectGetMinX(keyboard) - CGRectGetMinX(bounds)) / bounds.size.width : 0;
+    const double keyboardY = keyboardVisible
+        ? (CGRectGetMinY(keyboard) - CGRectGetMinY(bounds)) / bounds.size.height : 0;
+    const double keyboardWidth = keyboardVisible
+        ? keyboard.size.width / bounds.size.width : 0;
+    const double keyboardHeight = keyboardVisible
+        ? keyboard.size.height / bounds.size.height : 0;
+    if (revival_publish_control_geometry(bounds.size.width / bounds.size.height,
+                                         safeBottom, clusterTop, safeLeft,
+                                         safeRight, keyboardX, keyboardY,
+                                         keyboardWidth, keyboardHeight,
+                                         keyboardVisible))
+        RevivalWakePanelGeometry(_hostWindow);
+}
+
 - (CGRect)visibleKeyboardRectForScreenFrame:(CGRect)screenFrame
 {
     if (!_hostWindow || CGRectIsEmpty(screenFrame))
@@ -1296,6 +1357,7 @@ static inline void RevivalMovementOverlayVisibility(
     _kbButton.layer.borderColor = [[UIColor whiteColor]
         colorWithAlphaComponent:_kbOn ? 0.9 : 0.35].CGColor;
     [self applyKeyboardAvoidance];
+    [self publishControlGeometry];
     [self refreshMoreControl];
 }
 
@@ -1407,6 +1469,15 @@ static inline void RevivalMovementOverlayVisibility(
 
 static RevivalControls *gControls = nil;
 
+void RevivalDismissBagKeyboard()
+{
+    dispatch_async(dispatch_get_main_queue(), ^{
+        if (gControls.hostWindow && gControls.kbOn && gControls.settingsDim.hidden
+            && revival_panels_bag_open() && SDL_IsTextInputActive())
+            SDL_StopTextInput();
+    });
+}
+
 void RevivalRefreshMoreControl()
 {
     dispatch_async(dispatch_get_main_queue(), ^{ [gControls refreshMoreControl]; });
@@ -1439,6 +1510,18 @@ static BOOL RevivalBagOpenOverlay()
 @end
 
 @implementation RevivalWindowBridge
+- (void)safeAreaInsetsDidChange
+{
+    [super safeAreaInsetsDidChange];
+    UIWindow *host = _gameWindow;
+    if (!host || self.window != host || !_sdlWindowID || !gControls
+        || gControls.hostWindow != host)
+        return;
+    [gControls applyKeyboardAvoidance];
+    [gControls publishControlGeometry];
+    [gControls refreshMoreControl];
+}
+
 - (instancetype)initWithFrame:(CGRect)frame
 {
     self = [super initWithFrame:frame];
@@ -1576,6 +1659,21 @@ static void RevivalOnMain(dispatch_block_t work)
         work();
     else
         dispatch_sync(dispatch_get_main_queue(), work);
+}
+
+static void RevivalWakePanelGeometry(UIWindow *host)
+{
+    RevivalOnMain(^{
+        if (!host || !gWindowBridge || gWindowBridge.gameWindow != host
+            || gControls.hostWindow != host || !gWindowBridge.sdlWindowID)
+            return;
+        SDL_Event event{};
+        event.type = SDL_WINDOWEVENT;
+        event.window.windowID = gWindowBridge.sdlWindowID;
+        event.window.event = SDL_WINDOWEVENT_EXPOSED;
+        event.window.timestamp = SDL_GetTicks();
+        SDL_PushEvent(&event);
+    });
 }
 
 void RevivalBindSDLWindow(SDL_Window *window)
