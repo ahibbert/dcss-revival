@@ -378,6 +378,8 @@ static void RevivalLogControls(NSString *line)
 @property (nonatomic, assign) UIWindow *hostWindow;
 - (instancetype)initWithWindow:(UIWindow *)window;
 - (void)relayoutForWindowBounds;
+- (void)toggleBag;
+- (void)toggleStats;
 - (BOOL)dungeonTapped; // folds any open panel; YES if one was open
 @end
 
@@ -1075,7 +1077,31 @@ int RevivalConsumeAutoverify(NSString *crawlDir)
                                                       error:nil];
     [fm removeItemAtPath:flag error:nil]; // one-shot, whatever it said
     int mode = 0;
-    if (contents && [contents containsString:@"armed-v8"])
+    if (contents && [contents containsString:@"armed-v9"])
+    {
+        // Portrait acceptance drive: tap-load, movement, UIKit bag/stats,
+        // then the fixed portrait/landscape resize round-trip.
+        mode = 9;
+        NSArray<NSString *> *parts = [contents
+            componentsSeparatedByCharactersInSet:
+                [NSCharacterSet whitespaceAndNewlineCharacterSet]];
+        NSMutableArray<NSNumber *> *nums = [NSMutableArray array];
+        for (NSString *p in parts)
+        {
+            if (p.length == 0)
+                continue;
+            NSScanner *sc = [NSScanner scannerWithString:p];
+            int v;
+            if ([sc scanInt:&v] && sc.isAtEnd)
+                [nums addObject:@(v)];
+        }
+        if (nums.count >= 2)
+        {
+            gAutovPts[0] = nums[0].intValue;
+            gAutovPts[1] = nums[1].intValue;
+        }
+    }
+    else if (contents && [contents containsString:@"armed-v8"])
     {
         // Portrait resize round-trip followed by the tap-load double tap.
         mode = 8;
@@ -1225,6 +1251,84 @@ int RevivalConsumeAutoverify(NSString *crawlDir)
 
 void RevivalRunAutoverify(void)
 {
+    if (gAutovMode == 9)
+    {
+        const int tapX = gAutovPts[0];
+        const int tapY = gAutovPts[1];
+        std::thread([tapX, tapY] {
+            auto step = [](int delaySec, const char *what, void (^fn)(void)) {
+                std::this_thread::sleep_for(std::chrono::seconds(delaySec));
+                printf("REVIVAL autoverify-v9: %s\n", what);
+                fflush(stdout);
+                fn();
+            };
+            auto resize = [](int width, int height) {
+                SDL_Event e{};
+                e.type = SDL_WINDOWEVENT;
+                e.window.event = SDL_WINDOWEVENT_SIZE_CHANGED;
+                e.window.windowID = 0;
+                e.window.data1 = width;
+                e.window.data2 = height;
+                SDL_PushEvent(&e);
+            };
+            auto toggleBag = [] {
+                dispatch_async(dispatch_get_main_queue(), ^{
+                    if (!gControls)
+                    {
+                        printf("REVIVAL autoverify-v9: controls missing\n");
+                        fflush(stdout);
+                        return;
+                    }
+                    [gControls toggleBag];
+                });
+            };
+            auto toggleStats = [] {
+                dispatch_async(dispatch_get_main_queue(), ^{
+                    if (!gControls)
+                    {
+                        printf("REVIVAL autoverify-v9: controls missing\n");
+                        fflush(stdout);
+                        return;
+                    }
+                    [gControls toggleStats];
+                });
+            };
+
+            step(10, "settle at startup menu", ^{});
+            step(0, "tap Spike row (tap-load first tap)",
+                 ^{ RevivalPushTap(tapX, tapY); });
+            step(2, "tap Spike row (tap-load second tap)",
+                 ^{ RevivalPushTap(tapX, tapY); });
+            step(6, "settle in dungeon", ^{});
+
+            step(0, "move east (KP_6)",
+                 ^{ RevivalPushKey(SDLK_KP_6); });
+            step(1, "settle after first east move", ^{});
+            step(0, "move east again (KP_6)",
+                 ^{ RevivalPushKey(SDLK_KP_6); });
+            step(1, "settle after second east move", ^{});
+            step(0, "move north (KP_8)",
+                 ^{ RevivalPushKey(SDLK_KP_8); });
+            step(3, "settle after movement proof", ^{});
+
+            step(0, "open bag", ^{ toggleBag(); });
+            step(4, "settle with bag open", ^{});
+            step(0, "close bag", ^{ toggleBag(); });
+            step(2, "settle with bag closed", ^{});
+
+            step(0, "open stats", ^{ toggleStats(); });
+            step(4, "settle with stats open", ^{});
+            step(0, "close stats", ^{ toggleStats(); });
+            step(2, "settle with stats closed", ^{});
+
+            step(0, "resize to portrait", ^{ resize(956, 440); });
+            step(5, "settle after portrait resize", ^{});
+            step(0, "resize to landscape", ^{ resize(440, 956); });
+            step(5, "settle after landscape resize", ^{});
+            step(0, "done", ^{});
+        }).detach();
+        return;
+    }
     if (gAutovMode == 8)
     {
         const int width = gAutovPts[0];

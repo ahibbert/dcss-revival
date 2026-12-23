@@ -42,6 +42,9 @@ void RevivalInstallControlsAsync(NSString *crawlDir);
 //                   just parks at the prompt for a screenshot.
 //   "armed-v8 W H X Y"  resizes portrait (W x H), drives the tap-load
 //                   double tap, then round-trips through landscape.
+//   "armed-v9 X Y"  taps the Spike row twice to load, proves east/east/
+//                   north movement, opens and folds the bag and stats
+//                   panels, then resizes through 956x440 and 440x956.
 // Returns the mode (0 = not armed). The caller adds the matching
 // arguments and calls RevivalRunAutoverify(). Inert in normal use;
 // the flag file is never shipped.
