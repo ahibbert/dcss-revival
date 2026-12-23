@@ -695,7 +695,91 @@ void Text::wrap_text_to_size(int width, int height)
 
 #ifdef USE_TILE_LOCAL
     if (wrap_text || ellipsize)
-        m_text_wrapped = m_font->split(m_text, width, height);
+    {
+#ifdef REVIVAL_IOS
+        if (wrap_long_words && width > 0)
+        {
+            formatted_string text_to_split = m_text;
+            // Save labels use one foreground colour and one text op. Leave
+            // richer formatted text on the normal split path.
+            int text_op = -1;
+            int colour_ops = 0;
+            bool plain_single_colour = true;
+            for (size_t i = 0; i < text_to_split.ops.size(); ++i)
+            {
+                const auto& op = text_to_split.ops[i];
+                if (op.type == FSOP_TEXT)
+                {
+                    if (text_op != -1)
+                        plain_single_colour = false;
+                    else
+                        text_op = i;
+                }
+                else if (op.type == FSOP_COLOUR)
+                {
+                    if (text_op != -1 || ++colour_ops > 1)
+                        plain_single_colour = false;
+                }
+                else
+                    plain_single_colour = false;
+            }
+            if (plain_single_colour && text_op >= 0)
+            {
+                const string& source = text_to_split.ops[text_op].text;
+                string wrapped;
+                size_t start = 0;
+                while (start < source.size())
+                {
+                    size_t end = start;
+                    while (end < source.size() && source[end] != ' '
+                           && source[end] != '\n' && source[end] != '\t')
+                        ++end;
+                    string word = source.substr(start, end - start);
+                    if (m_font->string_width(word.c_str()) > (unsigned)width)
+                    {
+                        char* glyph = &word[0];
+                        string chunk;
+                        while (*glyph)
+                        {
+                            char* next = next_glyph(glyph);
+                            string unit(glyph, next - glyph);
+                            if (!chunk.empty()
+                                && m_font->string_width((chunk + unit).c_str())
+                                                        > (unsigned)width)
+                            {
+                                wrapped += chunk;
+                                wrapped += '\n';
+                                chunk.clear();
+                            }
+                            chunk += unit;
+                            glyph = next;
+                        }
+                        wrapped += chunk;
+                    }
+                    else
+                        wrapped += word;
+
+                    if (end < source.size())
+                    {
+                        size_t delimiter_end = end + 1;
+                        while (delimiter_end < source.size()
+                               && (source[delimiter_end] == ' '
+                                   || source[delimiter_end] == '\n'
+                                   || source[delimiter_end] == '\t'))
+                            ++delimiter_end;
+                        wrapped.append(source, end, delimiter_end - end);
+                        end = delimiter_end;
+                    }
+                    start = end;
+                }
+                text_to_split.ops[text_op].text = std::move(wrapped);
+            }
+            m_text_wrapped = m_font->split(text_to_split, width, height);
+        }
+        else
+#endif
+            m_text_wrapped = m_font->split(m_text, width, height);
+    }
     else
         m_text_wrapped = m_text;
 

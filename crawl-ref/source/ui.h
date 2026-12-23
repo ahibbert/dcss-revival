@@ -778,6 +778,17 @@ public:
         _invalidate_sizereq();
     }
 
+#ifdef REVIVAL_IOS
+    // Pre-wrap overlong unspaced tokens before the font wrapper's word split.
+    void set_wrap_long_words(bool _wrap_long_words)
+    {
+        if (wrap_long_words == _wrap_long_words)
+            return;
+        wrap_long_words = _wrap_long_words;
+        _invalidate_sizereq();
+    }
+#endif
+
     void set_ellipsize(bool _ellipsize)
     {
         if (ellipsize == _ellipsize)
@@ -790,6 +801,9 @@ protected:
     void wrap_text_to_size(int width, int height);
 
     bool wrap_text = false;
+#ifdef REVIVAL_IOS
+    bool wrap_long_words = false;
+#endif
     bool ellipsize = false;
 
     formatted_string m_text;
