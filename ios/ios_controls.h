@@ -61,4 +61,10 @@ void RevivalRunAutoverify(void);
 // strip is enabled, whatever the hardware. Used to exercise the
 // phone layout/stat code paths — which otherwise only ever run on
 // the phone — on the iPad sitting at home. One-shot; never shipped.
+// If <crawlDir>/revival-portraitsim exists, a phone launch instead uses
+// 440x956 and a portrait-only SDL orientation hint for that launch;
+// iPad launches consume and ignore it. One-shot; never shipped.
 void RevivalDetectSimFlags(NSString *crawlDir);
+// True only for a phone launch armed with revival-portraitsim. iPad
+// launches ignore the flag and remain landscape-only.
+bool RevivalPortraitSimForced();

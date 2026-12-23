@@ -434,6 +434,10 @@ bool TilesFramework::initialise()
     cgotoxy(1, 1, GOTO_CRT);
 
     resize();
+    printf("REVIVAL layout: windowsz %dx%d crt %dx%d portrait %d\n",
+           m_windowsz.x, m_windowsz.y, m_region_crt->wx, m_region_crt->wy,
+           revival_portrait() ? 1 : 0);
+    fflush(stdout);
 
     return true;
 }
