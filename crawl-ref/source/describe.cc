@@ -4423,11 +4423,153 @@ command_type describe_item_popup(const item_def &item,
     title_hbox->set_margin_for_sdl(0, 0, 20, 0);
     vbox->add_child(std::move(title_hbox));
 
+    bool done = false;
+    command_type action = CMD_NO_CMD;
+    bool show_spell_success = false;
     auto scroller = make_shared<Scroller>();
     auto text = make_shared<Text>(fs_desc.trim());
     text->set_wrap_text(true);
+
+#if defined(USE_TILE_LOCAL) && defined(REVIVAL_IOS)
+    auto scroll_content = make_shared<Box>(Widget::VERT);
+    scroll_content->add_child(text);
+
+    int next_touch_id = 0;
+    int armed_touch_id = -1;
+    ui::Region armed_touch_region;
+    auto add_touch_target = [&](const string& label,
+                                function<void()> on_activate) {
+        auto target = make_shared<Text>();
+        target->set_text(formatted_string("[ " + label + " ]", CYAN));
+        target->set_wrap_text(true);
+        target->set_margin_for_sdl(4, 8, 4, 8);
+        target->min_size().width = 0;
+        target->min_size().height = max(44,
+            static_cast<int>(tiles.get_crt_font()->char_height()) * 2);
+        target->expand_h = true;
+        const int target_id = next_touch_id++;
+        std::weak_ptr<Text> weak_target = target;
+        target->on_mousedown_event([&, target_id, weak_target](const MouseEvent& ev) {
+            if (ev.button() != MouseEvent::Button::Left)
+                return false;
+            auto target = weak_target.lock();
+            if (!target)
+                return true;
+            armed_touch_id = target_id;
+            armed_touch_region = target->get_region();
+            return true;
+        });
+        target->on_mouseup_event([&, target_id, weak_target, on_activate](const MouseEvent& ev) {
+            if (ev.button() != MouseEvent::Button::Left)
+                return false;
+            auto target = weak_target.lock();
+            const bool activate = armed_touch_id == target_id
+                && !done && target
+                && target->get_region() == armed_touch_region
+                && target->get_region().contains_point(ev.x(), ev.y());
+            armed_touch_id = -1;
+            if (activate)
+                on_activate();
+            return true;
+        });
+        target->on_mouseleave_event([&, target_id](const MouseEvent&) {
+            if (armed_touch_id == target_id)
+                armed_touch_id = -1;
+            return true;
+        });
+        return target;
+    };
+
+    const vector<pair<spell_type,char>> touch_spell_map = map_chars_to_spells(spells);
+    for (const auto& entry : touch_spell_map)
+    {
+        const spell_type spell = entry.first;
+        scroll_content->add_child(add_touch_target(spell_title(spell),
+            [&, spell]() {
+                describe_spell(spell, nullptr, &item);
+                done = already_learning_spell();
+            }));
+    }
+
+    const auto touch_action_label = [](command_type cmd) {
+        switch (cmd)
+        {
+        case CMD_MAP_GOTO_TARGET: return string("Go to location");
+        case CMD_READ: return string("Read");
+        case CMD_QUAFF: return string("Quaff");
+        case CMD_EVOKE: return string("Evoke");
+        case CMD_QUIVER_ITEM: return string("Quiver item");
+        case CMD_PICKUP: return string("Pick up");
+        case CMD_WIELD_WEAPON: return string("Wield");
+        case CMD_UNWIELD_WEAPON: return string("Unwield");
+        case CMD_WEAR_ARMOUR: return string("Wear armour");
+        case CMD_REMOVE_ARMOUR: return string("Remove armour");
+        case CMD_WEAR_JEWELLERY: return string("Put on");
+        case CMD_REMOVE_JEWELLERY: return string("Remove");
+        case CMD_DROP: return string("Drop");
+        case CMD_ADJUST_INVENTORY: return string("Adjust inventory");
+        case CMD_SET_SKILL_TARGET: return string("Set skill target");
+        case CMD_INSCRIBE_ITEM: return string("Inscribe");
+        default: ASSERT(false); return string();
+        }
+    };
+    for (const command_type touch_action : actions)
+    {
+        string label = touch_action_label(touch_action);
+        if (touch_action == CMD_QUIVER_ITEM
+            && find(actions.begin(), actions.end(), CMD_QUAFF) != actions.end())
+        {
+            label = "Quiver potion";
+        }
+        scroll_content->add_child(add_touch_target(label,
+            [&, touch_action]() {
+                if (find(actions.begin(), actions.end(), touch_action) == actions.end())
+                    return;
+                action = touch_action;
+                done = true;
+            }));
+    }
+
+    scroller->set_child(scroll_content);
+    vbox->add_child(scroller);
+
+    auto touch_controls = make_shared<Box>(Widget::HORZ);
+    touch_controls->add_child(add_touch_target("Scroll up", [&]() {
+        scroller->set_scroll(scroller->get_scroll()
+            - max(44, scroller->get_region().height - 44));
+    }));
+    touch_controls->add_child(add_touch_target("Scroll down", [&]() {
+        scroller->set_scroll(scroller->get_scroll()
+            + max(44, scroller->get_region().height - 44));
+    }));
+    if ((is_equippable_item(item) || is_usable_talisman(item))
+        && item.is_identified())
+    {
+        touch_controls->add_child(add_touch_target("Spell success", [&]() {
+            string spell_success;
+            if (!show_spell_success)
+            {
+                spell_success = _spell_fail_change_description(item,
+                                                               item_is_equipped(item));
+                if (spell_success.empty())
+                    return;
+            }
+            show_spell_success = !show_spell_success;
+            if (show_spell_success)
+                text->set_text(formatted_string::parse_string(spell_success));
+            else
+                text->set_text(fs_desc.trim());
+        }));
+    }
+    vbox->add_child(touch_controls);
+    vbox->add_child(add_touch_target("Cancel", [&]() {
+        action = CMD_NO_CMD;
+        done = true;
+    }));
+#else
     scroller->set_child(text);
     vbox->add_child(scroller);
+#endif
 
     formatted_string footer_text("", CYAN);
     if (!actions.empty())
@@ -4439,7 +4581,12 @@ command_type describe_item_popup(const item_def &item,
         footer->set_text(footer_text);
         footer->set_margin_for_crt(1, 0, 0, 0);
         footer->set_margin_for_sdl(20, 0, 0, 0);
+#if defined(USE_TILE_LOCAL) && defined(REVIVAL_IOS)
+        footer->set_wrap_text(true);
+        scroll_content->add_child(std::move(footer));
+#else
         vbox->add_child(std::move(footer));
+#endif
     }
 
 #ifdef USE_TILE_LOCAL
@@ -4448,10 +4595,19 @@ command_type describe_item_popup(const item_def &item,
 
     auto popup = make_shared<ui::Popup>(std::move(vbox));
 
-    bool done = false;
-    command_type action = CMD_NO_CMD;
+#if defined(USE_TILE_LOCAL) && defined(REVIVAL_IOS)
+    popup->on_mousedown_event([&](const MouseEvent& ev) {
+        return ev.button() == MouseEvent::Button::Left;
+    });
+    popup->on_mouseup_event([&](const MouseEvent& ev) {
+        if (ev.button() != MouseEvent::Button::Left)
+            return false;
+        armed_touch_id = -1;
+        return true;
+    });
+#endif
+
     int lastch; // unused??
-    bool show_spell_success = false;
     popup->on_keydown_event([&](const KeyEvent& ev) {
         const auto key = ev.key() == '{' ? 'i' : ev.key();
         lastch = key;
