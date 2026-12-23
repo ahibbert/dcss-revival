@@ -1,0 +1,46 @@
+DCSS Revival — iPhone proof session, 23 Dec 2026 (evening), build f7e9445ea5
+Device: iPhone 16 Pro Max (00008140-000C31683A01801C), window 956x440, SWIPE default.
+
+Saves snapshotted before any launch:
+  /Volumes/Mac-Development/MacMini/dcss-verify/phone-20261223/phone-saves-1952/
+  Spike.cs SHA-256 eb50fe9b10330197... identical to the preserved copy.
+
+(a) Tap-load of Spike — PROVEN (phone-tap-load-spike.png)
+  Startup menu measured fresh from phone-startup-menu.png:
+  Spike row centre = (487, 272) window points.
+  Single v4 tap SELECTED the row only (phone-startup-menu-spike-selected.png);
+  v5 double-tap activated it: "Welcome back, Spike the Minotaur Fighter."
+  A centre tap (478,220) earlier straddle-loaded the last-played save
+  (Yhuulixu) — phone-indungeon-yhuulixu.png; no actions taken in it.
+
+(b) Tap-only creation chain — PROVEN
+  v3 drive (field 351,83 / New Game 409,119, species+background preset):
+  menu -> name prompt (name cleared via Ctrl+U; prompt auto-advanced under
+  the tap straddle, so no parked phone prompt frame exists) -> weapon
+  choice: "Welcome, unnamed Minotaur Fighter" (phone-creation-weapon-choice.png).
+  v6 drive (no presets) traversed species -> background menus by taps
+  (phone-creation-background-menu.png). No keyboard used anywhere.
+  Name-prompt button layout for this build: see touch-name-prompt.png (iPad).
+
+(c) Compact stat strip — PARTIAL
+  Line 1 (Health: 19/19 + HP bar) renders correctly, top-right, in-dungeon
+  (phone-tap-load-spike.png). Lines 2-5 are behind the owners floating
+  video PiP window in every capture this session; not visually verified.
+
+(d) KB fix (f7e9445ea5) — NOT provable hands-free on this build
+  The only SDL_StartTextInput caller is the physical KB overlay button
+  (ios_controls.mm -[RevivalControls toggleKeyboard]); the dungeon-tap
+  dismissal lives in the real-touch gesture path (dungeonTapped), which
+  synthetic autoverify taps bypass. No autoverify mode can raise the
+  keyboard. On-device KB behaviour remains for the owners hands.
+
+Portrait — NOT landed (standing rule kept)
+  Info.plist declares LandscapeLeft/Right only (iPhone and iPad keys);
+  ios_main.mm sets SDL_HINT_ORIENTATIONS="LandscapeLeft LandscapeRight".
+  Every capture this session is 2868x1320 landscape. Portrait behaviour
+  cannot be exercised without first changing the lock whose behaviour
+  would need proving. No portrait code shipped; build stays landscape-only.
+
+Foreground note: another app (Starward) was being installed/launched on
+the same phone by a parallel stream; one screenshot in this session
+captured Starward in the foreground instead of DCSS and was discarded.
