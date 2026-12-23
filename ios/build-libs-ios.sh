@@ -1,9 +1,8 @@
 #!/bin/bash
-# Stone Soup Revival — Stage B: iOS arm64 static libraries that the
-# Wesnoth vcpkg tree does not already provide (Lua, SQLite).
-# SDL2 / SDL2_image / FreeType / libpng / zlib come from the Wesnoth
-# Revival vcpkg install root (same machine, same arm64-ios target,
-# built for iOS 17) — verified in build-game-ios.sh.
+# Stone Soup Revival — Stage B: the iOS arm64 Lua archive.
+# SQLite comes from the selected Apple SDK. SDL2 / SDL2_image / FreeType /
+# libpng / zlib come from this checkout's platform-specific vcpkg install,
+# verified by build-game-ios.sh before compilation.
 set -euo pipefail
 SRC=$(cd "$(dirname "$0")/.." && pwd -P)
 [ "$(basename "$SRC")" = src ] || { echo "Expected a dedicated WORK/src checkout" >&2; exit 2; }

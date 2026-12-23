@@ -83,7 +83,7 @@ compile_one() {
 }
 export -f compile_one
 
-echo "== rebuild Lua and SQLite for this lane run =="
+echo "== rebuild Lua for this lane run =="
 FRESHNESS_LANE_LOCK_HELD=1 WORK="$WORK" DCSS_SDK="$DCSS_SDK" VCPKG="$VCPKG" "$IOSDIR/build-libs-ios.sh"
 
 mkdir -p "$OBJ/game"
@@ -148,6 +148,7 @@ mkdir -p "$APP/crawldata"
 cp "$BUILD/StoneSoupRevival" "$APP/StoneSoupRevival"
 chmod +x "$APP/StoneSoupRevival"
 cp "$IOSDIR/Info.plist" "$APP/Info.plist"
+cp "$IOSDIR/PrivacyInfo.xcprivacy" "$APP/PrivacyInfo.xcprivacy"
 if [ "$DCSS_SDK" = iphoneos ]; then
   EXPECTED_PLATFORMS='["iPhoneOS"]'
 else
@@ -181,6 +182,19 @@ if [ ! -f "$APP/crawldata/dat/dlua/loadmaps.lua" ]; then
       | while read -r x; do echo "dgn.load_des_file('$x')"; done)
   } > "$APP/crawldata/dat/dlua/loadmaps.lua"
 fi
+
+NOTICES="$APP/crawldata/docs/notices"
+python3 "$IOSDIR/package-notices.py" "$SRC" "$VCPKG" "$NOTICES"
+[ -s "$APP/crawldata/docs/CREDITS.txt" ] || { echo "Missing or empty CREDITS" >&2; exit 1; }
+[ -s "$SRC/LICENSE" ] || { echo "Missing or empty DCSS license" >&2; exit 1; }
+[ -s "$APP/PrivacyInfo.xcprivacy" ] || { echo "Missing or empty privacy manifest" >&2; exit 1; }
+notice_count=0
+for notice in "$NOTICES"/*.txt; do
+  [ -s "$notice" ] || { echo "Missing or empty notice: $notice" >&2; exit 1; }
+  notice_count=$((notice_count + 1))
+done
+[ "$notice_count" -eq 14 ] || { echo "Expected 14 generated notices, found $notice_count" >&2; exit 1; }
+[ -s "$NOTICES/SHA256.json" ] || { echo "Missing notice digest manifest" >&2; exit 1; }
 
 ICON="$GAME/dat/tiles/stone_soup_icon-512x512.png"
 sips -z 120 120 "$ICON" --out "$APP/AppIcon60x60@2x.png" >/dev/null
