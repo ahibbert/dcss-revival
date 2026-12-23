@@ -99,8 +99,8 @@ extern "C" int SDL_main(int argc, char *argv[])
         // init file is written and the panels are configured.
         RevivalDetectSimFlags(dest);
 
-        // v1 remainder: regenerate the init file for THIS device
-        // (window size = its landscape points, phone zoom default).
+        // REVIVAL (iOS portrait): regenerate the init file for THIS
+        // device's launch orientation and phone zoom default.
         RevivalWriteDeviceInit(dest);
 
         // Sidebar panels: tell the game this device's shape (compact
@@ -122,13 +122,16 @@ extern "C" int SDL_main(int argc, char *argv[])
         // until the video subsystem exists (it writes through the
         // video device pointer), so initialise video first; the
         // game's own SDL_Init later is refcounted and harmless.
-        // Crawl is a landscape game. The plist already declares
-        // landscape-only, but SDL reads its own orientations hint to
-        // rotate the window at startup; without it the window is
-        // created in whatever orientation the device happens to be
-        // lying in (portrait on a desk) and the GL view ends up a
-        // portrait-sized island on a landscape screen.
-        SDL_SetHint(SDL_HINT_ORIENTATIONS, "LandscapeLeft LandscapeRight");
+        // REVIVAL (iOS portrait): the game now follows device orientation
+        // on phones; iPad remains landscape-only. Keep SDL's orientation
+        // hint in step with the plist (the same short-side test used by
+        // RevivalConfigurePanels).
+        CGRect screenBounds = [UIScreen mainScreen].bounds;
+        BOOL phoneUI = MIN(screenBounds.size.width, screenBounds.size.height)
+                       <= 500.0;
+        SDL_SetHint(SDL_HINT_ORIENTATIONS,
+                    phoneUI ? "Portrait LandscapeLeft LandscapeRight"
+                            : "LandscapeLeft LandscapeRight");
         SDL_InitSubSystem(SDL_INIT_VIDEO);
         SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 1);
         SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 0);

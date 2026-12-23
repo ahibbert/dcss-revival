@@ -905,6 +905,12 @@ static bool _revival_bag_collapsed()
     return s_revival_bag_ui && !s_revival_bag_open;
 }
 
+// REVIVAL (iOS portrait): stack the phone stat band above the dungeon.
+bool TilesFramework::revival_portrait() const
+{
+    return s_revival_phone_ui && m_windowsz.x < m_windowsz.y;
+}
+
 bool TilesFramework::revival_stats_compact() const
 {
     return s_revival_phone_ui && !s_revival_stats_open;
@@ -983,6 +989,10 @@ void TilesFramework::do_layout()
 
     int message_y_divider = 0;
     int sidebar_pw;
+    // REVIVAL (iOS portrait): keep the vertical layout relative to the
+    // space below the stat band; landscape retains a zero offset.
+    int revival_top = 0;
+    const bool portrait = revival_portrait();
 
     // if the screen estate is very small, or if the option is set, choose
     // a layout that is optimal for very small screens
@@ -995,7 +1005,19 @@ void TilesFramework::do_layout()
                 m_region_tile->grid_height_to_pixels(
                             max(Options.view_max_height, ENV_SHOW_DIAMETER));
 
-    if (use_small_layout)
+    if (portrait)
+    {
+        // REVIVAL (iOS portrait): size and place the full-width stat band
+        // before laying out the dungeon and message bands below it.
+        m_region_stat->resize_to_fit(m_windowsz.x, m_windowsz.y);
+        m_region_stat->resize(m_region_stat->mx, _revival_stat_lines());
+        m_region_stat->place(0, 0, 0);
+        m_stat_col = 0;
+        m_stat_x_divider = m_windowsz.x;
+        sidebar_pw = m_windowsz.x;
+        revival_top = _revival_stat_lines() * m_region_stat->dy;
+    }
+    else if (use_small_layout)
     {
         //   * dungeon view, on left, is full height of screen and square
         //   * command tabs are scaled to height of screen and put to far right
@@ -1058,17 +1080,18 @@ void TilesFramework::do_layout()
     // Then, the optimal situation without the overlay - we can fit both
     // Options.view_max_height and at least Options.msg_min_height in the space.
 
-    if (max_tile_h + min_msg_h <= m_windowsz.y && !message_overlay)
+    const int layout_height = m_windowsz.y - revival_top;
+    if (max_tile_h + min_msg_h <= layout_height && !message_overlay)
     {
         message_y_divider = max_tile_h;
-        message_y_divider = max(message_y_divider, m_windowsz.y -
+        message_y_divider = max(message_y_divider, layout_height -
             m_region_msg->grid_height_to_pixels(Options.msg_max_height));
     }
     else
     {
         int available_height_in_tiles = 0;
         available_height_in_tiles =
-            (m_windowsz.y - (message_overlay ? 0 : min_msg_h))
+            (layout_height - (message_overlay ? 0 : min_msg_h))
                     / m_region_tile->dy;
 
         // If we can't fit the full LOS to the available space, try using the
@@ -1085,9 +1108,9 @@ void TilesFramework::do_layout()
             // part of the LOS at a readable tile size is the point of
             // the phone zoom.
             if (scale <= 1.0
-                && m_windowsz.y / m_region_tile->dy < ENV_SHOW_DIAMETER)
+                && layout_height / m_region_tile->dy < ENV_SHOW_DIAMETER)
             {
-                m_region_tile->dy = m_windowsz.y / ENV_SHOW_DIAMETER;
+                m_region_tile->dy = layout_height / ENV_SHOW_DIAMETER;
                 m_region_tile->dx = m_region_tile->dy;
             }
         }
@@ -1098,14 +1121,14 @@ void TilesFramework::do_layout()
     // Calculate message_y_divider. First off, if we have already decided to
     // use the overlay, we can place the divider to the bottom of the screen.
     if (message_overlay)
-        message_y_divider = m_windowsz.y;
+        message_y_divider = layout_height;
 
     // stick message display to the bottom of the window
-    int msg_height = m_windowsz.y-message_y_divider;
+    int msg_height = layout_height-message_y_divider;
     // this is very slightly off on high-dpi displays, but it should be taken
     // care of by resize_to_fit later
     msg_height = msg_height / m_region_msg->dy * m_region_msg->dy;
-    message_y_divider = m_windowsz.y - msg_height;
+    message_y_divider = layout_height - msg_height;
 
     // Expand dungeon region to cover partial tiles, then offset to keep player centred
     int tile_iw = m_stat_x_divider;
@@ -1113,7 +1136,9 @@ void TilesFramework::do_layout()
     int tile_ow = round_up_to_multiple(tile_iw, m_region_tile->dx*2) + m_region_tile->dx;
     int tile_oh = round_up_to_multiple(tile_ih, m_region_tile->dy*2) + m_region_tile->dx;
     m_region_tile->resize_to_fit(tile_ow, tile_oh);
-    m_region_tile->place(-(tile_ow - tile_iw)/2, -(tile_oh - tile_ih)/2, 0);
+    // REVIVAL (iOS portrait): offset the viewport below the stat band.
+    m_region_tile->place(-(tile_ow - tile_iw)/2,
+                         revival_top - (tile_oh - tile_ih)/2, 0);
     m_region_tile->tile_iw = tile_iw;
     m_region_tile->tile_ih = tile_ih;
 
@@ -1123,18 +1148,23 @@ void TilesFramework::do_layout()
     m_region_msg->set_overlay(message_overlay, overlay_col);
     if (message_overlay)
     {
-        m_region_msg->place(0, 0, 0); // TODO: Maybe add an option to place
-                                      // overlay at the bottom.
+        m_region_msg->place(0, revival_top, 0);
+        // TODO: Maybe add an option to place overlay at the bottom.
         m_region_msg->resize_to_fit(m_stat_x_divider, min_msg_h);
     }
     else
     {
-        m_region_msg->resize_to_fit(m_stat_x_divider, m_windowsz.y
+        m_region_msg->resize_to_fit(m_stat_x_divider, layout_height
                                     - message_y_divider);
-        m_region_msg->place(0, tile_ih, 0);
+        m_region_msg->place(0, revival_top + tile_ih, 0);
     }
 
-    if (use_small_layout)
+    if (portrait)
+    {
+        // REVIVAL (iOS portrait): keep tabs aligned with the full-width band.
+        m_stat_col = 0;
+    }
+    else if (use_small_layout)
     {
         m_stat_col = m_stat_x_divider;
 
@@ -1147,10 +1177,13 @@ void TilesFramework::do_layout()
     }
     else
         m_stat_col = m_stat_x_divider + map_stat_margin;
-    m_region_stat->resize_to_fit(sidebar_pw, m_windowsz.y);
-    m_region_stat->place(m_stat_col, 0, 0);
-    // REVIVAL: compact strip height on phones (see _revival_stat_lines).
-    m_region_stat->resize(m_region_stat->mx, _revival_stat_lines());
+    if (!portrait)
+    {
+        m_region_stat->resize_to_fit(sidebar_pw, m_windowsz.y);
+        m_region_stat->place(m_stat_col, 0, 0);
+        // REVIVAL: compact strip height on phones (see _revival_stat_lines).
+        m_region_stat->resize(m_region_stat->mx, _revival_stat_lines());
+    }
 
     layout_statcol();
 
@@ -1178,6 +1211,9 @@ void TilesFramework::do_layout()
 
 bool TilesFramework::is_using_small_layout()
 {
+    // REVIVAL (iOS portrait): the stacked bands replace this sidebar layout.
+    if (revival_portrait())
+        return false;
     if (Options.tile_use_small_layout == maybe_bool::maybe
         && m_stat_font && m_msg_font)
     {
@@ -1342,7 +1378,11 @@ void TilesFramework::resize_inventory()
     tabs_height = round_up_to_multiple(tabs_height, m_region_tab->dx)/m_region_tab->dx;
 
     m_region_tab->resize(m_region_tab->mx, max(min_inv_height + lines, tabs_height));
-    m_region_tab->place(m_stat_col, m_windowsz.y - m_region_tab->wy);
+    // REVIVAL (iOS portrait): grow the pulled-up bag from the bottom of the
+    // dungeon band, just above messages; landscape stays window-bottom based.
+    const int inventory_bottom = revival_portrait()
+        ? m_region_msg->sy : m_windowsz.y;
+    m_region_tab->place(m_stat_col, inventory_bottom - m_region_tab->wy);
 
     int delta_y = m_region_tab->wy - prev_size;
     for (tab_iterator it = m_tabs.begin(); it != m_tabs.end(); ++it)
@@ -1353,6 +1393,7 @@ void TilesFramework::resize_inventory()
 
 void TilesFramework::layout_statcol()
 {
+    const bool portrait = revival_portrait();
     bool use_small_layout = is_using_small_layout();
     if (in_headless_mode())
         return;
@@ -1386,7 +1427,11 @@ void TilesFramework::layout_statcol()
     {
         m_region_stat->resize(m_region_stat->mx, _revival_stat_lines());
 
-        m_statcol_top = m_region_stat->ey;
+        // REVIVAL (iOS portrait): anchor the stat column at the bottom edge
+        // of the top stat band, matching do_layout's pixel calculation.
+        m_statcol_top = portrait
+            ? _revival_stat_lines() * m_region_stat->dy
+            : m_region_stat->ey;
 
         // Set the inventory region to minimal size.
         m_region_tab->set_small_layout(false, m_windowsz);
@@ -1398,12 +1443,15 @@ void TilesFramework::layout_statcol()
             m_region_tab->dx = REVIVAL_BAG_CELL_PX;
             m_region_tab->dy = REVIVAL_BAG_CELL_PX;
         }
-        m_region_tab->place(m_stat_col, m_statcol_top);
+        m_region_tab->place(portrait ? 0 : m_stat_col, m_statcol_top);
+        // REVIVAL (iOS portrait): stop the bag at the message band.
+        const int tab_bottom = portrait ? m_region_msg->sy : m_windowsz.y;
         m_region_tab->resize_to_fit(m_windowsz.x - m_region_tab->sx,
-                                    m_windowsz.y - m_region_tab->sy);
+                                    tab_bottom - m_region_tab->sy);
         // region extends ~1/2-tile beyond window (rendered area touches right edge)
         m_region_tab->resize(m_region_tab->mx+1, min_inv_height);
-        m_region_tab->place(m_stat_col, m_windowsz.y - m_region_tab->wy);
+        m_region_tab->place(portrait ? 0 : m_stat_col,
+                            tab_bottom - m_region_tab->wy);
         m_statcol_bottom = m_region_tab->sy - m_tab_margin;
 
         // REVIVAL (iOS): with the bag folded away, collapse the tab
@@ -1415,12 +1463,15 @@ void TilesFramework::layout_statcol()
         if (revival_bag_collapsed)
         {
             m_region_tab->resize(m_region_tab->mx, 0);
-            m_region_tab->place(m_stat_col, m_windowsz.y);
+            m_region_tab->place(portrait ? 0 : m_stat_col, m_windowsz.y);
             m_statcol_bottom = m_windowsz.y - m_tab_margin;
         }
 
         m_region_stat->resize(m_region_stat->mx, _revival_stat_lines());
-        m_statcol_top += m_region_stat->dy;
+        // REVIVAL (iOS portrait): m_statcol_top already is the full band
+        // height; landscape retains its existing extra text-row margin.
+        if (!portrait)
+            m_statcol_top += m_region_stat->dy;
         bool resized_inventory = false;
 
         for (const string &str : Options.tile_layout_priority)
@@ -1439,7 +1490,10 @@ void TilesFramework::layout_statcol()
                         resize_inventory();
                     resized_inventory = true;
                 }
-                place_minimap();
+                // REVIVAL (iOS portrait): reserve all remaining width for
+                // the stacked dungeon and message bands; create no minimap.
+                if (!portrait)
+                    place_minimap();
             }
             else if (!(str == "gold_turn" || str == "gold_turns")) // gold_turns no longer does anything
             {

@@ -177,6 +177,8 @@ public:
     // bag (tab region) collapsed behind a pull-up, and the stat panel
     // collapsed to a compact HP/MP strip. State lives in tilesdl.cc
     // and is driven by the iOS touch overlay; see revival_panels_*.
+    // REVIVAL (iOS portrait): stacked top stat band layout predicate.
+    bool revival_portrait() const;
     bool revival_stats_compact() const;
     void revival_apply_panels();
     void revival_close_bag();

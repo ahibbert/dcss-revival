@@ -7,8 +7,9 @@
 #import <Foundation/Foundation.h>
 
 // Regenerate the crawl init file inside the writable crawl dir with the
-// landscape point size of the device actually running the game (the game
-// sizes its SDL window from tile_window_width/height before creating it,
+// point size for the launch orientation of the device actually running
+// the game (the game sizes its SDL window from tile_window_width/height
+// before creating it,
 // and SDL on iOS keeps the requested size), plus the phone zoom default
 // (tile_viewport_scale). Called on every launch; saves are not touched.
 void RevivalWriteDeviceInit(NSString *crawlDir);
@@ -39,6 +40,8 @@ void RevivalInstallControlsAsync(NSString *crawlDir);
 //                   tap takes — proving the prompt's options are
 //                   tappable with no keyboard. Without coordinates it
 //                   just parks at the prompt for a screenshot.
+//   "armed-v8 W H X Y"  resizes portrait (W x H), drives the tap-load
+//                   double tap, then round-trips through landscape.
 // Returns the mode (0 = not armed). The caller adds the matching
 // arguments and calls RevivalRunAutoverify(). Inert in normal use;
 // the flag file is never shipped.
