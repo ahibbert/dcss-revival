@@ -1,6 +1,6 @@
 # Reproducing the unsigned iOS builds
 
-Use a dedicated directory on the development SSD. Its src child must contain this checkout, the recorded submodules and fresh generated headers and tile assets. Keep player data, signing files and credentials outside it. The first simulator package used the generated inputs from 0a5381e52e. A clean regeneration comparison is still required before release.
+Use a dedicated directory on the development SSD. Its src child must be a clean committed checkout with the pinned submodules. Install no packages during the build. Put a verified local copy of PyYAML 6.0.3 in $WORK/tools/pylibs. The build runs ios/gen-host.sh under the same lock, compiles fresh host tools and publishes validated headers and tiles from the committed source. It keeps previous generated inputs under build-host. Keep player data, signing files and credentials outside this tree.
 
 Use a login shell. Set WORK to the physical parent of src. Put a private copy of vcpkg and its approved downloads in $WORK/sim-vcpkg, including its licenses, ports, triplets, scripts and host tools. The name covers both device and simulator dependencies. The candidate used vcpkg revision 10ceb139a610ebf3c6aa49cdc4a4b7f3db5d3f2b with executable SHA256 c34e943e3513e96dc7d9b6a96150a3dc059b92542318af9e993e2dd473cb7fef and pkg-config 0.29.2 on the invocation PATH. A fresh dependency build must have these local inputs available. Never install into the shared source cache.
 

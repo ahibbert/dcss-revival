@@ -84,6 +84,8 @@ run_logged "probe $SDK_NAME C++ target" clang++ -fsyntax-only -target "$TARGET_T
 
 PYTHONPATH="$WORK/tools/pylibs"
 export PYTHONPATH
+# Species flags are joined from Python sets. Stabilize source order for rebuilds.
+export PYTHONHASHSEED=0
 cd "$STAGED_SRC"
 echo "== perl generators =="
 run_logged "art-data" perl util/art-data.pl
