@@ -7,24 +7,34 @@
 # (android-project/jni/src/Android.mk) — the reference mobile build of
 # this exact tiles client — minus the Android SDL entry, which is
 # replaced by ios/ios_main.mm.
-set -eu
-WORK=/Volumes/Mac-Development/MacMini/dcss-revival
-SRC=$WORK/src
+set -euo pipefail
+SRC=$(cd "$(dirname "$0")/.." && pwd -P)
+[ "$(basename "$SRC")" = src ] || { echo "Expected a dedicated WORK/src checkout" >&2; exit 2; }
+LOCAL_WORK=$(dirname "$SRC")
+[ "${WORK:-$LOCAL_WORK}" = "$LOCAL_WORK" ] || { echo "WORK does not match this checkout" >&2; exit 2; }
+export WORK="$LOCAL_WORK"
 GAME=$SRC/crawl-ref/source
 IOSDIR=$SRC/ios
 BUILD=$WORK/build-ios
-OBJ=$BUILD/obj
 DIST=$WORK/dist
 APP=$DIST/StoneSoupRevival.app
-VCPKG=/Volumes/Mac-Development/MacMini/wesnoth-revival/vcpkg-installed-ios/arm64-ios-revival
+VCPKG=${VCPKG:-/Volumes/Mac-Development/MacMini/wesnoth-revival/vcpkg-installed-ios/arm64-ios-revival}
 export TMPDIR=$WORK/tmp
-mkdir -p "$TMPDIR" "$OBJ" "$DIST"
+mkdir -p "$TMPDIR" "$BUILD" "$DIST"
+LANE_LOCK="$BUILD/.ios-lane.lock"
+if ! mkdir "$LANE_LOCK" 2>/dev/null; then
+  echo "iOS build lane is already owned: $LANE_LOCK" >&2
+  exit 1
+fi
+trap 'rmdir "$LANE_LOCK" 2>/dev/null || true' EXIT
 
+OBJ=$(mktemp -d "$BUILD/obj.XXXXXXXX")
 SDK=$(xcrun --sdk iphoneos --show-sdk-path)
-JOBS=$(sysctl -n hw.ncpu)
+JOBS=${JOBS:-$(sysctl -n hw.ncpu)}
+[[ "$JOBS" =~ ^[1-9][0-9]*$ ]] || { echo "JOBS must be a positive integer" >&2; exit 2; }
 
 echo "== verify reusable vcpkg libs =="
-for lib in libSDL2.a libSDL2main.a libSDL2_image.a libfreetype.a libz.a; do
+for lib in libSDL2.a libSDL2main.a libSDL2_image.a libfreetype.a libbz2.a libbrotlidec.a libbrotlicommon.a libjpeg.a libwebp.a libwebpdemux.a libwebpdecoder.a libz.a; do
   [ -f "$VCPKG/lib/$lib" ] || { echo "MISSING $VCPKG/lib/$lib"; exit 1; }
 done
 PNG_LIB="$VCPKG/lib/libpng16.a"; [ -f "$PNG_LIB" ] || PNG_LIB="$VCPKG/lib/libpng.a"
@@ -47,6 +57,11 @@ echo "== extract source list from Android.mk =="
 LIST=$BUILD/sources.txt
 grep -o '\$(CRAWL_PATH)/[A-Za-z0-9_/.-]*\.cc' "$GAME/android-project/jni/src/Android.mk" \
   | sed -e 's|\$(CRAWL_PATH)/||' | sort -u > "$LIST"
+[ -s "$LIST" ] || { echo "empty Android.mk source manifest: $LIST" >&2; exit 1; }
+while IFS= read -r rel; do
+  [[ "$rel" =~ ^[A-Za-z0-9_./-]+\.cc$ && "$rel" != /* && "/$rel/" != */../* ]] || { echo "invalid source path: $rel" >&2; exit 1; }
+  [ -f "$GAME/$rel" ] || { echo "missing listed source: $GAME/$rel" >&2; exit 1; }
+done < "$LIST"
 echo "$(wc -l < "$LIST") game sources"
 
 DEFINES="-DUSE_TILE -DUSE_TILE_LOCAL -DUSE_SDL -DUSE_GL -DUSE_GLES -DUSE_FT"
@@ -55,9 +70,9 @@ export GAME OBJ DEFINES INCLUDES SDK IOSDIR
 
 compile_one() {
   local rel="$1"
-  local obj="$OBJ/$(echo "$rel" | tr '/' '_').o"
+  local obj="$OBJ/game/$rel.o"
   local src="$GAME/$rel"
-  if [ -f "$obj" ] && [ "$obj" -nt "$src" ]; then return 0; fi
+  mkdir -p "$(dirname "$obj")"
   local extra=""
   if [ "$rel" = "main.cc" ]; then
     # The game's main() becomes crawl_main; ios_main.mm owns SDL_main.
@@ -69,6 +84,10 @@ compile_one() {
 }
 export -f compile_one
 
+echo "== rebuild Lua and SQLite for this lane run =="
+FRESHNESS_LANE_LOCK_HELD=1 "$IOSDIR/build-libs-ios.sh"
+
+mkdir -p "$OBJ/game"
 echo "== compile game (parallel, $JOBS jobs) =="
 xargs -P "$JOBS" -I FILE bash -c 'compile_one "$@"' _ FILE < "$LIST"
 find "$OBJ" -name "*.err" -size +0c | head -5 || true
@@ -81,9 +100,12 @@ echo "== compile iOS touch controls =="
 clang++ -target arm64-apple-ios17.0 -isysroot "$SDK" -std=c++14 -O2 \
   $INCLUDES -c "$IOSDIR/ios_controls.mm" -o "$OBJ/ios_controls.o"
 
+LINK_OBJS=()
+while IFS= read -r rel; do LINK_OBJS+=("$OBJ/game/$rel.o"); done < "$LIST"
+LINK_OBJS+=("$OBJ/ios_main.o" "$OBJ/ios_controls.o")
 echo "== link =="
 clang++ -target arm64-apple-ios17.0 -isysroot "$SDK" -O2 \
-  "$OBJ"/*.o \
+  "${LINK_OBJS[@]}" \
   "$BUILD/libs/liblua.a" "$BUILD/libs/libsqlite3.a" \
   "$VCPKG/lib/libSDL2_image.a" "$VCPKG/lib/libSDL2main.a" "$VCPKG/lib/libSDL2.a" \
   "$VCPKG/lib/libfreetype.a" "$VCPKG/lib/libbz2.a" "$VCPKG/lib/libbrotlidec.a" "$VCPKG/lib/libbrotlicommon.a" "$PNG_LIB" \
@@ -98,7 +120,10 @@ clang++ -target arm64-apple-ios17.0 -isysroot "$SDK" -O2 \
   -o "$BUILD/StoneSoupRevival"
 
 echo "== package .app =="
-rm -rf "$APP"
+if [ -e "$APP" ] || [ -L "$APP" ]; then
+  PREVIOUS=$(mktemp -d "$DIST/previous.XXXXXXXX")
+  mv "$APP" "$PREVIOUS/"
+fi
 mkdir -p "$APP/crawldata"
 cp "$BUILD/StoneSoupRevival" "$APP/StoneSoupRevival"
 chmod +x "$APP/StoneSoupRevival"
