@@ -1077,7 +1077,28 @@ int RevivalConsumeAutoverify(NSString *crawlDir)
                                                       error:nil];
     [fm removeItemAtPath:flag error:nil]; // one-shot, whatever it said
     int mode = 0;
-    if (contents && [contents containsString:@"armed-v9"])
+    if (contents && [contents containsString:@"armed-v10"])
+    {
+        // Resize before tap-load, then prove movement and both panels
+        // in the resized orientation before the orientation round-trip.
+        mode = 10;
+        NSArray<NSString *> *parts = [contents
+            componentsSeparatedByCharactersInSet:
+                [NSCharacterSet whitespaceAndNewlineCharacterSet]];
+        NSMutableArray<NSNumber *> *nums = [NSMutableArray array];
+        for (NSString *p in parts)
+        {
+            if (p.length == 0)
+                continue;
+            NSScanner *sc = [NSScanner scannerWithString:p];
+            int v;
+            if ([sc scanInt:&v] && sc.isAtEnd)
+                [nums addObject:@(v)];
+        }
+        for (NSUInteger i = 0; i < nums.count && i < 4; i++)
+            gAutovPts[i] = nums[i].intValue;
+    }
+    else if (contents && [contents containsString:@"armed-v9"])
     {
         // Portrait acceptance drive: tap-load, movement, UIKit bag/stats,
         // then the fixed portrait/landscape resize round-trip.
@@ -1251,6 +1272,91 @@ int RevivalConsumeAutoverify(NSString *crawlDir)
 
 void RevivalRunAutoverify(void)
 {
+    if (gAutovMode == 10)
+    {
+        const int width = gAutovPts[0];
+        const int height = gAutovPts[1];
+        const int tapX = gAutovPts[2];
+        const int tapY = gAutovPts[3];
+        std::thread([width, height, tapX, tapY] {
+            auto step = [](int delaySec, const char *what, void (^fn)(void)) {
+                std::this_thread::sleep_for(std::chrono::seconds(delaySec));
+                printf("REVIVAL autoverify-v10: %s\n", what);
+                fflush(stdout);
+                fn();
+            };
+            auto resize = [](int w, int h) {
+                SDL_Event e{};
+                e.type = SDL_WINDOWEVENT;
+                e.window.event = SDL_WINDOWEVENT_SIZE_CHANGED;
+                e.window.windowID = 0;
+                e.window.data1 = w;
+                e.window.data2 = h;
+                SDL_PushEvent(&e);
+            };
+            auto toggleBag = [] {
+                dispatch_async(dispatch_get_main_queue(), ^{
+                    if (!gControls)
+                    {
+                        printf("REVIVAL autoverify-v10: controls missing\n");
+                        fflush(stdout);
+                        return;
+                    }
+                    [gControls toggleBag];
+                });
+            };
+            auto toggleStats = [] {
+                dispatch_async(dispatch_get_main_queue(), ^{
+                    if (!gControls)
+                    {
+                        printf("REVIVAL autoverify-v10: controls missing\n");
+                        fflush(stdout);
+                        return;
+                    }
+                    [gControls toggleStats];
+                });
+            };
+
+            step(10, "settle at startup menu", ^{});
+            step(0, "resize to requested orientation",
+                 ^{ resize(width, height); });
+            step(5, "settle after requested resize", ^{});
+            step(0, "tap Spike row (tap-load first tap)",
+                 ^{ RevivalPushTap(tapX, tapY); });
+            step(2, "tap Spike row (tap-load second tap)",
+                 ^{ RevivalPushTap(tapX, tapY); });
+            step(6, "settle in dungeon", ^{});
+
+            step(0, "move east (KP_6)",
+                 ^{ RevivalPushKey(SDLK_KP_6); });
+            step(1, "settle after first east move", ^{});
+            step(0, "move east again (KP_6)",
+                 ^{ RevivalPushKey(SDLK_KP_6); });
+            step(1, "settle after second east move", ^{});
+            step(0, "move north (KP_8)",
+                 ^{ RevivalPushKey(SDLK_KP_8); });
+            step(3, "settle after movement proof", ^{});
+
+            step(0, "open bag", ^{ toggleBag(); });
+            step(4, "settle with bag open", ^{});
+            step(0, "close bag", ^{ toggleBag(); });
+            step(2, "settle with bag closed", ^{});
+
+            step(0, "open stats", ^{ toggleStats(); });
+            step(4, "settle with stats open", ^{});
+            step(0, "close stats", ^{ toggleStats(); });
+            step(2, "settle with stats closed", ^{});
+
+            step(0, "resize to swapped orientation",
+                 ^{ resize(height, width); });
+            step(5, "settle after swapped resize", ^{});
+            step(0, "resize back to requested orientation",
+                 ^{ resize(width, height); });
+            step(5, "settle after requested orientation return", ^{});
+            step(0, "done", ^{});
+        }).detach();
+        return;
+    }
     if (gAutovMode == 9)
     {
         const int tapX = gAutovPts[0];
