@@ -4,6 +4,10 @@
 
 #include "options.h"
 #include "tilereg-tab.h"
+#ifdef REVIVAL_IOS
+#include "tilebuf.h"
+#include "tilesdl.h"
+#endif
 
 #include "cio.h"
 #include "english.h"
@@ -264,6 +268,18 @@ void TabbedRegion::render()
 
 #ifdef DEBUG_TILES_REDRAW
     cprintf("rendering TabbedRegion\n");
+#endif
+#ifdef REVIVAL_IOS
+    // The dungeon is rendered underneath this region. Give each visible
+    // normal-layout bag panel an opaque physical-pixel backing first.
+    if (!m_use_small_layout && !m_is_deactivated && revival_panels_bag_open()
+        && sx < ex && sy < ey)
+    {
+        glmanager->reset_transform();
+        ShapeBuffer backing;
+        backing.add(sx, sy, ex, ey, VColour(24, 24, 24, 255));
+        backing.draw();
+    }
 #endif
     set_transform();
     if (ox > 0)
