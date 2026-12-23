@@ -3,6 +3,7 @@
 #include <atomic>
 #include <algorithm>
 #include <cmath>
+#include <cstddef>
 #include <cstdint>
 #include <mutex>
 void RevivalRefreshMoreControl();
@@ -13,6 +14,34 @@ constexpr int event_code = 0x52564143; // RVAC; timer=0, movement=RVMV.
 constexpr int sentinel = -0x525641; // Private to readkey_more, never injected as a key.
 struct rectangle { double x, y, width, height; };
 struct layout_area { double left=0, top=0, right=0, bottom=0, aspect=0; bool valid=false; };
+inline bool clip_keyboard_to_safe_area(const rectangle &keyboard,
+                                       const rectangle &safe,
+                                       rectangle &visible) {
+    const double left=std::max(keyboard.x,safe.x);
+    const double top=std::max(keyboard.y,safe.y);
+    const double right=std::min(keyboard.x+keyboard.width,safe.x+safe.width);
+    const double bottom=std::min(keyboard.y+keyboard.height,safe.y+safe.height);
+    if (keyboard.width<=0 || keyboard.height<=0 || right<=left || bottom<=top) {
+        visible={0,0,0,0};
+        return false;
+    }
+    visible={left,top,right-left,bottom-top};
+    return true;
+}
+inline bool keyboard_occludes_cluster(const rectangle &keyboard,
+                                      const rectangle &safe,
+                                      const rectangle *buttons, size_t count,
+                                      rectangle &visible) {
+    if (!clip_keyboard_to_safe_area(keyboard,safe,visible)) return false;
+    for (size_t i=0;i<count;++i)
+        if (buttons[i].width>0 && buttons[i].height>0
+            && visible.x<buttons[i].x+buttons[i].width
+            && visible.x+visible.width>buttons[i].x
+            && visible.y<buttons[i].y+buttons[i].height
+            && visible.y+visible.height>buttons[i].y)
+            return true;
+    return false;
+}
 struct bridge {
     // Low two bits: inactive=0, waiting=1, accepted at dequeue=2.
     std::atomic<token> state{4};

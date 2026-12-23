@@ -68,6 +68,7 @@
 #include <cmath>
 #include <cstdio>
 #include <thread>
+#include <vector>
 
 #import "ios_controls.h"
 #include "../crawl-ref/source/RevivalMovement.h"
@@ -432,6 +433,9 @@ static inline void RevivalMovementOverlayVisibility(
 - (instancetype)initWithWindow:(UIWindow *)window;
 - (void)refreshMoreControl;
 - (void)invalidateMoreGesture;
+- (CGRect)visibleKeyboardRectForScreenFrame:(CGRect)screenFrame;
+- (void)updateKeyboardFrame:(CGRect)screenFrame;
+- (void)applyKeyboardAvoidance;
 - (void)relayoutForWindowBounds;
 - (void)cancelMovementInput;
 - (void)attachToWindow:(UIWindow *)window;
@@ -449,9 +453,7 @@ static inline void RevivalMovementOverlayVisibility(
     const auto current = revival_more::context().snapshot();
     const CGRect bounds = _hostWindow.bounds;
     const UIEdgeInsets safe = _hostWindow.safeAreaInsets;
-    CGRect keyboard = CGRectZero;
-    if (!CGRectIsEmpty(_keyboardScreenFrame))
-        keyboard = [_hostWindow convertRect:_keyboardScreenFrame fromWindow:nil];
+    const CGRect keyboard = [self visibleKeyboardRectForScreenFrame:_keyboardScreenFrame];
     const revival_more::rectangle occlusion{CGRectGetMinX(keyboard)-CGRectGetMinX(bounds),
         CGRectGetMinY(keyboard)-CGRectGetMinY(bounds), keyboard.size.width, keyboard.size.height};
     revival_more::rectangle frame{};
@@ -465,10 +467,11 @@ static inline void RevivalMovementOverlayVisibility(
         && UIApplication.sharedApplication.applicationState == UIApplicationStateActive;
     const BOOL visible = ready && fits && _settingsCard.hidden
         && revival_more::context().can_emit(current);
+    const BOOL hasKeyboardOcclusion = !CGRectIsEmpty(keyboard);
     // If no legal acknowledgement area remains, the existing explicit KB
     // action dismisses the keyboard; it never completes this message wait.
     _moreNeedsKeyboardDismiss = ready && _settingsCard.hidden && !fits
-        && CGRectIntersectsRect(bounds, keyboard) && revival_more::context().can_emit(current);
+        && hasKeyboardOcclusion && revival_more::context().can_emit(current);
     [_kbButton setTitle:_moreNeedsKeyboardDismiss ? @"Hide KB" : @"KB" forState:UIControlStateNormal];
     _kbButton.titleLabel.adjustsFontSizeToFitWidth = YES;
     _kbButton.accessibilityLabel = _moreNeedsKeyboardDismiss
@@ -657,7 +660,7 @@ static inline void RevivalMovementOverlayVisibility(
              object:nil];
     [[NSNotificationCenter defaultCenter]
         addObserver:self
-           selector:@selector(keyboardWillShow:)
+           selector:@selector(keyboardWillChangeFrame:)
                name:UIKeyboardWillChangeFrameNotification
              object:nil];
     [[NSNotificationCenter defaultCenter]
@@ -998,12 +1001,7 @@ static inline void RevivalMovementOverlayVisibility(
     _clusterShift = 0;
     UIView *zoomIn = _clusterViews.lastObject;
     _clusterBaseBottom = CGRectGetMaxY(zoomIn.frame);
-    if (_kbOn && !CGRectIsEmpty(_keyboardScreenFrame))
-    {
-        CGRect keyboard = [_hostWindow convertRect:_keyboardScreenFrame fromWindow:nil];
-        if (CGRectIntersectsRect(keyboard, _clusterViews.firstObject.frame))
-            [self shiftClusterForKeyboardTop:CGRectGetMinY(keyboard)];
-    }
+    [self applyKeyboardAvoidance];
 
     RevivalLogControls([NSString stringWithFormat:
         @"relayout window %.0fx%.0f phone_ui=%s",
@@ -1232,37 +1230,92 @@ static inline void RevivalMovementOverlayVisibility(
     _clusterShift = want;
 }
 
+- (CGRect)visibleKeyboardRectForScreenFrame:(CGRect)screenFrame
+{
+    if (!_hostWindow || CGRectIsEmpty(screenFrame))
+        return CGRectZero;
+    const CGRect bounds = _hostWindow.bounds;
+    const UIEdgeInsets safe = _hostWindow.safeAreaInsets;
+    const CGRect inWindow = [_hostWindow convertRect:screenFrame fromWindow:nil];
+    const revival_more::rectangle keyboard{inWindow.origin.x,inWindow.origin.y,
+        inWindow.size.width,inWindow.size.height};
+    const revival_more::rectangle safeArea{CGRectGetMinX(bounds)+safe.left,
+        CGRectGetMinY(bounds)+safe.top,
+        bounds.size.width-safe.left-safe.right,
+        bounds.size.height-safe.top-safe.bottom};
+    revival_more::rectangle visible{};
+    if (!revival_more::clip_keyboard_to_safe_area(keyboard,safeArea,visible))
+        return CGRectZero;
+    return CGRectMake(visible.x,visible.y,visible.width,visible.height);
+}
+
+- (void)applyKeyboardAvoidance
+{
+    CGRect keyboard = [self visibleKeyboardRectForScreenFrame:_keyboardScreenFrame];
+    if (!CGRectIsEmpty(keyboard) && _clusterViews.count)
+    {
+        const UIEdgeInsets safe = _hostWindow.safeAreaInsets;
+        const CGRect bounds = _hostWindow.bounds;
+        const revival_more::rectangle safeArea{CGRectGetMinX(bounds)+safe.left,
+            CGRectGetMinY(bounds)+safe.top,
+            bounds.size.width-safe.left-safe.right,
+            bounds.size.height-safe.top-safe.bottom};
+        const revival_more::rectangle keyboardRect{keyboard.origin.x,keyboard.origin.y,
+            keyboard.size.width,keyboard.size.height};
+        std::vector<revival_more::rectangle> anchors;
+        anchors.reserve(_clusterViews.count);
+        for (UIView *view in _clusterViews)
+        {
+            CGRect frame = view.frame;
+            frame.origin.y -= _clusterShift;
+            anchors.push_back({frame.origin.x,frame.origin.y,frame.size.width,frame.size.height});
+        }
+        revival_more::rectangle clipped{};
+        if (revival_more::keyboard_occludes_cluster(keyboardRect,safeArea,
+                anchors.data(),anchors.size(),clipped))
+        {
+            [self shiftClusterForKeyboardTop:clipped.y];
+            return;
+        }
+    }
+    [self shiftClusterForKeyboardTop:0];
+}
+
+- (void)updateKeyboardFrame:(CGRect)screenFrame
+{
+    const CGRect oldVisible = [self visibleKeyboardRectForScreenFrame:_keyboardScreenFrame];
+    const CGRect newVisible = [self visibleKeyboardRectForScreenFrame:screenFrame];
+    const BOOL changed = !CGRectEqualToRect(oldVisible,newVisible);
+    _keyboardScreenFrame = CGRectIsEmpty(newVisible) ? CGRectZero : screenFrame;
+    _kbOn = !CGRectIsEmpty(newVisible);
+    if (changed)
+    {
+        [self cancelMovementInput];
+        [self invalidateMoreGesture];
+    }
+    _kbButton.layer.borderColor = [[UIColor whiteColor]
+        colorWithAlphaComponent:_kbOn ? 0.9 : 0.35].CGColor;
+    [self applyKeyboardAvoidance];
+    [self refreshMoreControl];
+}
+
 - (void)keyboardWillShow:(NSNotification *)note
 {
-    [self cancelMovementInput];
-    _kbOn = YES;
-    _kbButton.layer.borderColor = [[UIColor whiteColor]
-        colorWithAlphaComponent:0.9].CGColor;
     CGRect kb = [note.userInfo[UIKeyboardFrameEndUserInfoKey]
                     CGRectValue];
-    const BOOL changed = !CGRectEqualToRect(_keyboardScreenFrame, kb);
-    _keyboardScreenFrame = kb;
-    if (changed)
-        [self invalidateMoreGesture];
-    CGRect inWindow = [_hostWindow convertRect:kb fromWindow:nil];
-    // A floating keyboard that does not cover the cluster needs
-    // no avoidance.
-    if (_clusterViews.firstObject
-        && !CGRectIntersectsRect(inWindow,
-                                 _clusterViews.firstObject.frame))
-        return;
-    [self shiftClusterForKeyboardTop:CGRectGetMinY(inWindow)];
+    [self updateKeyboardFrame:kb];
+}
+
+- (void)keyboardWillChangeFrame:(NSNotification *)note
+{
+    CGRect kb = [note.userInfo[UIKeyboardFrameEndUserInfoKey]
+                    CGRectValue];
+    [self updateKeyboardFrame:kb];
 }
 
 - (void)keyboardWillHide:(NSNotification *)note
 {
-    _keyboardScreenFrame = CGRectZero;
-    [self invalidateMoreGesture];
-    [self cancelMovementInput];
-    _kbOn = NO;
-    _kbButton.layer.borderColor = [[UIColor whiteColor]
-        colorWithAlphaComponent:0.35].CGColor;
-    [self shiftClusterForKeyboardTop:0];
+    [self updateKeyboardFrame:CGRectZero];
 }
 
 - (void)toggleKeyboard
