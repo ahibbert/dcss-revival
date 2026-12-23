@@ -1,4 +1,7 @@
 #include "AppHdr.h"
+#ifdef REVIVAL_IOS
+#include "RevivalMore.h"
+#endif
 
 #ifdef USE_TILE_LOCAL
 #ifdef USE_SDL
@@ -995,6 +998,23 @@ int SDLWrapper::wait_event(wm_event *event, int timeout)
     if (!SDL_WaitEventTimeout(&sdlevent, timeout))
         return 0;
 
+#ifdef REVIVAL_IOS
+    // Invalidate before translating any lifecycle/geometry event. UIKit also
+    // invalidates on its notifications, including transitions SDL does not see.
+    if (sdlevent.type == SDL_APP_WILLENTERBACKGROUND
+        || sdlevent.type == SDL_APP_DIDENTERBACKGROUND
+        || sdlevent.type == SDL_APP_WILLENTERFOREGROUND
+        || sdlevent.type == SDL_APP_DIDENTERFOREGROUND
+        || (sdlevent.type == SDL_WINDOWEVENT
+            && (sdlevent.window.event == SDL_WINDOWEVENT_SIZE_CHANGED
+                || sdlevent.window.event == SDL_WINDOWEVENT_HIDDEN
+                || sdlevent.window.event == SDL_WINDOWEVENT_MOVED
+                || sdlevent.window.event == SDL_WINDOWEVENT_FOCUS_LOST)))
+    {
+        revival_more::context().interrupt();
+        RevivalRefreshMoreControl();
+    }
+#endif
     if (sdlevent.type != SDL_TEXTINPUT)
         prev_keycode = 0;
 

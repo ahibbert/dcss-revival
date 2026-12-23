@@ -1,5 +1,8 @@
 #include "AppHdr.h"
 #ifdef REVIVAL_IOS
+#include "RevivalMore.h"
+#endif
+#ifdef REVIVAL_IOS
 #include "RevivalMovement.h"
 #endif
 
@@ -736,6 +739,16 @@ int TilesFramework::getch_ck()
         {
 #ifdef REVIVAL_IOS
             if (event.type == WME_CUSTOMEVENT
+                && event.custom.code == revival_more::event_code)
+            {
+                const auto token = reinterpret_cast<uintptr_t>(event.custom.data2);
+                const bool eligible = mouse_control::current_mode() == MOUSE_MODE_MORE
+                    && !crawl_state.seen_hups;
+                if (!event.custom.data1 && revival_more::context().dequeue(token, eligible))
+                    return revival_more::sentinel;
+                continue; // Never reach the timer callback or inventory/mouse routing.
+            }
+            if (event.type == WME_CUSTOMEVENT
                 && event.custom.code == revival_movement::event_code)
             {
                 const auto token = reinterpret_cast<uintptr_t>(event.custom.data2);
@@ -1349,6 +1362,15 @@ void TilesFramework::do_layout()
         m_region_msg->place(0, revival_top + tile_ih, 0);
     }
 
+#ifdef REVIVAL_IOS
+    // Publish only the rendered dungeon area outside stats and message text.
+    // Overlay messages live at the top rather than below the dungeon.
+    const int continue_top = message_overlay
+        ? m_region_msg->sy + m_region_msg->my * m_region_msg->dy : revival_top;
+    if (revival_more::context().publish_area(0, continue_top, m_stat_x_divider,
+            revival_top + tile_ih, m_windowsz.x, m_windowsz.y))
+        RevivalRefreshMoreControl();
+#endif
     if (portrait)
     {
         // REVIVAL (iOS portrait): keep tabs aligned with the full-width band.

@@ -60,6 +60,7 @@
 #import <UIKit/UIKit.h>
 
 #include <SDL.h>
+#include "../crawl-ref/source/RevivalMore.h"
 #include <SDL_syswm.h>
 
 #include <atomic>
@@ -381,9 +382,28 @@ static inline void RevivalMovementOverlayVisibility(
 }
 @end
 
+// Explicit acknowledgement. Ordinary taps and keyboard actions keep their policy.
+@interface RevivalMoreButton : UIButton
+@property (nonatomic, assign) uintptr_t shownToken;
+@property (nonatomic, assign) uintptr_t downToken;
+@end
+@implementation RevivalMoreButton
+- (BOOL)accessibilityActivate
+{
+    if (self.hidden || !self.enabled || !self.window)
+        return NO;
+    // VoiceOver is a deliberate activation with the same generation checks.
+    [self sendActionsForControlEvents:UIControlEventTouchDown];
+    [self sendActionsForControlEvents:UIControlEventTouchUpInside];
+    return YES;
+}
+@end
+
 @interface RevivalControls : NSObject
 @property (nonatomic, strong) RevivalPassthroughView *pad;
 @property (nonatomic, strong) RevivalSwipeView *swipe;
+@property (nonatomic, strong) RevivalMoreButton *moreButton;
+@property (nonatomic, assign) BOOL moreNeedsKeyboardDismiss;
 @property (nonatomic, strong) UIButton *kbButton;
 @property (nonatomic, strong) UIButton *bagButton;
 @property (nonatomic, strong) UIButton *gearButton;
@@ -410,6 +430,8 @@ static inline void RevivalMovementOverlayVisibility(
 @property (nonatomic, assign) NSInteger padOwnerKey;
 @property (nonatomic, assign) uintptr_t padMovementToken;
 - (instancetype)initWithWindow:(UIWindow *)window;
+- (void)refreshMoreControl;
+- (void)invalidateMoreGesture;
 - (void)relayoutForWindowBounds;
 - (void)cancelMovementInput;
 - (void)attachToWindow:(UIWindow *)window;
@@ -421,6 +443,93 @@ static inline void RevivalMovementOverlayVisibility(
 @end
 
 @implementation RevivalControls
+
+- (void)refreshMoreControl
+{
+    const auto current = revival_more::context().snapshot();
+    const CGRect bounds = _hostWindow.bounds;
+    const UIEdgeInsets safe = _hostWindow.safeAreaInsets;
+    CGRect keyboard = CGRectZero;
+    if (!CGRectIsEmpty(_keyboardScreenFrame))
+        keyboard = [_hostWindow convertRect:_keyboardScreenFrame fromWindow:nil];
+    const revival_more::rectangle occlusion{CGRectGetMinX(keyboard)-CGRectGetMinX(bounds),
+        CGRectGetMinY(keyboard)-CGRectGetMinY(bounds), keyboard.size.width, keyboard.size.height};
+    revival_more::rectangle frame{};
+    const BOOL fits = revival_more::context().button_rect(bounds.size.width,
+        bounds.size.height, safe.left, safe.top, safe.right, safe.bottom, frame, &occlusion);
+    const BOOL ready = _hostWindow && _moreButton.window == _hostWindow
+        && !_hostWindow.hidden && _hostWindow.alpha > 0
+        && _hostWindow.windowScene != nil
+        && _hostWindow.bounds.size.width > 0 && _hostWindow.bounds.size.height > 0
+        && _hostWindow.windowScene.activationState == UISceneActivationStateForegroundActive
+        && UIApplication.sharedApplication.applicationState == UIApplicationStateActive;
+    const BOOL visible = ready && fits && _settingsCard.hidden
+        && revival_more::context().can_emit(current);
+    // If no legal acknowledgement area remains, the existing explicit KB
+    // action dismisses the keyboard; it never completes this message wait.
+    _moreNeedsKeyboardDismiss = ready && _settingsCard.hidden && !fits
+        && CGRectIntersectsRect(bounds, keyboard) && revival_more::context().can_emit(current);
+    [_kbButton setTitle:_moreNeedsKeyboardDismiss ? @"Hide KB" : @"KB" forState:UIControlStateNormal];
+    _kbButton.titleLabel.adjustsFontSizeToFitWidth = YES;
+    _kbButton.accessibilityLabel = _moreNeedsKeyboardDismiss
+        ? @"Hide keyboard to continue" : @"Toggle keyboard";
+    _kbButton.accessibilityHint = _moreNeedsKeyboardDismiss
+        ? @"Then activate Continue to acknowledge the required message." : nil;
+    if (!visible || _moreButton.shownToken != current)
+        _moreButton.downToken = 0;
+    _moreButton.shownToken = visible ? current : 0;
+    _moreButton.hidden = !visible;
+    _moreButton.enabled = visible;
+    // Actual engine geometry excludes the full portrait stats band, side stats,
+    // and messages even in overlay mode. No fixed-screen placement guesses.
+    if (fits)
+        _moreButton.frame = CGRectMake(CGRectGetMinX(bounds) + frame.x,
+            CGRectGetMinY(bounds) + frame.y, frame.width, frame.height);
+    if (visible)
+        [_hostWindow bringSubviewToFront:_moreButton];
+}
+
+- (void)invalidateMoreGesture
+{
+    _moreButton.downToken = 0;
+    revival_more::context().interrupt();
+    [self refreshMoreControl];
+}
+
+- (void)moreDown:(RevivalMoreButton *)button
+{
+    button.downToken = 0; // Interrupted/repeated downs cannot inherit an old token.
+    const auto shown = button.shownToken;
+    [self refreshMoreControl];
+    if (!button.hidden && button.enabled && button.window == _hostWindow
+        && shown == button.shownToken
+        && revival_more::context().can_emit(button.shownToken))
+        button.downToken = button.shownToken;
+}
+
+- (void)moreCancel:(RevivalMoreButton *)button
+{
+    button.downToken = 0;
+}
+
+- (void)moreUp:(RevivalMoreButton *)button
+{
+    const auto down = button.downToken;
+    button.downToken = 0; // At most one event per deliberate activation.
+    const auto shown = button.shownToken;
+    [self refreshMoreControl];
+    if (!down || down != shown || button.hidden || !button.enabled
+        || !revival_more::context().can_emit(down))
+        return;
+    SDL_Event event{};
+    event.type = SDL_USEREVENT;
+    event.user.code = revival_more::event_code;
+    event.user.data1 = nullptr;
+    event.user.data2 = reinterpret_cast<void *>(down);
+    if (SDL_PushEvent(&event) <= 0)
+        fprintf(stderr, "REVIVAL Continue event rejected: %s\n", SDL_GetError());
+}
+
 
 + (UIButton *)clusterButton:(NSString *)title
 {
@@ -548,6 +657,11 @@ static inline void RevivalMovementOverlayVisibility(
              object:nil];
     [[NSNotificationCenter defaultCenter]
         addObserver:self
+           selector:@selector(keyboardWillShow:)
+               name:UIKeyboardWillChangeFrameNotification
+             object:nil];
+    [[NSNotificationCenter defaultCenter]
+        addObserver:self
            selector:@selector(applicationWillResignActive:)
                name:UIApplicationWillResignActiveNotification
              object:nil];
@@ -638,8 +752,25 @@ static inline void RevivalMovementOverlayVisibility(
     // The game is the source of truth for panel state (it folds the
     // bag itself when an item is used); mirror it back into the
     // overlay a few times a second.
+    _moreButton = [RevivalMoreButton buttonWithType:UIButtonTypeSystem];
+    [_moreButton setTitle:@"Continue" forState:UIControlStateNormal];
+    [_moreButton setTitleColor:UIColor.whiteColor forState:UIControlStateNormal];
+    _moreButton.backgroundColor = [UIColor colorWithRed:0.12 green:0.26 blue:0.42 alpha:1];
+    _moreButton.titleLabel.font = [UIFont preferredFontForTextStyle:UIFontTextStyleHeadline];
+    _moreButton.titleLabel.adjustsFontForContentSizeCategory = YES;
+    _moreButton.layer.cornerRadius = 10;
+    _moreButton.isAccessibilityElement = YES;
+    _moreButton.accessibilityLabel = @"Continue";
+    _moreButton.accessibilityHint = @"Acknowledges the current required message.";
+    _moreButton.accessibilityIdentifier = @"revival.forced-more.continue";
+    _moreButton.hidden = YES;
+    _moreButton.enabled = NO;
+    [_moreButton addTarget:self action:@selector(moreDown:) forControlEvents:UIControlEventTouchDown];
+    [_moreButton addTarget:self action:@selector(moreUp:) forControlEvents:UIControlEventTouchUpInside];
+    [_moreButton addTarget:self action:@selector(moreCancel:)
+        forControlEvents:UIControlEventTouchCancel | UIControlEventTouchUpOutside | UIControlEventTouchDragExit];
     NSMutableArray<UIView *> *owned = [NSMutableArray arrayWithArray:_clusterViews];
-    [owned addObjectsFromArray:@[_dismissButton, _pad, _swipe,
+    [owned addObjectsFromArray:@[_moreButton, _dismissButton, _pad, _swipe,
                                 _settingsDim, _settingsCard]];
     if (_stripButton)
         [owned addObject:_stripButton];
@@ -749,6 +880,7 @@ static inline void RevivalMovementOverlayVisibility(
 
 - (void)toggleSettings
 {
+    [self invalidateMoreGesture];
     [self cancelMovementInput];
     BOOL show = _settingsCard.hidden;
     _settingsDim.hidden = !show;
@@ -761,6 +893,7 @@ static inline void RevivalMovementOverlayVisibility(
 
 - (void)closeSettings
 {
+    [self invalidateMoreGesture];
     [self cancelMovementInput];
     _settingsDim.hidden = YES;
     _settingsCard.hidden = YES;
@@ -830,6 +963,7 @@ static inline void RevivalMovementOverlayVisibility(
 
 - (void)relayoutForWindowBounds
 {
+    [self invalidateMoreGesture];
     [self cancelMovementInput];
     CGRect bounds = _hostWindow.bounds;
     CGFloat W = bounds.size.width;
@@ -878,6 +1012,7 @@ static inline void RevivalMovementOverlayVisibility(
 
 - (void)syncFromGame
 {
+    [self refreshMoreControl];
     CGSize size = _hostWindow.bounds.size;
     if (!CGSizeEqualToSize(size, _lastWindowSize))
         [self relayoutForWindowBounds];
@@ -952,6 +1087,7 @@ static inline void RevivalMovementOverlayVisibility(
         !_settingsCard.hidden, padVisible, swipeVisible);
     _pad.hidden = !padVisible;
     _swipe.hidden = !swipeVisible;
+    [self refreshMoreControl];
 }
 
 - (void)applyMode
@@ -974,6 +1110,7 @@ static inline void RevivalMovementOverlayVisibility(
         [_hostWindow bringSubviewToFront:view];
     [_hostWindow bringSubviewToFront:_settingsDim];
     [_hostWindow bringSubviewToFront:_settingsCard];
+    [self refreshMoreControl];
 }
 
 - (void)cancelMovementInput
@@ -993,11 +1130,16 @@ static inline void RevivalMovementOverlayVisibility(
 
 - (void)applicationWillResignActive:(NSNotification *)note
 {
+    [self invalidateMoreGesture];
     [self cancelMovementInput];
 }
 
 - (void)detachFromWindow
 {
+    [self invalidateMoreGesture];
+    _moreButton.hidden = YES;
+    _moreButton.enabled = NO;
+    _moreButton.shownToken = 0;
     [self cancelMovementInput];
     [_syncTimer invalidate]; // Break NSTimer's retain of its target before retirement.
     self.syncTimer = nil;
@@ -1098,7 +1240,10 @@ static inline void RevivalMovementOverlayVisibility(
         colorWithAlphaComponent:0.9].CGColor;
     CGRect kb = [note.userInfo[UIKeyboardFrameEndUserInfoKey]
                     CGRectValue];
+    const BOOL changed = !CGRectEqualToRect(_keyboardScreenFrame, kb);
     _keyboardScreenFrame = kb;
+    if (changed)
+        [self invalidateMoreGesture];
     CGRect inWindow = [_hostWindow convertRect:kb fromWindow:nil];
     // A floating keyboard that does not cover the cluster needs
     // no avoidance.
@@ -1112,6 +1257,7 @@ static inline void RevivalMovementOverlayVisibility(
 - (void)keyboardWillHide:(NSNotification *)note
 {
     _keyboardScreenFrame = CGRectZero;
+    [self invalidateMoreGesture];
     [self cancelMovementInput];
     _kbOn = NO;
     _kbButton.layer.borderColor = [[UIColor whiteColor]
@@ -1121,17 +1267,18 @@ static inline void RevivalMovementOverlayVisibility(
 
 - (void)toggleKeyboard
 {
+    [self invalidateMoreGesture];
     [self cancelMovementInput];
     // _kbOn is synced with the real keyboard by the WillShow /
     // WillHide observers, so this decision is right even when the
     // keyboard was raised by someone else. The optimistic flip
     // below keeps the toggle live if a notification is ever missed;
     // the notification then re-syncs to the same state.
-    if (_kbOn)
+    if (_kbOn || _moreNeedsKeyboardDismiss)
         SDL_StopTextInput();
     else
         SDL_StartTextInput();
-    _kbOn = !_kbOn;
+    _kbOn = _moreNeedsKeyboardDismiss ? NO : !_kbOn;
     _kbButton.layer.borderColor = [[UIColor whiteColor]
         colorWithAlphaComponent:_kbOn ? 0.9 : 0.35].CGColor;
     RevivalLogControls(_kbOn ? @"keyboard shown" : @"keyboard hidden");
@@ -1207,6 +1354,11 @@ static inline void RevivalMovementOverlayVisibility(
 
 static RevivalControls *gControls = nil;
 
+void RevivalRefreshMoreControl()
+{
+    dispatch_async(dispatch_get_main_queue(), ^{ [gControls refreshMoreControl]; });
+}
+
 // Swipe-layer tap hook (declared near the top of this file).
 static BOOL RevivalDungeonTap()
 {
@@ -1261,6 +1413,7 @@ static BOOL RevivalBagOpenOverlay()
         || [note.name isEqualToString:UIApplicationWillResignActiveNotification];
     if (!application && note.object != host && note.object != _gameScene)
         return; // Auxiliary windows and other scenes cannot attach or repaint us.
+    [gControls invalidateMoreGesture];
     if ([note.name isEqualToString:UISceneDidDisconnectNotification])
     {
         [self retire]; // New SDL identity must be explicitly bound by its owner.

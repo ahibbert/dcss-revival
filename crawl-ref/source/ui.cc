@@ -5,6 +5,9 @@
 
 #include "AppHdr.h"
 #ifdef REVIVAL_IOS
+#include "RevivalMore.h"
+#endif
+#ifdef REVIVAL_IOS
 #include "RevivalMovement.h"
 #endif
 
@@ -2985,6 +2988,8 @@ bool UIRoot::on_event(wm_event& event)
 #ifdef USE_TILE_LOCAL
         {
 #ifdef REVIVAL_IOS
+            if (event.custom.code == revival_more::event_code)
+                break; // Defense for direct UIRoot delivery, before timer casts.
             if (event.custom.code == revival_movement::event_code)
                 break;
 #endif
@@ -3340,6 +3345,11 @@ void pump_events(int wait_event_timeout)
         }
 
 #ifdef REVIVAL_IOS
+        // This private acknowledgement is only consumed by readkey_more(true).
+        // UI layouts discard it before remapping, dispatch and custom timers.
+        if (event.type == WME_CUSTOMEVENT
+            && event.custom.code == revival_more::event_code)
+            continue;
         // Must precede event_filter, remap_key and the custom timer callback.
         if (event.type == WME_CUSTOMEVENT
             && event.custom.code == revival_movement::event_code)
