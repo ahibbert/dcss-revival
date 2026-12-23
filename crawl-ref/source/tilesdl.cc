@@ -606,13 +606,17 @@ int TilesFramework::handle_mouse(wm_mouse_event &event)
                ? CK_MOUSE_CLICK : CK_MOUSE_CMD;
     }
 
+    const bool revival_bag_hit = revival_panels_bag_open()
+        && m_active_layer == LAYER_NORMAL
+        && revival_bag_inside(event.px, event.py);
+
     // REVIVAL: when overlays pass through a pulled-up bag, dungeon-side
     // taps still fold the panels and are swallowed before map navigation.
     if (revival_panels_bag_open()
         && m_active_layer == LAYER_NORMAL
         && event.event == wm_mouse_event::PRESS
         && event.button == wm_mouse_event::LEFT
-        && revival_dungeon_inside && !revival_tab_inside)
+        && revival_dungeon_inside && !revival_bag_hit)
     {
         REVIVAL_DIAGNOSTIC("REVIVAL bag mouse: dungeon dismissal at %d,%d\n",
                            event.px, event.py);
@@ -636,12 +640,23 @@ int TilesFramework::handle_mouse(wm_mouse_event &event)
     int return_key = 0;
     for (int i = m_layers[m_active_layer].m_regions.size() - 1; i >= 0 ; --i)
     {
+        Region *region = m_layers[m_active_layer].m_regions[i];
+        const bool bag_panel_press = revival_panels_bag_open()
+            && m_active_layer == LAYER_NORMAL
+            && event.event == wm_mouse_event::PRESS
+            && ((region == m_region_tab
+                 && m_region_tab->inside(event.px, event.py))
+                || revival_extracted_panel_inside(region, event.px, event.py));
         // TODO enne - what if two regions give a key?
-        return_key = m_layers[m_active_layer].m_regions[i]->handle_mouse(event);
+        return_key = region->handle_mouse(event);
         // break after first key handled; to (a) prevent UI cues from
         // interfering with one another and (b) make popups work nicely :D
         if (return_key)
             break;
+        // Extracted panels sit above the dungeon. A panel press belongs to
+        // that panel even when its child has no command to return.
+        if (bag_panel_press)
+            return 0;
     }
     // more popup botching - i want the top layer to return a key (to prevent
     // other layers from trying to handle mouse event) and then return zero
@@ -1054,6 +1069,25 @@ int revival_tab_cell_px(int fallback)
     return revival_panels_bag_open() ? REVIVAL_BAG_CELL_PX : fallback;
 }
 
+bool TilesFramework::revival_bag_inside(int px, int py) const
+{
+    if (m_region_tab && m_region_tab->inside(px, py))
+        return true;
+    for (const auto &tab : m_tabs)
+        if (tab.second && tab.second->inside(px, py))
+            return true;
+    return false;
+}
+
+bool TilesFramework::revival_extracted_panel_inside(Region *region,
+                                                     int px, int py) const
+{
+    for (const auto &tab : m_tabs)
+        if (tab.second == region && tab.second->inside(px, py))
+            return true;
+    return false;
+}
+
 // True when the bag UI exists and the bag is currently folded away.
 static bool _revival_bag_collapsed()
 {
@@ -1397,6 +1431,7 @@ void TilesFramework::do_layout()
         m_region_stat->resize(m_region_stat->mx, _revival_stat_lines());
     }
 
+    m_revival_message_overlay = message_overlay;
     layout_statcol();
 
     m_region_crt->place(0, 0, 0);
@@ -1599,6 +1634,7 @@ void TilesFramework::place_tab(int idx)
         region_tab->dy = m_region_tab->dy;
         region_tab->push_tab_region(m_region_tab->get_tab_region(idx),
                                     m_region_tab->get_tab_tile(idx));
+        region_tab->set_bag_layout(revival_panels_bag_open());
         m_tabs[idx] = region_tab;
         region_tab->activate_tab(0);
         m_region_tab->disable_tab(idx);
@@ -1620,12 +1656,20 @@ void TilesFramework::resize_inventory()
     int prev_size = m_region_tab->wy;
 
     int tabs_height = m_region_tab->min_height_for_items();
-    tabs_height = round_up_to_multiple(tabs_height, m_region_tab->dx)/m_region_tab->dx;
+    if (revival_panels_bag_open())
+        // min_height_for_items is in native 32px icon coordinates. Convert
+        // that extent to 44px cell rows using the artwork's native scale.
+        tabs_height = round_up_to_multiple(tabs_height, 32) / 32;
+    else
+        tabs_height = round_up_to_multiple(tabs_height, m_region_tab->dx)
+                      / m_region_tab->dx;
 
     m_region_tab->resize(m_region_tab->mx, max(min_inv_height + lines, tabs_height));
     // REVIVAL (iOS portrait): grow the pulled-up bag from the bottom of the
     // dungeon band, just above messages; landscape stays window-bottom based.
-    const int inventory_bottom = revival_portrait()
+    // In portrait overlay mode, messages are placed at the stat band's
+    // lower edge, so that origin is not the bottom of the playable window.
+    const int inventory_bottom = revival_portrait() && !m_revival_message_overlay
         ? m_region_msg->sy : m_windowsz.y;
     m_region_tab->place(m_stat_col, inventory_bottom - m_region_tab->wy);
 
@@ -1677,6 +1721,8 @@ void TilesFramework::layout_statcol()
         m_statcol_top = portrait
             ? _revival_stat_lines() * m_region_stat->dy
             : m_region_stat->ey;
+        if (portrait && m_revival_message_overlay)
+            m_statcol_top = max(m_statcol_top, m_region_msg->ey);
 
         // Set the inventory region to minimal size.
         m_region_tab->set_small_layout(false, m_windowsz);
@@ -1688,13 +1734,17 @@ void TilesFramework::layout_statcol()
             m_region_tab->dx = REVIVAL_BAG_CELL_PX;
             m_region_tab->dy = REVIVAL_BAG_CELL_PX;
         }
+        m_region_tab->set_bag_layout(revival_panels_bag_open());
         m_region_tab->place(portrait ? 0 : m_stat_col, m_statcol_top);
         // REVIVAL (iOS portrait): stop the bag at the message band.
-        const int tab_bottom = portrait ? m_region_msg->sy : m_windowsz.y;
+        const int tab_bottom = portrait && !m_revival_message_overlay
+            ? m_region_msg->sy : m_windowsz.y;
         m_region_tab->resize_to_fit(m_windowsz.x - m_region_tab->sx,
                                     tab_bottom - m_region_tab->sy);
-        // region extends ~1/2-tile beyond window (rendered area touches right edge)
-        m_region_tab->resize(m_region_tab->mx+1, min_inv_height);
+        // The upstream non-bag layout extends about 1/2 tile past the window.
+        m_region_tab->resize(m_region_tab->mx
+                             + (revival_panels_bag_open() ? 0 : 1),
+                             min_inv_height);
         m_region_tab->place(portrait ? 0 : m_stat_col,
                             tab_bottom - m_region_tab->wy);
         m_statcol_bottom = m_region_tab->sy - m_tab_margin;

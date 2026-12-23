@@ -314,6 +314,7 @@ protected:
     int m_statcol_top;
     int m_statcol_bottom;
     int m_map_pixels;
+    bool m_revival_message_overlay = false;
 
     void do_layout();
     int calc_tab_lines(const int num_elements);
@@ -321,6 +322,8 @@ protected:
     void autosize_minimap();
     void place_minimap();
     void resize_inventory();
+    bool revival_bag_inside(int px, int py) const;
+    bool revival_extracted_panel_inside(Region *region, int px, int py) const;
 
     ImageManager *m_image;
 
