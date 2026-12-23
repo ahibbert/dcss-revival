@@ -1,0 +1,89 @@
+DCSS Revival — portrait game-entry layout fix, 24 Dec 2026 (overnight)
+=====================================================================
+
+THE FATAL (Aydin's report 23 Dec 20:39, reproduced deterministically):
+entering a game in portrait (440x956) died with crawl's "Failed to
+find a valid window layout: screen too small or game_scale too
+large?" — the startup menu worked; entry did not.
+
+CONVICTION (device log, v12 drive run B, build with do_layout
+instrumentation; the line is also in portrait-layoutfix-layout.log):
+  REVIVAL do_layout: win 440x956 tile 41x41 statdy 15 msgdy 12 top 75
+  layouth 881 maxtileh 861 minmsgh 84 overlay 0 divider 881 tileiw 440
+  tileih 881 viewsz 13x23 msgsz 73x0
+msgsz.y = 0 is the fatal condition. Cause, in TilesFramework::
+do_layout (crawl-ref/source/tilesdl.cc): when the full view height
+plus the minimum message height does not fit (861 + 84 = 945 > 881),
+the else branch sets
+    message_y_divider = m_windowsz.y - min_msg_h;   // 956 - 84 = 872
+an ABSOLUTE window coordinate, but everything downstream treats the
+divider as relative to the layout area (layout_height = 881). In
+landscape revival_top = 0 and the two coincide — which is why only
+portrait broke. In portrait the message region was left
+881 - 872 = 9 px, which rounds down to 0 lines of 12 px text.
+
+FIX (one line, portrait-scoped): subtract revival_top in that
+assignment:
+    message_y_divider = m_windowsz.y - revival_top - min_msg_h;
+revival_top is 0 in every non-portrait path, so the proven landscape
+numbers are unchanged by construction.
+
+ACCEPTANCE (v12 drive, iPhone, portraitsim 440x956, fixed build):
+layout log after the fix (x4 layouts, all identical):
+  ... top 75 layouth 881 ... divider 797 tileih 797 viewsz 13x21
+  msgsz 73x7
+- Entry SUCCEEDED: portrait-layoutfix-entry.png — Yhuulixu in the
+  dungeon on D:1, stat band on top (Health 19/19, Magic 1/1 + bars),
+  welcome messages readable at the bottom, overlay cluster
+  (+ / - / KB / bag / gear) bottom-right.
+- Movement: E E S W key events; portrait-layoutfix-moved.png — the
+  view scrolled and the character's net displacement is exactly
+  (+1 E, +1 S), entrance arch now visible.
+- Bag: portrait-layoutfix-bag.png — the pull-up opened over the
+  dungeon in portrait (tab + inventory grid, axe/armour cells);
+  closed again cleanly.
+- Round trip: Ctrl+S (CMD_SAVE_GAME_NOW) returned to the startup
+  menu — portrait-layoutfix-menu-after.png shows the menu with
+  Yhuulixu as the last-played game. Menu -> game -> menu clean.
+
+REGRESSION (v13 drive, iPhone, new landscapesim lever forcing a real
+956x440 landscape window while the phone lay in portrait):
+- portrait-layoutfix-land-entry.png — "Welcome back, Spike the
+  Minotaur Fighter", in-dungeon in landscape, compact strip
+  top-right, messages at bottom.
+- portrait-layoutfix-land-menu-after.png — Ctrl+S back to the
+  landscape menu, Spike selected. Landscape behaviour unchanged.
+- The defect cycle's three fixes are untouched in the tree (commit
+  8e712cdc8f): gear alloc/init at ios_controls.mm:682, bag timing
+  instrumentation present, item-tap routing unchanged. The v12
+  portrait drive also exercised the bag open/close on the fixed
+  build.
+
+ALSO IN THIS ROUND (verification tooling, no gameplay effect):
+- do_layout prints its solver line in portrait and appends it to
+  revival-layout.log in the crawl dir (kept, like the bag timing
+  lines; the file channel survives a stalled devicectl console
+  stream, which ate the first diagnostic run's stdout).
+- Autoverify drives v12 (portrait acceptance) and v13 (landscape
+  regression), and a landscapesim one-shot lever mirroring
+  portraitsim (forces a real landscape window on a portrait-held
+  phone; needed because phonesim only rewrites the init file and
+  cannot rotate a portrait-held phone).
+
+DISCLOSURES:
+- All acceptance game actions were in Yhuulixu.cs, the throwaway
+  level-1 Mountain Dwarf Berserker created by an earlier
+  verification session: 4 movement turns (E E S W) and one save on
+  Ctrl+S exit. Nothing else in that game was touched.
+- The landscape regression loaded Spike.cs and immediately
+  save-exited: no turns, no actions; the save was rewritten by the
+  save-exit only, state unchanged.
+- Run B's conviction attempt loaded Yhuulixu and died at the layout
+  fatal before any turn; Bihu was never loaded tonight (the first
+  diagnostic run's taps, aimed with a stale landscape coordinate,
+  activated no row at all).
+- iPad: the fixed build installed (INSTALL_EXIT=0) but no launch
+  proof — the iPad was locked all night, as in the defect cycle.
+
+DEVICE STATE: fixed build installed on iPhone and iPad. The phone
+was left at the startup menu after the landscape regression.
