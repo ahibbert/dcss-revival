@@ -582,6 +582,27 @@ int TilesFramework::handle_mouse(wm_mouse_event &event)
                            m_region_tab ? m_region_tab->active_tab() : -1,
                            revival_tab_inside ? 1 : 0, revival_dungeon_inside ? 1 : 0);
 
+    // REVIVAL (iOS): a pending modal wait (more / prompt / yesno) owns
+    // every left/right press. The region loop below can execute an
+    // inventory item's default action synchronously (tile_item_use);
+    // doing that inside a modal getch wedges the game: the wait
+    // discards the resulting key, and any follow-up prompt the action
+    // raises waits for input with the bag already folded away.
+    // Resolve the modal first, returning exactly what the modal
+    // fall-through branch near the end of this function returns when
+    // no region produces a key, and never let regions see the press.
+    if ((mouse_control::current_mode() == MOUSE_MODE_MORE
+         || mouse_control::current_mode() == MOUSE_MODE_PROMPT
+         || mouse_control::current_mode() == MOUSE_MODE_YESNO)
+        && event.event == wm_mouse_event::PRESS
+        && (event.button == wm_mouse_event::LEFT
+            || event.button == wm_mouse_event::RIGHT))
+    {
+        REVIVAL_DIAGNOSTIC("REVIVAL modal guard: press during modal wait; resolving modal\n");
+        return event.button == wm_mouse_event::LEFT
+               ? CK_MOUSE_CLICK : CK_MOUSE_CMD;
+    }
+
     // REVIVAL: when overlays pass through a pulled-up bag, dungeon-side
     // taps still fold the panels and are swallowed before map navigation.
     if (revival_panels_bag_open()
