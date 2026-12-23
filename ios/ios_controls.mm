@@ -350,6 +350,10 @@ static void RevivalLogControls(NSString *line)
 @property (nonatomic, assign) BOOL bagOpen;    // overlay mirror of game truth
 @property (nonatomic, assign) BOOL statsOpen;  // overlay mirror of game truth
 @property (nonatomic, assign) BOOL phoneUI;
+@property (nonatomic, strong) NSArray<UIView *> *clusterViews;
+@property (nonatomic, assign) CGFloat clusterBaseBottom;
+@property (nonatomic, assign) CGFloat clusterShift;
+@property (nonatomic, assign) UIWindow *hostWindow;
 - (instancetype)initWithWindow:(UIWindow *)window;
 - (BOOL)dungeonTapped; // folds any open panel; YES if one was open
 @end
@@ -457,6 +461,29 @@ static SDL_Keycode gPadKey = SDLK_UNKNOWN;
     [zoomIn addTarget:self action:@selector(zoomIn)
         forControlEvents:UIControlEventTouchUpInside];
     [window addSubview:zoomIn];
+
+    // Keyboard avoidance (Aydin, 23 Dec): the system keyboard lives
+    // in its own window ABOVE this one and covers the bottom of the
+    // screen -- exactly where the cluster sits. Once the keyboard was
+    // up, the KB toggle (and the whole cluster) was physically
+    // unreachable, so the keyboard could never be dismissed. Track
+    // the keyboard frame, float the cluster above it, and treat the
+    // notifications as the ground truth for _kbOn, whoever raised
+    // the keyboard.
+    _clusterViews = @[_gearButton, _bagButton, _kbButton,
+                      zoomOut, zoomIn];
+    _clusterBaseBottom = CGRectGetMaxY(zoomIn.frame);
+    _hostWindow = window;
+    [[NSNotificationCenter defaultCenter]
+        addObserver:self
+           selector:@selector(keyboardWillShow:)
+               name:UIKeyboardWillShowNotification
+             object:nil];
+    [[NSNotificationCenter defaultCenter]
+        addObserver:self
+           selector:@selector(keyboardWillHide:)
+               name:UIKeyboardWillHideNotification
+             object:nil];
 
     // Panel catcher: while the bag or the full stat panel is up, the
     // first tap on the dungeon side folds them away (and is
@@ -739,6 +766,20 @@ static SDL_Keycode gPadKey = SDLK_UNKNOWN;
 
 - (BOOL)dungeonTapped
 {
+    // A quick tap on the dungeon side means the player is playing,
+    // not typing. Text input outlives the prompt that raised it (the
+    // game never stops it on iOS), which left the keyboard stuck
+    // over the dungeon with no way down (Aydin, 23 Dec). Dismiss it
+    // here; the tap itself is NOT swallowed for this -- it still
+    // reaches the dungeon below whenever no panel was folded.
+    if (SDL_IsTextInputActive())
+    {
+        SDL_StopTextInput();
+        _kbOn = NO;
+        _kbButton.layer.borderColor = [[UIColor whiteColor]
+            colorWithAlphaComponent:0.35].CGColor;
+        RevivalLogControls(@"keyboard dismissed by dungeon tap");
+    }
     if (!_bagOpen && !_statsOpen)
         return NO;
     _bagOpen = NO;
@@ -775,13 +816,64 @@ static SDL_Keycode gPadKey = SDLK_UNKNOWN;
     RevivalLogControls(@"zoom out");
 }
 
+// Move the whole cluster so its bottom edge rests 8pt above
+// kbTop (window coordinates), or back to its base position when
+// kbTop is 0. Only the delta from the last applied shift moves, so
+// repeated notifications stay exact.
+- (void)shiftClusterForKeyboardTop:(CGFloat)kbTop
+{
+    CGFloat want = 0;
+    if (kbTop > 0 && kbTop - 8 < _clusterBaseBottom)
+        want = (kbTop - 8) - _clusterBaseBottom;
+    CGFloat dy = want - _clusterShift;
+    if (fabs(dy) < 0.5)
+        return;
+    for (UIView *v in _clusterViews)
+    {
+        CGRect f = v.frame;
+        f.origin.y += dy;
+        v.frame = f;
+    }
+    _clusterShift = want;
+}
+
+- (void)keyboardWillShow:(NSNotification *)note
+{
+    _kbOn = YES;
+    _kbButton.layer.borderColor = [[UIColor whiteColor]
+        colorWithAlphaComponent:0.9].CGColor;
+    CGRect kb = [note.userInfo[UIKeyboardFrameEndUserInfoKey]
+                    CGRectValue];
+    CGRect inWindow = [_hostWindow convertRect:kb fromWindow:nil];
+    // A floating keyboard that does not cover the cluster needs
+    // no avoidance.
+    if (_clusterViews.firstObject
+        && !CGRectIntersectsRect(inWindow,
+                                 _clusterViews.firstObject.frame))
+        return;
+    [self shiftClusterForKeyboardTop:CGRectGetMinY(inWindow)];
+}
+
+- (void)keyboardWillHide:(NSNotification *)note
+{
+    _kbOn = NO;
+    _kbButton.layer.borderColor = [[UIColor whiteColor]
+        colorWithAlphaComponent:0.35].CGColor;
+    [self shiftClusterForKeyboardTop:0];
+}
+
 - (void)toggleKeyboard
 {
-    _kbOn = !_kbOn;
+    // _kbOn is synced with the real keyboard by the WillShow /
+    // WillHide observers, so this decision is right even when the
+    // keyboard was raised by someone else. The optimistic flip
+    // below keeps the toggle live if a notification is ever missed;
+    // the notification then re-syncs to the same state.
     if (_kbOn)
-        SDL_StartTextInput();
-    else
         SDL_StopTextInput();
+    else
+        SDL_StartTextInput();
+    _kbOn = !_kbOn;
     _kbButton.layer.borderColor = [[UIColor whiteColor]
         colorWithAlphaComponent:_kbOn ? 0.9 : 0.35].CGColor;
     RevivalLogControls(_kbOn ? @"keyboard shown" : @"keyboard hidden");
