@@ -60,7 +60,6 @@ extern "C" int SDL_main(int argc, char *argv[])
         }
         resourceRoot = bundle;
         int width = 0, height = 0;
-        RevivalDeviceWindowSize(width, height);
         RevivalConfigurePanels();
 
         // The GL wrapper drives the OpenGL ES 1.x fixed-function
@@ -77,17 +76,28 @@ extern "C" int SDL_main(int argc, char *argv[])
         // on phones; iPad remains landscape-only. Keep SDL's orientation
         // hint in step with the plist (the same short-side test used by
         // RevivalConfigurePanels).
-        CGRect screenBounds = [UIScreen mainScreen].bounds;
-        BOOL phoneUI = MIN(screenBounds.size.width, screenBounds.size.height)
-                       <= 500.0;
+        BOOL phoneUI = UIDevice.currentDevice.userInterfaceIdiom == UIUserInterfaceIdiomPhone;
         SDL_SetHint(SDL_HINT_ORIENTATIONS,
                     phoneUI ? "Portrait LandscapeLeft LandscapeRight"
                             : "LandscapeLeft LandscapeRight");
-        SDL_InitSubSystem(SDL_INIT_VIDEO);
-        SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 1);
-        SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 0);
-        SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK,
-                            SDL_GL_CONTEXT_PROFILE_ES);
+        if (SDL_InitSubSystem(SDL_INIT_VIDEO) != 0)
+        {
+            fprintf(stderr, "SDL video startup failed: %s\n", SDL_GetError());
+            SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "Unable to start",
+                "The game display could not start. Reopen the app.", nullptr);
+            return 1;
+        }
+        RevivalDeviceWindowSize(width, height);
+        if (SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 1) != 0
+            || SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 0) != 0
+            || SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK,
+                                   SDL_GL_CONTEXT_PROFILE_ES) != 0)
+        {
+            fprintf(stderr, "SDL GL setup failed: %s\n", SDL_GetError());
+            SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "Unable to start",
+                "The game display could not be configured. Reopen the app.", nullptr);
+            return 1;
+        }
         // Touch drives the mouse path, exactly as the Android build
         // relies on; don't let synthetic mouse events double back
         // into touch events.
@@ -101,6 +111,9 @@ extern "C" int SDL_main(int argc, char *argv[])
         std::string widthOpt = "tile_window_width = " + std::to_string(width);
         std::string heightOpt = "tile_window_height = " + std::to_string(height);
 
+        // Legacy timing workaround retained pending native first-presentation
+        // diagnosis (round3/startup-plan.md). It is not evidence of readiness.
+        // The exact SDL host now also emits non-input expose on readiness/resume.
         // The tiles UI draws on demand: it renders a frame when an
         // event arrives. On desktop SDL the new window immediately
         // produces window events, which drives the first frame; on

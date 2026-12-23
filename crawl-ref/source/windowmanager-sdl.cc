@@ -34,6 +34,14 @@
 #include "version.h"
 #include "windowmanager.h"
 
+#ifdef __APPLE__
+# include <TargetConditionals.h>
+#endif
+#if defined(__APPLE__) && TARGET_OS_IPHONE
+extern void RevivalBindSDLWindow(SDL_Window *window);
+extern void RevivalUnbindSDLWindow(SDL_Window *window);
+#endif
+
 WindowManager *wm = nullptr;
 
 #define MIN_SDL_WINDOW_SIZE_X 800
@@ -461,6 +469,10 @@ SDLWrapper::SDLWrapper():
 
 SDLWrapper::~SDLWrapper()
 {
+#if defined(__APPLE__) && TARGET_OS_IPHONE
+    if (m_window)
+        RevivalUnbindSDLWindow(m_window);
+#endif
     for (const auto& cursor : m_cursors)
         if (cursor)
             SDL_FreeCursor(cursor);
@@ -622,6 +634,11 @@ int SDLWrapper::init(coord_def *m_windowsz)
     init_hidpi();
 
     SDL_GL_GetDrawableSize(m_window, &x, &y);
+#if defined(__APPLE__) && TARGET_OS_IPHONE
+    // The bridge learns identity only after successful SDL window/context setup.
+    // GL/rendering remain on this owner thread; UIKit only queues an expose.
+    RevivalBindSDLWindow(m_window);
+#endif
     if (Options.tile_window_limit_size)
     {
         SDL_SetWindowMinimumSize(m_window, MIN_SDL_WINDOW_SIZE_X,
@@ -986,6 +1003,16 @@ int SDLWrapper::wait_event(wm_event *event, int timeout)
     {
     case SDL_WINDOWEVENT:
         SDL_SetModState(KMOD_NONE);
+#if defined(__APPLE__) && TARGET_OS_IPHONE
+        // Revalidate exact native identity on SDL's existing presentation events.
+        // This also notices a same-size root-surface replacement without polling.
+        if (m_context && sdlevent.window.windowID == SDL_GetWindowID(m_window)
+            && (sdlevent.window.event == SDL_WINDOWEVENT_SHOWN
+                || sdlevent.window.event == SDL_WINDOWEVENT_EXPOSED
+                || sdlevent.window.event == SDL_WINDOWEVENT_SIZE_CHANGED
+                || sdlevent.window.event == SDL_WINDOWEVENT_RESTORED))
+            RevivalBindSDLWindow(m_window);
+#endif
         _translate_window_event(sdlevent.window, *event);
         break;
     case SDL_KEYDOWN:
@@ -1093,6 +1120,13 @@ void SDLWrapper::remove_timer(unsigned int& timer_id)
 
 void SDLWrapper::swap_buffers()
 {
+#if defined(__APPLE__) && TARGET_OS_IPHONE && defined(REVIVAL_VERBOSE_DIAGNOSTICS)
+    // A swap is a render-attempt timestamp, never proof of a visible frame.
+    static unsigned revival_swap_count = 0;
+    if (revival_swap_count < 8)
+        printf("REVIVAL swap attempt t=%u id=%u count=%u\n", SDL_GetTicks(),
+               SDL_GetWindowID(m_window), ++revival_swap_count);
+#endif
     SDL_GL_SwapWindow(m_window);
 }
 

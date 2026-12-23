@@ -60,6 +60,7 @@
 #import <UIKit/UIKit.h>
 
 #include <SDL.h>
+#include <SDL_syswm.h>
 
 #include <atomic>
 #include <chrono>
@@ -92,9 +93,7 @@ void RevivalConfigurePanels()
     // REVIVAL (iOS portrait): the compact stat strip is phone-only;
     // the bag pull-up applies to both (one consistent behaviour, and
     // the iPad's sidebar grid is still small for fingers).
-    CGRect bounds = [UIScreen mainScreen].bounds;
-    CGFloat shortSide = MIN(bounds.size.width, bounds.size.height);
-    bool phone = shortSide <= 500.0;
+    bool phone = UIDevice.currentDevice.userInterfaceIdiom == UIUserInterfaceIdiomPhone;
     revival_panels_configure(phone, true);
     revival_panels_set(false, false);
     REVIVAL_DIAGNOSTIC("REVIVAL panels: phone_ui=%s bag_ui=yes, both folded\n",
@@ -104,32 +103,16 @@ void RevivalConfigurePanels()
 // Keep window dimensions in memory. Defaults live in the signed init.txt.
 void RevivalDeviceWindowSize(int &w, int &h)
 {
-    CGRect bounds = [UIScreen mainScreen].bounds;
-    // REVIVAL (iOS portrait): use the connected scene's launch
-    // orientation when available, with the legacy status-bar value as
-    // fallback. iPad stays landscape regardless of its orientation.
-    w = (int)lrint(MAX(bounds.size.width, bounds.size.height));
-    h = (int)lrint(MIN(bounds.size.width, bounds.size.height));
-    bool phone = MIN(bounds.size.width, bounds.size.height) <= 500.0;
-    UIInterfaceOrientation orientation = UIInterfaceOrientationUnknown;
-    if (@available(iOS 13.0, *))
+    // Initial estimate only, after SDL video initialization. SDL's real window
+    // size events remain authoritative; never borrow another scene's orientation.
+    SDL_Rect bounds{};
+    if (SDL_GetDisplayBounds(0, &bounds) == 0)
     {
-        for (UIScene *scene in UIApplication.sharedApplication.connectedScenes)
-        {
-            if ([scene isKindOfClass:[UIWindowScene class]])
-            {
-                orientation = ((UIWindowScene *)scene).interfaceOrientation;
-                break;
-            }
-        }
+        w = bounds.w;
+        h = bounds.h;
     }
-    if (orientation == UIInterfaceOrientationUnknown)
-        orientation = UIApplication.sharedApplication.statusBarOrientation;
-    if (phone && UIInterfaceOrientationIsPortrait(orientation))
-    {
-        w = (int)lrint(MIN(bounds.size.width, bounds.size.height));
-        h = (int)lrint(MAX(bounds.size.width, bounds.size.height));
-    }
+    else
+        w = h = 0; // Existing engine default-display sizing, no guessed resize.
 }
 
 // ------------------------------------------------------- event injection --
@@ -420,11 +403,18 @@ static inline void RevivalMovementOverlayVisibility(
 @property (nonatomic, assign) CGFloat clusterBaseBottom;
 @property (nonatomic, assign) CGFloat clusterShift;
 @property (nonatomic, assign) UIWindow *hostWindow;
+@property (nonatomic, retain) NSArray<UIView *> *ownedViews;
+@property (nonatomic, retain) NSTimer *syncTimer;
+@property (nonatomic, assign) CGRect keyboardScreenFrame;
 @property (nonatomic, retain) NSTimer *padRepeatTimer;
 @property (nonatomic, assign) NSInteger padOwnerKey;
 @property (nonatomic, assign) uintptr_t padMovementToken;
 - (instancetype)initWithWindow:(UIWindow *)window;
 - (void)relayoutForWindowBounds;
+- (void)cancelMovementInput;
+- (void)attachToWindow:(UIWindow *)window;
+- (void)detachFromWindow;
+- (void)shiftClusterForKeyboardTop:(CGFloat)kbTop;
 - (void)toggleBag;
 - (void)toggleStats;
 - (BOOL)dungeonTapped; // folds any open panel; YES if one was open
@@ -648,15 +638,13 @@ static inline void RevivalMovementOverlayVisibility(
     // The game is the source of truth for panel state (it folds the
     // bag itself when an item is used); mirror it back into the
     // overlay a few times a second.
-    [NSTimer scheduledTimerWithTimeInterval:0.4
-                                     target:self
-                                   selector:@selector(syncFromGame)
-                                   userInfo:nil
-                                    repeats:YES];
-
-    [self applyMode];
-    [self syncPanelUI];
-    [self applyOverlayZOrder];
+    NSMutableArray<UIView *> *owned = [NSMutableArray arrayWithArray:_clusterViews];
+    [owned addObjectsFromArray:@[_dismissButton, _pad, _swipe,
+                                _settingsDim, _settingsCard]];
+    if (_stripButton)
+        [owned addObject:_stripButton];
+    self.ownedViews = owned; // Own autoreleased buttons across window replacement (MRC).
+    [self attachToWindow:window];
     return self;
 }
 
@@ -876,6 +864,12 @@ static inline void RevivalMovementOverlayVisibility(
     _clusterShift = 0;
     UIView *zoomIn = _clusterViews.lastObject;
     _clusterBaseBottom = CGRectGetMaxY(zoomIn.frame);
+    if (_kbOn && !CGRectIsEmpty(_keyboardScreenFrame))
+    {
+        CGRect keyboard = [_hostWindow convertRect:_keyboardScreenFrame fromWindow:nil];
+        if (CGRectIntersectsRect(keyboard, _clusterViews.firstObject.frame))
+            [self shiftClusterForKeyboardTop:CGRectGetMinY(keyboard)];
+    }
 
     RevivalLogControls([NSString stringWithFormat:
         @"relayout window %.0fx%.0f phone_ui=%s",
@@ -1002,11 +996,64 @@ static inline void RevivalMovementOverlayVisibility(
     [self cancelMovementInput];
 }
 
-- (void)dealloc
+- (void)detachFromWindow
 {
     [self cancelMovementInput];
+    [_syncTimer invalidate]; // Break NSTimer's retain of its target before retirement.
+    self.syncTimer = nil;
+    for (UIView *view in _ownedViews)
+        [view removeFromSuperview];
+    _hostWindow = nil;
+}
+
+- (void)attachToWindow:(UIWindow *)window
+{
+    if (_hostWindow != window)
+    {
+        [self detachFromWindow];
+        // Anchor from current bounds, never a delta from the last sync size:
+        // UIKit may already have resized these views immediately before detach.
+        // Preserve the original 10pt cluster margin, 6pt gaps and view sizes.
+        CGFloat right = CGRectGetMaxX(window.bounds) - 10;
+        CGFloat bottom = CGRectGetMaxY(window.bounds) - 10;
+        for (UIView *view in _clusterViews)
+        {
+            right -= view.bounds.size.width;
+            view.frame = CGRectMake(right, bottom - view.bounds.size.height,
+                                    view.bounds.size.width, view.bounds.size.height);
+            right -= 6;
+        }
+        _pad.frame = CGRectMake(CGRectGetMinX(window.bounds) + 12,
+            CGRectGetMaxY(window.bounds) - _pad.bounds.size.height - 12,
+            _pad.bounds.size.width, _pad.bounds.size.height);
+        // Anchors are unshifted; shared relayout reapplies the retained keyboard
+        // frame exactly once. Do not subtract an old shift from the new anchors.
+        _clusterShift = 0;
+    }
+    _hostWindow = window;
+    for (UIView *view in _ownedViews)
+        if (view.superview != window)
+            [window addSubview:view];
+    // Preserve panel/settings/mode state across host replacement. The game owns
+    // panel truth; do not fold panels, stop text input, or run init again.
+    _bagOpen = revival_panels_bag_open();
+    _statsOpen = revival_panels_stats_open();
+    [self relayoutForWindowBounds];
+    [self applyMode];
+    [self applyOverlayZOrder];
+    if (!_syncTimer)
+        self.syncTimer = [NSTimer scheduledTimerWithTimeInterval:0.4
+            target:self selector:@selector(syncFromGame) userInfo:nil repeats:YES];
+}
+
+- (void)dealloc
+{
+    [self detachFromWindow];
     [[NSNotificationCenter defaultCenter] removeObserver:self];
+#if !__has_feature(objc_arc)
+    [_ownedViews release];
     [super dealloc];
+#endif
 }
 
 - (void)zoomIn
@@ -1051,6 +1098,7 @@ static inline void RevivalMovementOverlayVisibility(
         colorWithAlphaComponent:0.9].CGColor;
     CGRect kb = [note.userInfo[UIKeyboardFrameEndUserInfoKey]
                     CGRectValue];
+    _keyboardScreenFrame = kb;
     CGRect inWindow = [_hostWindow convertRect:kb fromWindow:nil];
     // A floating keyboard that does not cover the cluster needs
     // no avoidance.
@@ -1063,6 +1111,7 @@ static inline void RevivalMovementOverlayVisibility(
 
 - (void)keyboardWillHide:(NSNotification *)note
 {
+    _keyboardScreenFrame = CGRectZero;
     [self cancelMovementInput];
     _kbOn = NO;
     _kbButton.layer.borderColor = [[UIColor whiteColor]
@@ -1169,56 +1218,205 @@ static BOOL RevivalBagOpenOverlay()
     return gControls ? gControls.bagOpen : NO;
 }
 
+// Exact SDL identity only. All UIKit reconciliation runs synchronously on main;
+// callers keep the SDL/native window alive until bind/unbind returns.
+@interface RevivalWindowBridge : UIView
+@property (nonatomic, assign) UIWindow *gameWindow;
+@property (nonatomic, retain) UIWindowScene *gameScene;
+@property (nonatomic, retain) UIView *gameSurface;
+@property (nonatomic, assign) Uint32 sdlWindowID;
+@property (nonatomic, assign) BOOL suspended;
+@property (nonatomic, assign) BOOL ready;
+@property (nonatomic, assign) BOOL reconciling;
+@property (nonatomic, assign) CGSize surfaceSize;
+- (void)reconcile;
+- (void)retire;
+@end
+
+@implementation RevivalWindowBridge
+- (instancetype)initWithFrame:(CGRect)frame
+{
+    self = [super initWithFrame:frame];
+    if (!self)
+        return nil;
+    self.userInteractionEnabled = NO;
+    self.backgroundColor = UIColor.clearColor;
+    self.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
+    NSNotificationCenter *center = NSNotificationCenter.defaultCenter;
+    for (NSNotificationName name in @[UIWindowDidBecomeVisibleNotification,
+            UIWindowDidBecomeHiddenNotification, UISceneDidActivateNotification,
+            UISceneWillDeactivateNotification, UISceneDidEnterBackgroundNotification,
+            UISceneDidDisconnectNotification, UIApplicationDidBecomeActiveNotification,
+            UIApplicationWillResignActiveNotification])
+        [center addObserver:self selector:@selector(lifecycle:) name:name object:nil];
+    return self;
+}
+
+- (void)lifecycle:(NSNotification *)note
+{
+    UIWindow *host = _gameWindow;
+    if (!host)
+        return;
+    BOOL application = [note.name isEqualToString:UIApplicationDidBecomeActiveNotification]
+        || [note.name isEqualToString:UIApplicationWillResignActiveNotification];
+    if (!application && note.object != host && note.object != _gameScene)
+        return; // Auxiliary windows and other scenes cannot attach or repaint us.
+    if ([note.name isEqualToString:UISceneDidDisconnectNotification])
+    {
+        [self retire]; // New SDL identity must be explicitly bound by its owner.
+        return;
+    }
+    if ([note.name isEqualToString:UISceneWillDeactivateNotification]
+        || [note.name isEqualToString:UISceneDidEnterBackgroundNotification]
+        || [note.name isEqualToString:UIApplicationWillResignActiveNotification])
+        _suspended = YES; // Will-deactivate may precede activationState's change.
+    if ([note.name isEqualToString:UISceneDidActivateNotification]
+        || [note.name isEqualToString:UIApplicationDidBecomeActiveNotification])
+        _suspended = NO;
+    [self reconcile];
+}
+
+- (void)layoutSubviews
+{
+    [super layoutSubviews];
+    [self reconcile]; // Actual owned-window geometry, no guessed orientation resize.
+}
+
+- (void)didMoveToWindow
+{
+    [super didMoveToWindow];
+    [self reconcile];
+}
+
+- (void)reconcile
+{
+    if (_reconciling)
+        return;
+    _reconciling = YES;
+    UIWindow *host = _gameWindow;
+    if (!_gameScene && host.windowScene)
+        self.gameScene = host.windowScene;
+    UIView *surface = host.rootViewController.viewIfLoaded;
+    BOOL ready = host && self.window == host && !_suspended
+        && _sdlWindowID != 0 && _gameScene != nil && host.windowScene == _gameScene
+        && host.windowScene.activationState == UISceneActivationStateForegroundActive
+        && UIApplication.sharedApplication.applicationState == UIApplicationStateActive
+        && !host.hidden && host.alpha > 0 && host.windowLevel == UIWindowLevelNormal
+        && surface.window == host && !surface.hidden && surface.alpha > 0
+        && host.bounds.size.width > 0 && host.bounds.size.height > 0
+        && surface.bounds.size.width > 0 && surface.bounds.size.height > 0;
+    CGSize size = host.bounds.size;
+    BOOL changed = !CGSizeEqualToSize(size, _surfaceSize) || surface != _gameSurface;
+    if (!ready)
+    {
+        if (_ready)
+            [gControls detachFromWindow];
+    }
+    else if (!_ready || changed)
+    {
+        if (!gControls)
+            gControls = [[RevivalControls alloc] initWithWindow:host];
+        else if (!_ready)
+            [gControls attachToWindow:host];
+        else
+            [gControls relayoutForWindowBounds];
+        // Existing WME_EXPOSE path dirties the UI. Never dispatch GL here and
+        // never use a key/mouse/movement event to signal surface readiness.
+        SDL_Event event{};
+        event.type = SDL_WINDOWEVENT;
+        event.window.windowID = _sdlWindowID;
+        event.window.event = SDL_WINDOWEVENT_EXPOSED;
+        event.window.timestamp = SDL_GetTicks();
+        if (SDL_PushEvent(&event) <= 0)
+            fprintf(stderr, "REVIVAL expose rejected for SDL window %u: %s\n",
+                _sdlWindowID, SDL_GetError());
+        REVIVAL_DIAGNOSTIC("REVIVAL owned surface ready/expose t=%u id=%u %.0fx%.0f\n",
+            SDL_GetTicks(), _sdlWindowID, size.width, size.height);
+    }
+    _ready = ready;
+    _surfaceSize = size;
+    self.gameSurface = surface; // Retain identity across root-view replacement under MRC.
+    _reconciling = NO;
+}
+
+- (void)retire
+{
+    [gControls detachFromWindow];
+    _ready = NO;
+    _gameWindow = nil;
+    self.gameScene = nil;
+    self.gameSurface = nil;
+    _sdlWindowID = 0;
+    _surfaceSize = CGSizeZero;
+    [self removeFromSuperview];
+}
+
+- (void)dealloc
+{
+    [NSNotificationCenter.defaultCenter removeObserver:self];
+#if !__has_feature(objc_arc)
+    [_gameScene release];
+    [_gameSurface release];
+    [super dealloc];
+#endif
+}
+@end
+
+static RevivalWindowBridge *gWindowBridge = nil;
+
+static void RevivalOnMain(dispatch_block_t work)
+{
+    if (NSThread.isMainThread)
+        work();
+    else
+        dispatch_sync(dispatch_get_main_queue(), work);
+}
+
+void RevivalBindSDLWindow(SDL_Window *window)
+{
+    SDL_SysWMinfo info{};
+    SDL_VERSION(&info.version);
+    if (!window || !SDL_GetWindowWMInfo(window, &info)
+        || info.subsystem != SDL_SYSWM_UIKIT || !info.info.uikit.window)
+    {
+        fprintf(stderr, "REVIVAL cannot bind SDL UIKit window: %s\n", SDL_GetError());
+        return; // No fallback to a key window or scene enumeration.
+    }
+    UIWindow *host = (__bridge UIWindow *)info.info.uikit.window;
+    Uint32 windowID = SDL_GetWindowID(window);
+    RevivalOnMain(^{
+        if (!gWindowBridge)
+            gWindowBridge = [[RevivalWindowBridge alloc] initWithFrame:CGRectZero];
+        if (gWindowBridge.gameWindow != host || gWindowBridge.sdlWindowID != windowID)
+        {
+            [gWindowBridge retire];
+            gWindowBridge.gameWindow = host;
+            gWindowBridge.sdlWindowID = windowID;
+            gWindowBridge.suspended = NO;
+            gWindowBridge.frame = host.bounds;
+            [host addSubview:gWindowBridge];
+        }
+        [gWindowBridge reconcile];
+    });
+}
+
+void RevivalUnbindSDLWindow(SDL_Window *window)
+{
+    Uint32 windowID = SDL_GetWindowID(window);
+    RevivalOnMain(^{
+        if (gWindowBridge.sdlWindowID == windowID)
+            [gWindowBridge retire];
+    });
+}
+
 void RevivalInstallControlsAsync(NSString *crawlDir)
 {
+    // Kept as the existing entry point for logging; attachment comes from SDL.
 #if defined(REVIVAL_VERBOSE_DIAGNOSTICS)
-    gControlsLogPath = [crawlDir stringByAppendingPathComponent:
-                        @"revival-controls.log"];
+    gControlsLogPath = [crawlDir stringByAppendingPathComponent:@"revival-controls.log"];
 #endif
-    std::thread([] {
-        for (int i = 0; i < 120 && !gControls; i++)
-        {
-            std::this_thread::sleep_for(std::chrono::milliseconds(500));
-            dispatch_sync(dispatch_get_main_queue(), ^{
-                if (gControls)
-                    return;
-                UIWindow *win = nil;
-                for (UIScene *scene in [UIApplication sharedApplication]
-                                        .connectedScenes)
-                {
-                    if (![scene isKindOfClass:[UIWindowScene class]])
-                        continue;
-                    for (UIWindow *w in [(UIWindowScene *)scene windows])
-                    {
-                        if (w.bounds.size.width > 100)
-                        {
-                            win = w;
-                            break;
-                        }
-                    }
-                    if (win)
-                        break;
-                }
-                if (!win)
-                {
-                    for (UIWindow *w in [UIApplication sharedApplication]
-                                        .windows)
-                    {
-                        if (w.bounds.size.width > 100)
-                        {
-                            win = w;
-                            break;
-                        }
-                    }
-                }
-                if (!win)
-                    return;
-                gControls = [[RevivalControls alloc] initWithWindow:win];
-                REVIVAL_DIAGNOSTIC("REVIVAL controls installed\n");
-            });
-        }
-    }).detach();
 }
+
 
 // Historical internal drives are retained here during the defect review.
 // They must never run in the player app. UI tests use an isolated app ID

@@ -16,9 +16,10 @@ void RevivalDeviceWindowSize(int &width, int &height);
 // RevivalDeviceWindowSize.
 void RevivalConfigurePanels();
 
-// Install the touch-control overlay (settings gear, bag button, swipe
-// layer, d-pad, zoom and keyboard buttons) once the game's SDL window
-// exists. The overlay is installed from a helper thread; crawlDir is
-// used for the controls log file (revival-controls.log in the crawl
-// dir).
+// Configure logging before SDL creates its window. No polling or window search.
 void RevivalInstallControlsAsync(NSString *crawlDir);
+
+struct SDL_Window;
+// Called on SDL's owner thread after successful context setup / before teardown.
+void RevivalBindSDLWindow(SDL_Window *window);
+void RevivalUnbindSDLWindow(SDL_Window *window);
