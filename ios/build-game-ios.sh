@@ -20,6 +20,8 @@ revival_configure_build_platform
 APP=$DIST/StoneSoupRevival.app
 export TMPDIR=$WORK/tmp
 mkdir -p "$TMPDIR" "$BUILD" "$DIST"
+SYMBOLS_DIR=$(mktemp -d "$BUILD/symbols.XXXXXXXX")
+export SYMBOLS_DIR
 LANE_LOCK="$WORK/build-ios/.ios-lane.lock"
 mkdir -p "$(dirname "$LANE_LOCK")"
 if ! mkdir "$LANE_LOCK" 2>/dev/null; then
@@ -74,9 +76,10 @@ compile_one() {
     # The game's main() becomes crawl_main; ios_main.mm owns SDL_main.
     extra="-Dmain=crawl_main -DSDL_MAIN_HANDLED"
   fi
-  clang++ -target "$TARGET_TRIPLE" -isysroot "$SDK" -std=c++14 -O2 \
-    $DEFINES $INCLUDES $extra -include "$IOSDIR/ios-prefix.h" -c "$src" -o "$obj" 2> "$obj.err" || {
-      echo "FAILED: $rel"; sed -n '1,25p' "$obj.err"; return 1; }
+  local log="$SYMBOLS_DIR/game-${rel//\//_}.log"
+  clang++ -target "$TARGET_TRIPLE" -isysroot "$SDK" -std=c++14 -O2 -g \
+    $DEFINES $INCLUDES $extra -include "$IOSDIR/ios-prefix.h" -c "$src" -o "$obj" >"$log" 2>&1 || {
+      echo "FAILED: $rel"; sed -n '1,25p' "$log"; return 1; }
 }
 export -f compile_one
 
@@ -89,18 +92,18 @@ xargs -P "$JOBS" -I FILE bash -c 'compile_one "$@"' _ FILE < "$LIST"
 find "$OBJ" -name "*.err" -size +0c | head -5 || true
 
 echo "== compile iOS entry shim =="
-clang++ -target "$TARGET_TRIPLE" -isysroot "$SDK" -std=c++14 -O2 \
-  $INCLUDES -c "$IOSDIR/ios_main.mm" -o "$OBJ/ios_main.o"
+clang++ -target "$TARGET_TRIPLE" -isysroot "$SDK" -std=c++14 -O2 -g \
+  $INCLUDES -c "$IOSDIR/ios_main.mm" -o "$OBJ/ios_main.o" >"$SYMBOLS_DIR/ios_main.log" 2>&1
 
 echo "== compile iOS touch controls =="
-clang++ -target "$TARGET_TRIPLE" -isysroot "$SDK" -std=c++14 -O2 \
-  $INCLUDES -c "$IOSDIR/ios_controls.mm" -o "$OBJ/ios_controls.o"
+clang++ -target "$TARGET_TRIPLE" -isysroot "$SDK" -std=c++14 -O2 -g \
+  $INCLUDES -c "$IOSDIR/ios_controls.mm" -o "$OBJ/ios_controls.o" >"$SYMBOLS_DIR/ios_controls.log" 2>&1
 
 LINK_OBJS=()
 while IFS= read -r rel; do LINK_OBJS+=("$OBJ/game/$rel.o"); done < "$LIST"
 LINK_OBJS+=("$OBJ/ios_main.o" "$OBJ/ios_controls.o")
 echo "== link =="
-clang++ -target "$TARGET_TRIPLE" -isysroot "$SDK" -O2 \
+clang++ -target "$TARGET_TRIPLE" -isysroot "$SDK" -O2 -g \
   "${LINK_OBJS[@]}" \
   "$BUILD/libs/liblua.a" "$BUILD/libs/libsqlite3.a" \
   "$VCPKG/lib/libSDL2_image.a" "$VCPKG/lib/libSDL2main.a" "$VCPKG/lib/libSDL2.a" \
@@ -115,10 +118,26 @@ clang++ -target "$TARGET_TRIPLE" -isysroot "$SDK" -O2 \
   -liconv -lm -ldl \
   -o "$BUILD/StoneSoupRevival"
 
-BUILD_INFO=$(vtool -show-build "$BUILD/StoneSoupRevival")
+vtool -show-build "$BUILD/StoneSoupRevival" >"$SYMBOLS_DIR/vtool.log" 2>&1
+BUILD_INFO=$(cat "$SYMBOLS_DIR/vtool.log")
 if [ "$DCSS_SDK" = iphoneos ]; then EXPECTED_PLATFORM=IOS; else EXPECTED_PLATFORM=IOSSIMULATOR; fi
 printf '%s\n' "$BUILD_INFO" | awk -v expected="$EXPECTED_PLATFORM" '$1 == "platform" { if ($2 != expected) bad=1; seen++ } END { exit !(seen && !bad) }' || { echo "Unexpected linked platform" >&2; exit 1; }
 printf '%s\n' "$BUILD_INFO" | awk '$1 == "minos" { if ($2 != "17.0") bad=1; seen++ } END { exit !(seen && !bad) }' || { echo "Unexpected linked minimum OS" >&2; exit 1; }
+
+DSYM="$SYMBOLS_DIR/StoneSoupRevival.dSYM"
+xcrun dsymutil "$BUILD/StoneSoupRevival" -o "$DSYM" >"$SYMBOLS_DIR/dsymutil.log" 2>&1
+DSYM_BINARY="$DSYM/Contents/Resources/DWARF/StoneSoupRevival"
+xcrun dwarfdump --uuid "$BUILD/StoneSoupRevival" >"$SYMBOLS_DIR/executable-uuid.log" 2>&1
+xcrun dwarfdump --uuid "$DSYM_BINARY" >"$SYMBOLS_DIR/dsym-uuid.log" 2>&1
+awk '/^UUID:/ { print $2, $3 }' "$SYMBOLS_DIR/executable-uuid.log" >"$SYMBOLS_DIR/executable-uuid.txt"
+awk '/^UUID:/ { print $2, $3 }' "$SYMBOLS_DIR/dsym-uuid.log" >"$SYMBOLS_DIR/dsym-uuid.txt"
+[ -s "$SYMBOLS_DIR/executable-uuid.txt" ] && cmp -s "$SYMBOLS_DIR/executable-uuid.txt" "$SYMBOLS_DIR/dsym-uuid.txt" || { echo "Executable and dSYM UUIDs do not match" >&2; exit 1; }
+xcrun lipo -archs "$BUILD/StoneSoupRevival" >"$SYMBOLS_DIR/executable-arch.log" 2>&1
+xcrun lipo -archs "$DSYM_BINARY" >"$SYMBOLS_DIR/dsym-arch.log" 2>&1
+cmp -s "$SYMBOLS_DIR/executable-arch.log" "$SYMBOLS_DIR/dsym-arch.log" && [ "$(cat "$SYMBOLS_DIR/executable-arch.log")" = arm64 ] || { echo "Executable and dSYM architectures do not match arm64" >&2; exit 1; }
+xcrun dwarfdump --debug-line "$DSYM_BINARY" >"$SYMBOLS_DIR/debug-line.log" 2>&1
+grep -Eq '^[[:space:]]*0x[[:xdigit:]]{8,}[[:space:]]+[0-9]+' "$SYMBOLS_DIR/debug-line.log" || { echo "dSYM has no debug line address rows" >&2; exit 1; }
+grep -Fq 'ios_main.mm' "$SYMBOLS_DIR/debug-line.log" || { echo "dSYM line table is missing ios_main.mm" >&2; exit 1; }
 
 echo "== package .app =="
 if [ -e "$APP" ] || [ -L "$APP" ]; then
@@ -129,13 +148,18 @@ mkdir -p "$APP/crawldata"
 cp "$BUILD/StoneSoupRevival" "$APP/StoneSoupRevival"
 chmod +x "$APP/StoneSoupRevival"
 cp "$IOSDIR/Info.plist" "$APP/Info.plist"
+if [ "$DCSS_SDK" = iphoneos ]; then
+  EXPECTED_PLATFORMS='["iPhoneOS"]'
+else
+  EXPECTED_PLATFORMS='["iPhoneSimulator"]'
+fi
+plutil -replace CFBundleSupportedPlatforms -json "$EXPECTED_PLATFORMS" "$APP/Info.plist"
+[ "$(plutil -extract CFBundleSupportedPlatforms json -o - "$APP/Info.plist")" = "$EXPECTED_PLATFORMS" ] || { echo "Supported platforms plist readback failed" >&2; exit 1; }
 if [ "$DCSS_SDK" = iphonesimulator ]; then
   plutil -replace CFBundleIdentifier -string com.pebblerocket.dcssrevival.uitests "$APP/Info.plist"
   plutil -replace CFBundleDisplayName -string 'DCSS Fixture' "$APP/Info.plist"
-  plutil -replace CFBundleSupportedPlatforms.0 -string iPhoneSimulator "$APP/Info.plist"
   [ "$(plutil -extract CFBundleIdentifier raw -o - "$APP/Info.plist")" = com.pebblerocket.dcssrevival.uitests ] || { echo "Simulator bundle identifier readback failed" >&2; exit 1; }
   [ "$(plutil -extract CFBundleDisplayName raw -o - "$APP/Info.plist")" = 'DCSS Fixture' ] || { echo "Simulator display name readback failed" >&2; exit 1; }
-  [ "$(plutil -extract CFBundleSupportedPlatforms.0 raw -o - "$APP/Info.plist")" = iPhoneSimulator ] || { echo "Simulator platform readback failed" >&2; exit 1; }
   [ "$(plutil -extract MinimumOSVersion raw -o - "$APP/Info.plist")" = 17.0 ] || { echo "Simulator minimum OS readback failed" >&2; exit 1; }
 fi
 

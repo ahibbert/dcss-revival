@@ -17,6 +17,8 @@ revival_configure_build_platform
 OUT=$BUILD/libs
 export TMPDIR=$WORK/tmp
 mkdir -p "$TMPDIR" "$BUILD" "$OUT"
+SYMBOLS_DIR=${SYMBOLS_DIR:-$(mktemp -d "$BUILD/symbols.XXXXXXXX")}
+export SYMBOLS_DIR
 LANE_LOCK="$WORK/build-ios/.ios-lane.lock"
 mkdir -p "$(dirname "$LANE_LOCK")"
 OWN_LANE_LOCK=0
@@ -44,7 +46,10 @@ for f in "${LUA_SOURCES[@]}"; do
   b=$(basename "$f" .c)
   case "$b" in lua|luac|print) continue;; esac
   obj="$LUA_OBJ/$b.o"
-  clang "${TARGET[@]}" -O2 -DLUA_USE_IOS -I"$GAME/contrib/lua/src" -c "$f" -o "$obj"
+  if ! clang "${TARGET[@]}" -O2 -g -DLUA_USE_IOS -I"$GAME/contrib/lua/src" -c "$f" -o "$obj" >"$SYMBOLS_DIR/lua-$b.log" 2>&1; then
+    cat "$SYMBOLS_DIR/lua-$b.log"
+    exit 1
+  fi
   LUA_OBJS+=("$obj")
 done
 ((${#LUA_OBJS[@]} > 0)) || { echo "empty Lua object set" >&2; exit 1; }
@@ -56,12 +61,18 @@ echo "== SQLite (amalgamation from contrib) =="
 SQLITE_SRC="$GAME/contrib/sqlite/sqlite3.c"
 [ -f "$SQLITE_SRC" ] || { echo "missing SQLite source: $SQLITE_SRC" >&2; exit 1; }
 SQLITE_TMP="$OUT/$RUN/libsqlite3.a"
-clang "${TARGET[@]}" -O2 -DSQLITE_THREADSAFE=1 -DSQLITE_ENABLE_FTS4 \
+if ! clang "${TARGET[@]}" -O2 -g -DSQLITE_THREADSAFE=1 -DSQLITE_ENABLE_FTS4 \
   -DSQLITE_DEFAULT_MEMSTATUS=0 -DSQLITE_OMIT_DEPRECATED \
-  -I"$GAME/contrib/sqlite" -c "$SQLITE_SRC" -o "$SQLITE_OBJ/sqlite3.o"
+  -I"$GAME/contrib/sqlite" -c "$SQLITE_SRC" -o "$SQLITE_OBJ/sqlite3.o" >"$SYMBOLS_DIR/sqlite.log" 2>&1; then
+  cat "$SYMBOLS_DIR/sqlite.log"
+  exit 1
+fi
 ar rcs "$SQLITE_TMP" "$SQLITE_OBJ/sqlite3.o"
 mv -f "$SQLITE_TMP" "$OUT/libsqlite3.a"
 
-ls -la "$OUT"/*.a
-revival_verify_built_archives "$OUT/liblua.a" "$OUT/libsqlite3.a"
+ls -la "$OUT"/*.a >"$SYMBOLS_DIR/archives-list.log" 2>&1
+revival_verify_built_archives "$OUT/liblua.a" "$OUT/libsqlite3.a" >"$SYMBOLS_DIR/archive-audit.log" 2>&1 || {
+  cat "$SYMBOLS_DIR/archive-audit.log"
+  exit 1
+}
 echo "STAGE B DONE"
