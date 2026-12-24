@@ -71,6 +71,10 @@
 #include "view.h"
 #include "zot.h"
 
+#if defined(REVIVAL_IOS) && defined(USE_TILE_LOCAL)
+#include "revival-touch-target.h"
+#endif
+
 #define AUTO_REST_STATUS_POS "autorest_status_pos"
 
 enum IntertravelDestination
@@ -2298,6 +2302,9 @@ public:
             def_target = level_target;
 
         populate_menu();
+#if defined(REVIVAL_IOS) && defined(USE_TILE_LOCAL)
+        init_travel_controls();
+#endif
     }
 
     bool mode_allowed(Mode m) const
@@ -2336,6 +2343,11 @@ public:
 
     void refresh_prompt()
     {
+#if defined(REVIVAL_IOS) && defined(USE_TILE_LOCAL)
+        set_title(travel_mode == Mode::waypoints ? "Travel to waypoint"
+                  : travel_mode == Mode::altars ? "Travel to altar"
+                                                : "Travel to branch");
+#else
         vector<string> segs;
 
         // given limited space, be selective about what is actually shown
@@ -2368,6 +2380,7 @@ public:
             shortcuts += ") ";
         }
         set_title(make_stringf("Where to? %s", shortcuts.c_str()));
+#endif
     }
 
     bool seen_altars() const
@@ -2423,7 +2436,7 @@ public:
                 if (wdescs[i].size() == 0)
                     continue;
                 MenuEntry *wp_entry = new MenuEntry(wdescs[i], '0' + i,
-                    [this,&i](const MenuEntry&)
+                    [this, i](const MenuEntry&)
                     {
                         set_waypoint_result(i);
                         return false;
@@ -2481,7 +2494,7 @@ public:
             {
                 MenuEntry *br_entry = new MenuEntry(branches[br].shortname,
                     branches[br].travel_shortcut,
-                    [this,&br](const MenuEntry&)
+                    [this, br](const MenuEntry&)
                     {
                         result = br;
                         return false;
@@ -2612,10 +2625,132 @@ public:
         return true;
     }
 
+#if defined(REVIVAL_IOS) && defined(USE_TILE_LOCAL)
+    shared_ptr<revival_touch_target_state> touch_controls;
+    bool touch_done = false;
+
+    void init_travel_controls()
+    {
+        m_kmc = KMC_CONFIRM;
+        set_more(string());
+        touch_controls = make_shared<revival_touch_target_state>();
+        touch_controls->done = &touch_done;
+        auto footer = make_shared<ui::Box>(ui::Widget::HORZ);
+        auto add = [&](const string &label, function<void()> callback) {
+            footer->add_child(touch_controls->add(label, [this, callback]() {
+                if (alive && !crawl_state.seen_hups && m_ui.popup
+                    && ui::top_layout() == m_ui.popup)
+                {
+                    callback();
+                }
+            }));
+        };
+        add("More", [this]() { travel_options(); });
+        add("Up", [this]() { process_command(CMD_MENU_PAGE_UP); });
+        add("Down", [this]() { process_command(CMD_MENU_PAGE_DOWN); });
+        add("Cancel", [this]() {
+            if (!process_command(CMD_MENU_EXIT))
+            {
+                result = ID_CANCEL;
+                touch_done = true;
+                alive = false;
+            }
+        });
+        m_ui.vbox->add_child(footer);
+    }
+
+    void travel_options()
+    {
+        enum { root = -1, lists = -2, levels = -3 };
+        int page = root;
+        const auto parent = m_ui.popup;
+        while (alive && !touch_done && !crawl_state.seen_hups
+               && parent == m_ui.popup && parent == ui::top_layout())
+        {
+            Menu menu(MF_SINGLESELECT | MF_ARROWS_SELECT, "travel-options",
+                      KMC_CONFIRM);
+            menu.set_more(string());
+            vector<pair<MenuEntry *, int>> choices;
+            auto add = [&](const string &label, int key) {
+                auto row = new MenuEntry(label, MEL_ITEM, 1, 'a' + int(choices.size()));
+                menu.add_entry(row);
+                choices.emplace_back(row, key);
+            };
+            add("Back", 0);
+            if (page == lists)
+            {
+                if (travel_mode != Mode::normal)
+                    add("Branches", travel_mode == Mode::altars ? '_' : '*');
+                if (travel_mode != Mode::waypoints && mode_allowed(Mode::waypoints))
+                    add("Waypoints", '*');
+                if (travel_mode != Mode::altars && mode_allowed(Mode::altars))
+                    add("Altars", '_');
+            }
+            else if (page == levels)
+            {
+                add("Current branch", '.');
+                if (parent_branch(level_id::current().branch) < NUM_BRANCHES)
+                    add("Parent branch", CONTROL('P'));
+                if (prompt_flags & TPF_ALLOW_UPDOWN)
+                {
+                    add("One level up", '<');
+                    add("One level down", '>');
+                }
+            }
+            else
+            {
+                if (mode_allowed(Mode::waypoints) || mode_allowed(Mode::altars))
+                    add("Other lists", lists);
+                add("Nearby levels", levels);
+                if (has_default_target())
+                    add("Repeat " + _get_trans_travel_dest(def_target), '\t');
+                if (!(prompt_flags & TPF_SHOW_ALL_BRANCHES))
+                    add("Travel help", '?');
+            }
+            menu.set_hovered(0);
+            const auto rows = menu.show();
+            if (rows.size() != 1 || crawl_state.seen_hups || !alive || touch_done
+                || parent != m_ui.popup || parent != ui::top_layout())
+            {
+                return;
+            }
+            const auto it = find_if(choices.begin(), choices.end(),
+                [&](const pair<MenuEntry *, int> &entry) {
+                    return entry.first == rows.front();
+                });
+            if (it == choices.end())
+                return;
+            const int key = it->second;
+            if (!key && page == root)
+                return;
+            if (key <= 0)
+            {
+                page = key ? key : root;
+                continue;
+            }
+            if (!process_key(key))
+            {
+                touch_done = true;
+                alive = false;
+            }
+            return;
+        }
+    }
+#endif
+
     int run()
     {
         result = ID_CANCEL;
+#if defined(REVIVAL_IOS) && defined(USE_TILE_LOCAL)
+        // Keep the picker and its touch controls together even when the
+        // user's message pane is wide enough for a keyboard prompt.
+        update_columns();
+        Menu::show();
+        if (crawl_state.seen_hups)
+            return ID_CANCEL;
+#else
         show();
+#endif
         // result should be set by key processing or by one of the menu
         // on_select actions
         return result;
@@ -4376,6 +4511,85 @@ void TravelCache::update_waypoints() const
         }
 }
 
+#if defined(REVIVAL_IOS) && defined(USE_TILE_LOCAL)
+static int _waypoint_touch_choice(const vector<string> &descriptions,
+                                  bool deleting, bool allow_delete,
+                                  const string &warning = string())
+{
+    class WaypointMenu : public Menu
+    {
+    public:
+        WaypointMenu() : Menu(MF_SINGLESELECT | MF_ARROWS_SELECT,
+                              "waypoints", KMC_CONFIRM) {}
+
+        bool skip_process_command(int key) override
+        {
+            return (key >= '0' && key <= '9') || key == 'd' || key == 'D'
+                || key == '*' || Menu::skip_process_command(key);
+        }
+
+        void add_footer(revival_touch_target_state &touch)
+        {
+            auto footer = make_shared<ui::Box>(ui::Widget::HORZ);
+            auto add = [&](const string &label, command_type cmd) {
+                footer->add_child(touch.add(label, [this, &touch, cmd]() {
+                    if (alive && !crawl_state.seen_hups && m_ui.popup
+                        && ui::top_layout() == m_ui.popup && !process_command(cmd))
+                    {
+                        *touch.done = true;
+                        alive = false;
+                    }
+                }));
+            };
+            add("Cancel", CMD_MENU_EXIT);
+            add("Up", CMD_MENU_PAGE_UP);
+            add("Down", CMD_MENU_PAGE_DOWN);
+            m_ui.vbox->add_child(footer);
+        }
+    };
+
+    bool done = false;
+    revival_touch_target_state touch;
+    touch.done = &done;
+    WaypointMenu menu;
+    const auto parent = ui::top_layout();
+    menu.set_title(deleting ? "Delete waypoint" : "Assign waypoint");
+    menu.set_more(warning);
+    vector<pair<MenuEntry *, int>> choices;
+    auto add = [&](const string &label, int key) {
+        auto row = new MenuEntry(label, MEL_ITEM, 1, key);
+        if (key == 'd')
+            row->add_hotkey('D');
+        menu.add_entry(row);
+        choices.emplace_back(row, key);
+    };
+    // The save format reserves more slots than the ten single-digit keys.
+    add("Cancel", CK_ESCAPE);
+    for (int i = 0; i < min(10, static_cast<int>(descriptions.size())); ++i)
+    {
+        if (deleting && descriptions[i].empty())
+            continue;
+        add(descriptions[i].empty() ? "Empty" : descriptions[i], '0' + i);
+    }
+    if (deleting)
+        add("Delete all", '*');
+    else if (allow_delete)
+        add("Delete waypoints", 'd');
+
+    menu.set_hovered(0);
+    menu.add_footer(touch);
+    const auto selected = menu.show();
+    if (!done && !crawl_state.seen_hups && parent == ui::top_layout()
+        && selected.size() == 1)
+    {
+        for (const auto &choice : choices)
+            if (selected.front() == choice.first)
+                return choice.second;
+    }
+    return CK_ESCAPE;
+}
+#endif
+
 void TravelCache::delete_waypoint()
 {
     if (!get_waypoint_count())
@@ -4384,11 +4598,15 @@ void TravelCache::delete_waypoint()
     while (get_waypoint_count())
     {
         clear_messages();
+#if defined(REVIVAL_IOS) && defined(USE_TILE_LOCAL)
+        const int key = _waypoint_touch_choice(get_waypoint_descs(), true, false);
+#else
         mpr("Existing waypoints:");
         list_waypoints();
         mprf(MSGCH_PROMPT, "Delete which waypoint? (* - delete all, Esc - exit) ");
 
         int key = getchm();
+#endif
         if (key >= '0' && key <= '9')
         {
             if (is_valid_waypoint(key - '0'))
@@ -4420,20 +4638,27 @@ void TravelCache::add_waypoint(int x, int y)
     clear_messages();
 
     const bool waypoints_exist = get_waypoint_count();
+    string warning;
+    if (you.where_are_you == BRANCH_ABYSS)
+        warning = "Waypoints on this level may disappear at any time.";
+    else if (!is_connected_branch(you.where_are_you))
+        warning = "Waypoints will disappear once you leave this level.";
+#if defined(REVIVAL_IOS) && defined(USE_TILE_LOCAL)
+    const int keyin = _waypoint_touch_choice(get_waypoint_descs(), false,
+                                             waypoints_exist, warning);
+#else
     if (waypoints_exist)
     {
         mpr("Existing waypoints:");
         list_waypoints();
     }
-
-    if (you.where_are_you == BRANCH_ABYSS)
-        mprf(MSGCH_PROMPT, "Waypoints on this level may disappear at any time.");
-    else if (!is_connected_branch(you.where_are_you))
-        mprf(MSGCH_PROMPT, "Waypoints will disappear once you leave this level.");
+    if (!warning.empty())
+        mprf(MSGCH_PROMPT, "%s", warning.c_str());
     mprf(MSGCH_PROMPT, "Assign waypoint to what number? (0-9%s) ",
          waypoints_exist? ", D - delete waypoint" : "");
 
     int keyin = toalower(get_ch());
+#endif
 
     if (waypoints_exist && keyin == 'd')
     {
