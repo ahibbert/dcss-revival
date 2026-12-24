@@ -1187,8 +1187,14 @@ static item_def* _item_swap_prompt(const vector<item_def*>& candidates)
         return candidates[0];
 
     // Default to a menu for larger choices
+#if defined(REVIVAL_IOS) && defined(USE_TILE_LOCAL)
+    // Bag actions arrive after their popup has closed, so small equipment
+    // replacement choices need the touch-capable menu too.
+    return _item_swap_menu(candidates);
+#else
     if (candidates.size() > 3 || ui::has_layout())
         return _item_swap_menu(candidates);
+#endif
 
     vector<char> slot_chars;
     for (auto item : candidates)

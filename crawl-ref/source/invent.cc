@@ -48,6 +48,10 @@
 #include "tilepick.h"
 #include "tile-env.h"
 
+#if defined(REVIVAL_IOS) && defined(USE_TILE_LOCAL)
+#include "revival-touch-target.h"
+#endif
+
 ///////////////////////////////////////////////////////////////////////////////
 // Inventory menu shenanigans
 
@@ -1431,6 +1435,40 @@ bool any_items_of_type(int selector, int excluded_slot, bool inspect_floor)
 
 // Use title = nullptr for stock Inventory title
 // type = menu_type::drop allows the multidrop toggle
+#if defined(REVIVAL_IOS) && defined(USE_TILE_LOCAL)
+class TouchMarkedInvMenu : public InvMenu
+{
+public:
+    using InvMenu::InvMenu;
+
+    void add_touch_controls()
+    {
+        m_kmc = KMC_CONFIRM;
+        touch_controls = make_shared<revival_touch_target_state>();
+        touch_controls->done = &touch_done;
+        auto footer = make_shared<ui::Box>(ui::Widget::HORZ);
+        footer->add_child(touch_controls->add("Cancel", [this]() {
+            if (!process_command(CMD_MENU_EXIT))
+            {
+                touch_done = true;
+                alive = false;
+            }
+        }));
+        footer->add_child(touch_controls->add("Up", [this]() {
+            process_command(CMD_MENU_PAGE_UP);
+        }));
+        footer->add_child(touch_controls->add("Down", [this]() {
+            process_command(CMD_MENU_PAGE_DOWN);
+        }));
+        m_ui.vbox->add_child(footer);
+    }
+
+private:
+    shared_ptr<revival_touch_target_state> touch_controls;
+    bool touch_done = false;
+};
+#endif
+
 static int _invent_select(const char *title = nullptr,
                                     menu_type type = menu_type::invlist,
                                     int item_selector = OSEL_ANY,
@@ -1442,7 +1480,11 @@ static int _invent_select(const char *title = nullptr,
                                     Menu::selitem_tfn selitemfn = nullptr,
                                     const vector<SelItem> *pre_select = nullptr)
 {
+#if defined(REVIVAL_IOS) && defined(USE_TILE_LOCAL)
+    TouchMarkedInvMenu menu(flags | MF_ALLOW_FORMATTING | MF_INIT_HOVER);
+#else
     InvMenu menu(flags | MF_ALLOW_FORMATTING | MF_INIT_HOVER);
+#endif
 
     menu.set_preselect(pre_select);
     menu.set_title_annotator(titlefn);
@@ -1455,6 +1497,14 @@ static int _invent_select(const char *title = nullptr,
     // Don't override title if there are no items.
     if (title && menu.item_count())
         menu.set_title(title);
+
+#if defined(REVIVAL_IOS) && defined(USE_TILE_LOCAL)
+    if (item_selector == OSEL_MARKED_ITEMS)
+    {
+        menu.add_touch_controls();
+        menu.set_more("Tap an item to choose it for removal.");
+    }
+#endif
 
     // Cycle through all pages to properly apply pre-selections immediately.
     if (flags & MF_PAGED_INVENTORY)

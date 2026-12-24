@@ -4,7 +4,7 @@
 - Working directory `/Volumes/Mac-Development/MacMini/dcss-revival/src` (Git root)
 - Branch `revival/0.35.0-ios`
 
-## Current revision · 24 Dec 2026, 20:12 AEDT
+## Current revision · 24 Dec 2026, 20:18 AEDT
 
 **Goal.** Deliver a polished, offline, touch-first DCSS 0.35.0 release candidate. Keep the original turns, information, confirmations, difficulty, permadeath and artwork. SWIPE stays the default. Keep TAP and PAD selectable. Every gameplay decision needs a touch path. Typing is optional for a custom name only.
 
@@ -31,6 +31,8 @@
 
 **Shop checkout.** The local shop now has Buy, More, Up, Down and Leave. More offers examine or mark mode, transfer to or from the shopping list and sort. Remote viewing has no Buy control. Buy goes through Crawl's normal checkout with the price, shopping-list and voucher details in a default-No question. The baseline needed Return and a typed response. The first correction still ignored Leave and lacked selectable More rows. Both failures reproduced. All 24 host checks now pass with actual checkout logic, button callbacks, disposable stock and simulated purchase and menu handlers. Both Apple SDKs accepted shopping.cc. Confirm on the isolated app that a drag-off never submits, declining preserves stock and gold, and accepting changes the intended items and cost exactly once. Check long lists in both orientations.
 
+**Equipment replacement.** The bag closes its item popup before dispatching Put on. With two different rings and no parent popup, the old chooser waited for keys. Eight of twelve iOS cases failed at `569a1a892e`. The chooser now uses the existing marked inventory after the identical-item shortcut and candidate filtering. All 12 choices pass in each host variant. The guarded Cancel, Up and Down buttons passed orphan, drag-off, changed bounds and repeated-release checks with the simulated display. Verify real replacement in both bag layouts, including one protected ring, cursed equipment and two weapons. Check that refusing costs no turn and accepted swaps keep the original timing.
+
 **Next.** Rebuild both packages. Check the four approved cases above with isolated runtime evidence. Start with a disposable character, verify a byte-for-byte restore and check the two-step decision in short landscape. Verify cancellation consumes no turn and accepting a single stat choice grants exactly one gain. Do not add a duplicate Save button. Run isolated games through forced message pauses, rescue, postmortem and restart. Include a heavy hit before the survival decision and verify the difference from a final death pause. Run the 22 journeys including every control scheme, rotation, lifecycle and long play. Capture stock comparison scenes for the [eight game-feel checks](ios/evidence/Game-feel-ledger.csv) during v1 play. In v2, compare a restrained step, attack and damage reaction with stock at real size and with Reduce Motion. Keep the destination immediately tappable and distinguish a successful pickup from a discovery. No cues may reveal unseen information or delay the next input.
 
 **Finished games.** On iOS the game retires a final checkpoint before its death, tutorial or escape message can wait for input. The open package stays available for the postmortem. Survival decisions, including spare lives, still precede retirement. `terminal-outcomes.py` reproduced five wrong orderings at `ce0eddc77b` and passed nine scenarios each for ordinary and iOS logic after the change. `terminal-package.py` verified a disposable snapshot and restore, real package reads after detachment, a fresh-process restart, same-name reuse after normal removal, metadata errors, replacement protection, delayed cleanup, and double failure. No player files used.
@@ -39,7 +41,7 @@
 
 **Evidence.** The [22-journey ledger](ios/evidence/DCSS-test-ledger.csv) carries the original IDs, exercises and expected results into this tree. Keep this copy current. Earlier round paths refer to the original assessment. Use the last two columns for the latest canonical evidence where available. [All 13 host suites](ios/evidence/host-58122f7343.json) passed on `58122f7343`, including both Apple SDK startup checks. Run each script under `ios/tests/` with `python3 -B`. No journey has final device acceptance. The compiler logs, prior product backup and stage summaries are under `../proof/canonical-v1/`. The canonical direct Mac Codex session is `01a2a6cc-e04b-77b2-9d17-ea4823cb5d87`. The coordinating thread is listed at the top.
 
-**Open.** The shared Simulator service stalled. A read-only runtime listing timed out after 12 seconds. An existing simctl process was still waiting after more than 32 hours at the latest check. Do not interrupt other owners. Physical iPhone and iPad acceptance, the signed release rehearsal and two independent final reviews remain open. No upload, release, device takeover or settings changes from this thread.
+**Open.** The shared Simulator service stalled. Read-only runtime listings timed out after 12 seconds and again after 15 seconds. An existing simctl process was still waiting after more than 32 hours at the latest check. Do not interrupt other owners. Physical iPhone and iPad acceptance, the signed release rehearsal and two independent final reviews remain open. No upload, release, device takeover or settings changes from this thread.
 
 ## Notes from Claude
 
