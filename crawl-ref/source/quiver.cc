@@ -46,6 +46,10 @@
 #include "rltiles/tiledef-icons.h"
 #include "wiz-dgn.h"
 
+#if defined(REVIVAL_IOS) && defined(USE_TILE_LOCAL)
+#include "revival-touch-target.h"
+#endif
+
 #define LAST_MISSILE_SLOT_KEY "last_missile_type"
 
 static int _get_pack_slot(const item_def&);
@@ -2462,6 +2466,9 @@ namespace quiver
             }
 
             populate();
+#if defined(REVIVAL_IOS) && defined(USE_TILE_LOCAL)
+            init_touch_controls();
+#endif
         }
 
         action_cycler &cur_quiver;
@@ -2481,6 +2488,12 @@ namespace quiver
 
         string get_keyhelp(bool) const override
         {
+#if defined(REVIVAL_IOS) && defined(USE_TILE_LOCAL)
+            if (!more_message.empty())
+                return more_message;
+            return focus_mode == Focus::NONE ? "More choices   Focus off"
+                                             : "More choices   Focus on";
+#else
             string s = more_message + "\n";
 
             if (any_items)
@@ -2497,7 +2510,84 @@ namespace quiver
                                           : "off|<w>on</w>");;
 
             return pad_more_with(s, mode);
+#endif
         }
+
+#if defined(REVIVAL_IOS) && defined(USE_TILE_LOCAL)
+        void init_touch_controls()
+        {
+            m_kmc = KMC_CONFIRM;
+            touch_controls = make_shared<revival_touch_target_state>();
+            touch_controls->done = &touch_done;
+            auto footer = make_shared<ui::Box>(ui::Widget::HORZ);
+            auto add = [&](const string &label, function<void()> callback) {
+                footer->add_child(touch_controls->add(label, [this, callback]() {
+                    if (alive && !crawl_state.seen_hups && m_ui.popup
+                        && ui::top_layout() == m_ui.popup)
+                    {
+                        callback();
+                    }
+                }));
+            };
+            add("More", [this]() { show_touch_more(); });
+            add("Focus", [this]() { process_command(CMD_MENU_CYCLE_MODE); });
+            add("Up", [this]() { process_command(CMD_MENU_PAGE_UP); });
+            add("Down", [this]() { process_command(CMD_MENU_PAGE_DOWN); });
+            add("Cancel", [this]() {
+                if (!process_command(CMD_MENU_EXIT))
+                {
+                    touch_done = true;
+                    alive = false;
+                }
+            });
+            m_ui.vbox->add_child(footer);
+        }
+
+        void show_touch_more()
+        {
+            const auto parent = m_ui.popup;
+            Menu menu(MF_SINGLESELECT | MF_ARROWS_SELECT, "quiver-actions",
+                      KMC_CONFIRM);
+            menu.set_more(string());
+            menu.add_entry(new MenuEntry("Back", MEL_ITEM, 1, CK_ESCAPE));
+            vector<pair<MenuEntry *, int>> shortcuts;
+            auto add = [&](const string &label, int key) {
+                auto row = new MenuEntry(label, MEL_ITEM, 1, key);
+                shortcuts.emplace_back(row, key);
+                menu.add_entry(row);
+            };
+            if (any_items)
+                add("Inventory", '*');
+            if (any_spells)
+                add("All spells", '&');
+            if (any_abilities)
+                add("All abilities", '^');
+            if (allow_empty)
+                add("Clear quiver", '-');
+            menu.set_hovered(0);
+
+            const auto selected = menu.show();
+            if (selected.size() != 1 || crawl_state.seen_hups || !alive
+                || touch_done || m_ui.popup != parent || ui::top_layout() != parent)
+            {
+                return;
+            }
+
+            // Only dispatch a row belonging to this popup. Match the exit
+            // semantics of Menu::do_menu after a nested chooser returns.
+            for (const auto &shortcut : shortcuts)
+            {
+                if (shortcut.first != selected.front())
+                    continue;
+                if (!process_key(shortcut.second))
+                {
+                    touch_done = true;
+                    alive = false;
+                }
+                return;
+            }
+        }
+#endif
 
     protected:
         void add_action(const shared_ptr<quiver::action> &a, menu_letter hotkey)
@@ -2606,11 +2696,15 @@ namespace quiver
             actions.insert(actions.end(), spell_actions.begin(), spell_actions.end());
             actions.insert(actions.end(), abil_actions.begin(), abil_actions.end());
 
+#if defined(REVIVAL_IOS) && defined(USE_TILE_LOCAL)
+            const string keyhelp;
+#else
             // this key shortcut does still work without arrow selection, but
             // it typically doesn't do much in this menu.
             const string keyhelp =
                 make_stringf(" <lightgrey>(%s to cycle)</lightgrey>",
                             menu_keyhelp_cmd(CMD_MENU_CYCLE_HEADERS).c_str());
+#endif
 
             first_item = 0;
             first_spell = it_count;
@@ -2821,16 +2915,22 @@ namespace quiver
         virtual formatted_string calc_title() override
         {
             string s = "Quiver which action? ";
+#if !defined(REVIVAL_IOS) || !defined(USE_TILE_LOCAL)
             vector<string> extra_cmds;
 
             if (allow_empty)
                 s += "([<w>-</w>] to clear)";
+#endif
             return formatted_string::parse_string(s);
         }
 
         bool any_spells;
         bool any_abilities;
         bool any_items;
+#if defined(REVIVAL_IOS) && defined(USE_TILE_LOCAL)
+        shared_ptr<revival_touch_target_state> touch_controls;
+        bool touch_done = false;
+#endif
         size_t first_item;
         size_t first_spell;
         size_t first_abil;
