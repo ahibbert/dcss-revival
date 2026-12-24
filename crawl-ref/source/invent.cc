@@ -345,7 +345,15 @@ void InvMenu::set_title(const string &s)
             case 2: str = "Scrolls: "; break;
             case 3: str = "Evocable Items: "; break;
         }
-        str += "    (Left/Right/Tab to switch category)";
+#if defined(REVIVAL_IOS) && defined(USE_TILE_LOCAL)
+        if (type == menu_type::drop)
+        {
+            if (cur_osel != 0)
+                str += slot_description();
+        }
+        else
+#endif
+            str += "    (Left/Right/Tab to switch category)";
         set_title(new InvTitle(this, str, title_annotate));
         return;
     }
@@ -1239,6 +1247,131 @@ const char* equip_slot_name(equipment_slot type, bool terse)
     }
 }
 
+#if defined(REVIVAL_IOS) && defined(USE_TILE_LOCAL)
+class TouchMarkedInvMenu : public InvMenu
+{
+public:
+    using InvMenu::InvMenu;
+
+    void add_touch_controls()
+    {
+        m_kmc = KMC_CONFIRM;
+        touch_controls = make_shared<revival_touch_target_state>();
+        touch_controls->done = &touch_done;
+        auto footer = make_shared<ui::Box>(ui::Widget::HORZ);
+        footer->add_child(touch_controls->add("Cancel", [this]() {
+            if (!process_command(CMD_MENU_EXIT))
+            {
+                touch_done = true;
+                alive = false;
+            }
+        }));
+        footer->add_child(touch_controls->add("Up", [this]() {
+            process_command(CMD_MENU_PAGE_UP);
+        }));
+        footer->add_child(touch_controls->add("Down", [this]() {
+            process_command(CMD_MENU_PAGE_DOWN);
+        }));
+        m_ui.vbox->add_child(footer);
+    }
+
+private:
+    shared_ptr<revival_touch_target_state> touch_controls;
+    bool touch_done = false;
+};
+
+class TouchMultiInvMenu : public TouchMarkedInvMenu
+{
+public:
+    using TouchMarkedInvMenu::TouchMarkedInvMenu;
+
+    void add_multi_touch_controls(bool pickup)
+    {
+        m_kmc = KMC_CONFIRM;
+        touch_controls = make_shared<revival_touch_target_state>();
+        touch_controls->done = &touch_done;
+        auto add_row = [&](vector<pair<string, function<void()>>> buttons) {
+            auto row = make_shared<ui::Box>(ui::Widget::HORZ);
+            for (auto &button : buttons)
+                row->add_child(touch_controls->add(button.first, button.second));
+            m_ui.vbox->add_child(row);
+        };
+        add_row({{"Up", [this]() { process_command(CMD_MENU_PAGE_UP); }},
+                 {"Down", [this]() { process_command(CMD_MENU_PAGE_DOWN); }},
+                 {"Part", [this]() {
+                     choose_part = !choose_part;
+                     update_hint();
+                 }}});
+        vector<pair<string, function<void()>>> actions;
+        actions.emplace_back("Cancel", [this]() { finish(CMD_MENU_EXIT); });
+        if (is_set(MF_PAGED_INVENTORY))
+        {
+            actions.emplace_back("Prev tab", [this]() { process_command(CMD_MENU_LEFT); });
+            actions.emplace_back("Next tab", [this]() { process_command(CMD_MENU_RIGHT); });
+        }
+        actions.emplace_back(pickup ? "Pick up" : "Drop", [this]() {
+            finish(CMD_MENU_ACCEPT_SELECTION);
+        });
+        add_row(std::move(actions));
+        update_hint();
+    }
+
+protected:
+    int pre_process(int key) override
+    {
+        if (!choose_part || key != CK_MOUSE_B1)
+            return InvMenu::pre_process(key);
+
+        const int index = last_hovered;
+        if (index < 0 || index >= static_cast<int>(items.size()))
+            return CK_NO_KEY;
+        auto entry = dynamic_cast<InvEntry*>(items[index]);
+        if (!entry || !entry->item || entry->item->quantity <= 1)
+        {
+            set_more("Choose a stack of two or more.");
+            return CK_NO_KEY;
+        }
+
+        choose_part = false;
+        const int limit = entry->item->quantity;
+        const int amount = revival_choose_staged_amount(limit, type == menu_type::pickup);
+        // Nested layouts can change hover. Apply only to the original row.
+        if (!crawl_state.seen_hups && amount > 0 && amount <= limit
+            && index < static_cast<int>(items.size()) && items[index] == entry)
+        {
+            select_item_index(index, amount);
+            get_selected(&sel);
+            update_title();
+        }
+        update_hint();
+        return CK_NO_KEY;
+    }
+
+private:
+    void update_hint()
+    {
+        set_more(choose_part ? "Tap a stack. Part cancels."
+                             : "Tap to mark. Part picks a quantity.");
+    }
+
+    void finish(command_type command)
+    {
+        if (!process_command(command))
+        {
+            touch_done = true;
+            alive = false;
+        }
+        else if (command == CMD_MENU_ACCEPT_SELECTION)
+            set_more("Mark at least one item first.");
+    }
+
+    shared_ptr<revival_touch_target_state> touch_controls;
+    bool touch_done = false;
+    bool choose_part = false;
+};
+#endif
+
+
 vector<SelItem> select_items(const vector<const item_def*> &items,
                              const char *title, bool noselect,
                              menu_type mtype)
@@ -1246,9 +1379,17 @@ vector<SelItem> select_items(const vector<const item_def*> &items,
     vector<SelItem> selected;
     if (!items.empty())
     {
+#if defined(REVIVAL_IOS) && defined(USE_TILE_LOCAL)
+        TouchMultiInvMenu menu;
+#else
         InvMenu menu;
+#endif
         menu.set_type(mtype);
         menu.set_title(title);
+#if defined(REVIVAL_IOS) && defined(USE_TILE_LOCAL)
+        if (!noselect && mtype == menu_type::pickup)
+            menu.set_title("Pick up: " + slot_description());
+#endif
         if (mtype == menu_type::pickup)
             menu.set_tag("pickup");
 
@@ -1269,8 +1410,16 @@ vector<SelItem> select_items(const vector<const item_def*> &items,
         if (!Options.single_column_item_menus)
             new_flags |= menu.get_flags() & MF_USE_TWO_COLUMNS;
         menu.set_flags(new_flags);
+#if defined(REVIVAL_IOS) && defined(USE_TILE_LOCAL)
+        if (!noselect && mtype == menu_type::pickup)
+            menu.add_multi_touch_controls(true);
+#endif
         menu.show();
         selected = menu.get_selitems(true);
+#if defined(REVIVAL_IOS) && defined(USE_TILE_LOCAL)
+        if (mtype == menu_type::pickup && crawl_state.seen_hups)
+            selected.clear();
+#endif
     }
     return selected;
 }
@@ -1433,42 +1582,7 @@ bool any_items_of_type(int selector, int excluded_slot, bool inspect_floor)
     return ret;
 }
 
-// Use title = nullptr for stock Inventory title
-// type = menu_type::drop allows the multidrop toggle
-#if defined(REVIVAL_IOS) && defined(USE_TILE_LOCAL)
-class TouchMarkedInvMenu : public InvMenu
-{
-public:
-    using InvMenu::InvMenu;
-
-    void add_touch_controls()
-    {
-        m_kmc = KMC_CONFIRM;
-        touch_controls = make_shared<revival_touch_target_state>();
-        touch_controls->done = &touch_done;
-        auto footer = make_shared<ui::Box>(ui::Widget::HORZ);
-        footer->add_child(touch_controls->add("Cancel", [this]() {
-            if (!process_command(CMD_MENU_EXIT))
-            {
-                touch_done = true;
-                alive = false;
-            }
-        }));
-        footer->add_child(touch_controls->add("Up", [this]() {
-            process_command(CMD_MENU_PAGE_UP);
-        }));
-        footer->add_child(touch_controls->add("Down", [this]() {
-            process_command(CMD_MENU_PAGE_DOWN);
-        }));
-        m_ui.vbox->add_child(footer);
-    }
-
-private:
-    shared_ptr<revival_touch_target_state> touch_controls;
-    bool touch_done = false;
-};
-#endif
-
+// Use title = nullptr for the stock inventory title.
 static int _invent_select(const char *title = nullptr,
                                     menu_type type = menu_type::invlist,
                                     int item_selector = OSEL_ANY,
@@ -1481,7 +1595,7 @@ static int _invent_select(const char *title = nullptr,
                                     const vector<SelItem> *pre_select = nullptr)
 {
 #if defined(REVIVAL_IOS) && defined(USE_TILE_LOCAL)
-    TouchMarkedInvMenu menu(flags | MF_ALLOW_FORMATTING | MF_INIT_HOVER);
+    TouchMultiInvMenu menu(flags | MF_ALLOW_FORMATTING | MF_INIT_HOVER);
 #else
     InvMenu menu(flags | MF_ALLOW_FORMATTING | MF_INIT_HOVER);
 #endif
@@ -1504,6 +1618,8 @@ static int _invent_select(const char *title = nullptr,
         menu.add_touch_controls();
         menu.set_more("Tap an item to choose it for removal.");
     }
+    else if (type == menu_type::drop && (flags & MF_MULTISELECT))
+        menu.add_multi_touch_controls(false);
 #endif
 
     // Cycle through all pages to properly apply pre-selections immediately.
@@ -1524,6 +1640,11 @@ static int _invent_select(const char *title = nullptr,
 
     if (items)
         *items = menu.get_selitems(true);
+
+#if defined(REVIVAL_IOS) && defined(USE_TILE_LOCAL)
+    if (type == menu_type::drop && crawl_state.seen_hups && items)
+        items->clear();
+#endif
 
     return menu.getkey();
 }
@@ -1559,9 +1680,13 @@ void display_inventory()
     }
 }
 
-static string _drop_menu_titlefn(const Menu*, const string &)
+static string _drop_menu_titlefn(const Menu*, const string &title)
 {
+#if defined(REVIVAL_IOS) && defined(USE_TILE_LOCAL)
+    return "Drop: " + title;
+#else
     return "Drop what? (Left/Right/Tab to switch category) " + slot_description() + " (_ for help)";
+#endif
 }
 
 /**

@@ -23,7 +23,7 @@ program = r'''
 #include <string>
 #include <vector>
 using namespace std;
-enum { KMC_CONFIRM=1, MF_NO_WRAP_ROWS=2, MEL_ITEM=3 };
+enum { KMC_CONFIRM=1, MF_NO_WRAP_ROWS=2, MEL_ITEM=3, MF_MULTISELECT=4 };
 struct formatted_string {
     string s;
     string tostring() const { return s; }
@@ -61,8 +61,9 @@ struct Menu {
             shared_ptr<int> popup=make_shared<int>(0);} m_ui;
     vector<MenuEntry*> items;
     int m_kmc=KMC_CONFIRM, last_hovered=1;
-    bool is_set(int){return false;}
-    bool is_selectable(int){return true;}
+    bool multi=false,bulk_allowed=true;
+    bool is_set(int flag){return flag==MF_MULTISELECT&&multi;}
+    bool is_selectable(int){return bulk_allowed;}
 };
 struct Info { bool heading=false; int x,y,row,column; vector<int> tiles; formatted_string text; };
 struct UIMenu {
@@ -125,6 +126,17 @@ int main(){
     u.m_confirm_viewport_region=m.m_ui.scroller->viewport;
     assert(u.confirm_hit(hit,&u.m_confirm_row_region)==1);
     assert(u.confirm_press_matches(hit));
+    // A drop filter limits Select All. Manual taps must still reach
+    // inscribed items, whose usual warning runs later in _multidrop.
+    m.bulk_allowed=false;
+    assert(!u.confirm_press_matches(hit));
+    m.multi=true;
+    assert(u.confirm_hit(hit)==1 && u.confirm_press_matches(hit));
+    b.enabled=false;
+    assert(u.confirm_hit(hit)==-1 && !u.confirm_press_matches(hit));
+    b.enabled=true;
+    m.multi=false;
+    m.bulk_allowed=true;
     assert(!u.confirm_press_matches({8,89})); // dragged to different action
     b.enabled=false;
     assert(!u.confirm_press_matches(hit) && u.confirm_hit(hit)==-1);

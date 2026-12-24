@@ -67,6 +67,7 @@ command_type describe_item_popup(const item_def &item,
 #if defined(USE_TILE_LOCAL) && defined(REVIVAL_IOS)
                                  bool do_actions = false, bool *bag_amount = nullptr);
 bool describe_bag_item(item_def &item);
+int revival_choose_staged_amount(int limit, bool pickup);
 #else
                                  bool do_actions = false);
 #endif

@@ -4140,7 +4140,7 @@ static bool _bag_fire_available(const item_def &item)
         && quiver::slot_to_action(item.link)->is_valid();
 }
 
-static int _bag_choose_amount(int limit, bool pickup)
+static int _bag_choose_amount(int limit, bool pickup, bool stage = false)
 {
     if (limit < 2)
         return 0;
@@ -4187,7 +4187,8 @@ static int _bag_choose_amount(int limit, bool pickup)
     vbox->add_child(presets);
     auto choices = make_shared<Box>(Widget::HORZ);
     choices->add_child(add_touch_target("Cancel", [&]() { done = true; }));
-    choices->add_child(add_touch_target(pickup ? "Confirm pick up" : "Confirm drop", [&]() {
+    choices->add_child(add_touch_target(stage ? "Set amount"
+                                  : pickup ? "Confirm pick up" : "Confirm drop", [&]() {
         confirmed = amount;
         done = true;
     }));
@@ -4214,6 +4215,11 @@ static int _bag_choose_amount(int limit, bool pickup)
     });
     ui::run_layout(std::move(popup), done);
     return confirmed;
+}
+
+int revival_choose_staged_amount(int limit, bool pickup)
+{
+    return _bag_choose_amount(limit, pickup, true);
 }
 
 static bool _bag_amount_eligible(const item_def &item, command_type action)

@@ -1008,7 +1008,9 @@ int UIMenu::confirm_hit(const MouseEvent &event, ui::Region *row_region)
         if (info.heading || info.row < 0
             || info.row + 1 >= static_cast<int>(row_heights.size())
             || entry->level != MEL_ITEM || !entry->hotkeys_count()
-            || !m_menu->is_selectable(i))
+            // Multi-drop uses is_selectable to filter bulk selection only.
+            // Individual choices retain Crawl's normal inscription warnings.
+            || (!m_menu->is_set(MF_MULTISELECT) && !m_menu->is_selectable(i)))
             continue;
         const ui::Region row(m_region.x + info.column * column_width,
             m_region.y + info.y, column_width,
@@ -1041,7 +1043,6 @@ bool UIMenu::confirm_press_matches(const MouseEvent &event)
     MenuEntry *entry = m_menu->items[m_confirm_press_index];
     ui::Region row;
     return entry == m_confirm_press_entry && entry->hotkeys_count()
-        && m_menu->is_selectable(m_confirm_press_index)
         && confirm_hit(event, &row) == m_confirm_press_index
         && row == m_confirm_row_region;
 }
