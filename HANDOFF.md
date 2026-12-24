@@ -4,7 +4,7 @@
 - Working directory `/Volumes/Mac-Development/MacMini/dcss-revival/src` (Git root)
 - Branch `revival/0.35.0-ios`
 
-## Current revision · 24 Dec 2026, 19:25 AEDT
+## Current revision · 24 Dec 2026, 19:28 AEDT
 
 **Goal.** Deliver a polished, offline, touch-first DCSS 0.35.0 release candidate. Keep the original turns, information, confirmations, difficulty, permadeath and artwork. SWIPE stays the default. Keep TAP and PAD selectable. Every gameplay decision needs a touch path. Typing is optional for a custom name only.
 
@@ -27,11 +27,11 @@
 
 **Finished games.** On iOS the game retires a final checkpoint before its death, tutorial or escape message can wait for input. The open package stays available for the postmortem. Survival decisions, including spare lives, still precede retirement. `terminal-outcomes.py` reproduced five wrong orderings at `ce0eddc77b` and passed nine scenarios each for ordinary and iOS logic after the change. `terminal-package.py` verified a disposable snapshot and restore, real package reads after detachment, a fresh-process restart, same-name reuse after normal removal, metadata errors, replacement protection, delayed cleanup, and double failure. No player files used.
 
-**Limits.** After a directory removal failure, an inode marker prevents opening or overwriting that finished game. The name remains unavailable while the marked file remains. If both storage operations fail, or the file identity is unsafe, the app warns and blocks the attempted retirement for this session only. Restart protection cannot be guaranteed in those cases. These tests cover process interruption after the terminal decision, not power loss or an earlier damage warning before rescue is decided. The original experimental patch remains archived, never applied as-is.
+**Limits.** After a directory removal failure, an inode marker prevents opening or overwriting that finished game. The name remains unavailable while the marked file remains. If both storage operations fail, or the file identity is unsafe, the app warns and blocks reopening that game for this session only. Restart protection cannot be guaranteed in those cases. These tests cover process interruption after the terminal decision, not power loss or an earlier damage warning before rescue is decided. The original experimental patch remains archived, never applied as-is.
 
-**Evidence.** All seven host scripts under `ios/tests/` passed against `c1265327f7` with the two new tests in this receipt commit. Run each with `python3 -B`. The startup save-row script also checked both Apple SDKs. The compiler logs, prior product backup and stage summaries are under `../proof/canonical-v1/`. The canonical direct Mac Codex session is `01a2a6cc-e04b-77b2-9d17-ea4823cb5d87`. The coordinating thread is listed at the top.
+**Evidence.** The [22-journey ledger](ios/evidence/DCSS-test-ledger.csv) carries the original IDs, exercises and expected results into this tree. Keep this copy current. Earlier round paths refer to the original assessment. Use the last two columns for the latest canonical evidence where available. [All nine host tests](ios/evidence/host-b3ee59e692.json) passed on `b3ee59e692`, including both Apple SDK startup checks. Run each script under `ios/tests/` with `python3 -B`. No journey has final device acceptance. The compiler logs, prior product backup and stage summaries are under `../proof/canonical-v1/`. The canonical direct Mac Codex session is `01a2a6cc-e04b-77b2-9d17-ea4823cb5d87`. The coordinating thread is listed at the top.
 
-**Open.** The shared Simulator service stalled. An existing simctl process was still waiting after 31 hours at the latest check. Do not interrupt other owners. Physical iPhone and iPad acceptance, the signed release rehearsal and two independent final reviews remain open. No upload, release, device takeover or settings changes from this thread.
+**Open.** At this checkpoint Wesnoth was compiling dependencies on the mini. Serialize the next heavy build after checking live compiler activity. The shared Simulator service stalled. An existing simctl process was still waiting after 31 hours at the latest check. Do not interrupt other owners. Physical iPhone and iPad acceptance, the signed release rehearsal and two independent final reviews remain open. No upload, release, device takeover or settings changes from this thread.
 
 ## Notes from Claude
 
