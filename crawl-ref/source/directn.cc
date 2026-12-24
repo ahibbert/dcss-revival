@@ -1001,8 +1001,13 @@ bool direction_chooser::move_is_ok() const
                     // calling in non-interactive mode
                     if (!moves.interactive)
                         return false;
+#ifdef REVIVAL_IOS
+                    // Keep the self-target confirmation available by touch.
+                    return yesno("Really target yourself?", false, 'n');
+#else
                     return yesno("Really target yourself?", false, 'n',
                                  true, true, false, nullptr, false);
+#endif
                 }
             }
 
