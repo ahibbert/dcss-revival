@@ -2967,6 +2967,130 @@ static level_pos _travel_depth_munge(int munge_method, const string &s,
     return result;
 }
 
+#if defined(REVIVAL_IOS) && defined(USE_TILE_LOCAL)
+// Supply the same input and terminating key as the line reader. Navigation
+// edits the proposed destination in the existing loop, never starts travel.
+static int _touch_travel_depth(const level_pos &target, char *buf, size_t size)
+{
+    string digits;
+    bool navigation = false;
+    const auto parent = ui::top_layout();
+    while (!crawl_state.seen_hups)
+    {
+        bool done = false;
+        bool switch_page = false;
+        int response = CK_ESCAPE;
+        revival_touch_target_state touch;
+        touch.done = &done;
+        auto box = make_shared<ui::Box>(ui::Widget::VERT);
+        auto value = make_shared<ui::Text>();
+        value->set_wrap_text(true);
+        value->set_margin_for_sdl(6, 8, 6, 8);
+        auto refresh = [&]() {
+            const string dest = digits.empty() ? _get_trans_travel_dest(target)
+                : string(branches[target.id.branch].longname) + " "
+                  + (digits.find_first_not_of('0') == string::npos
+                     ? "entrance" : digits);
+            value->set_text(formatted_string("Travel to " + dest, WHITE));
+        };
+        refresh();
+        box->add_child(value);
+
+        auto keypress = [&](int key) {
+            if (done || crawl_state.seen_hups)
+                return;
+            touch.disarm();
+            if (key >= '0' && key <= '9')
+            {
+                // Leave room for arithmetic in the stock depth commands.
+                if (digits.size() < 9 && digits.size() + 1 < size)
+                    digits += static_cast<char>(key);
+            }
+            else if (key == CK_BKSP)
+            {
+                if (!digits.empty())
+                    digits.pop_back();
+            }
+            else if (key == CK_ENTER || key == '\n' || key == '\r')
+            {
+                response = 0;
+                done = true;
+            }
+            else if (key_is_escape(key) || ui::key_exits_popup(key, false))
+                done = true;
+            else if (_travel_depth_keyfilter(key) == KEYFUN_BREAK)
+            {
+                response = key;
+                done = true;
+            }
+            if (!done)
+                refresh();
+        };
+        auto row = [&]() {
+            auto line = make_shared<ui::Box>(ui::Widget::HORZ);
+            box->add_child(line);
+            return line;
+        };
+        auto add = [&](const shared_ptr<ui::Box> &line, const string &label, int key) {
+            line->add_child(touch.add(label, [&, key]() { keypress(key); }));
+        };
+        if (navigation)
+        {
+            auto first = row();
+            add(first, "Up", '<');
+            add(first, "Down", '>');
+            add(first, "Parent", '-');
+            auto second = row();
+            add(second, "Deepest", '$');
+            add(second, "Entrance", '^');
+            add(second, "Help", '?');
+        }
+        else
+        {
+            for (int start : {1, 6})
+            {
+                auto line = row();
+                for (int i = start; i < start + 5; ++i)
+                    add(line, to_string(i % 10), '0' + i % 10);
+            }
+        }
+        auto actions = row();
+        add(actions, "Cancel", CK_ESCAPE);
+        actions->add_child(touch.add(navigation ? "Numbers" : "More", [&]() {
+            switch_page = true;
+            done = true;
+        }));
+        add(actions, "Erase", CK_BKSP);
+        add(actions, "Go", CK_ENTER);
+        box->max_size().width = tiles.get_crt_font()->char_width() * 40;
+        auto popup = make_shared<ui::Popup>(box);
+        popup->on_keydown_event([&](const ui::KeyEvent &ev) {
+            keypress(ev.key());
+            return true;
+        });
+        popup->on_mousedown_event([&](const ui::MouseEvent &ev) {
+            touch.disarm();
+            return ev.button() == ui::MouseEvent::Button::Left;
+        });
+        popup->on_mouseup_event([&](const ui::MouseEvent &ev) {
+            touch.disarm();
+            return ev.button() == ui::MouseEvent::Button::Left;
+        });
+        ui::run_layout(std::move(popup), done);
+        if (crawl_state.seen_hups || parent != ui::top_layout() || !done)
+            return CK_ESCAPE;
+        if (switch_page)
+        {
+            navigation = !navigation;
+            continue;
+        }
+        snprintf(buf, size, "%s", digits.c_str());
+        return response;
+    }
+    return CK_ESCAPE;
+}
+#endif
+
 static level_pos _prompt_travel_depth(const level_id &id, bool remember_targ)
 {
     // TODO: incorporate into TravelPromptMenu?
@@ -2992,15 +3116,19 @@ static level_pos _prompt_travel_depth(const level_id &id, bool remember_targ)
     while (true)
     {
         msgwin_clear_temporary();
+        char buf[100];
+#if defined(REVIVAL_IOS) && defined(USE_TILE_LOCAL)
+        const int response = _touch_travel_depth(target, buf, sizeof buf);
+#else
         mprf(MSGCH_PROMPT, "What level of %s? "
              "(default %s, ? - help) ",
              branches[target.id.branch].longname,
              _get_trans_travel_dest(target, true).c_str());
 
-        char buf[100];
         const int response =
             cancellable_get_line(buf, sizeof buf, nullptr,
                                  _travel_depth_keyfilter, "", "travel_depth");
+#endif
 
         if (!response)
             return _parse_travel_target(buf, target);
