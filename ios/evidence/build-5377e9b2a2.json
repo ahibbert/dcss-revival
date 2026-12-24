@@ -1,0 +1,359 @@
+{
+  "host_tests": "host-5377e9b2a2.json",
+  "head": "5377e9b2a24978b2466c7831e4e1761654aa0ef6",
+  "version": "0.35.0-91-g5377e9b2a2",
+  "targets": {
+    "iphoneos": {
+      "bundle_checks": {
+        "credits_sha256": "a16ef7fadf955094f330a61a7b63265e029ff21f5557262f03b4480e55c7d9e1",
+        "notices_match_source": true,
+        "privacy_manifest_sha256": "58a4f9888a0817c109bebef0b820990ea5c7abe5158523db507fc70c5cf85089",
+        "phone": [
+          "UIInterfaceOrientationPortrait",
+          "UIInterfaceOrientationLandscapeLeft",
+          "UIInterfaceOrientationLandscapeRight"
+        ],
+        "tablet": [
+          "UIInterfaceOrientationLandscapeLeft",
+          "UIInterfaceOrientationLandscapeRight"
+        ],
+        "loose_icons": {
+          "AppIcon83.5x83.5@2x.png": [
+            167,
+            167
+          ],
+          "AppIcon60x60@2x.png": [
+            120,
+            120
+          ],
+          "AppIcon76x76@2x.png": [
+            152,
+            152
+          ],
+          "AppIcon1024.png": [
+            1024,
+            1024
+          ]
+        },
+        "compiled_assets": false,
+        "signed_archive_checked": false
+      },
+      "touch_strings": [
+        "Choose a stat to increase by %d",
+        "Reroll",
+        "Confirm ",
+        "Choose ",
+        "Typed ",
+        "Mark listed items",
+        "Buy shopping list",
+        "Purchase %s for %d gold?%s",
+        "%s%s target: %s",
+        "clear all targets",
+        "Set amount",
+        "Prev tab",
+        "Tap a stack. Part cancels."
+      ],
+      "viewport_symbols": [
+        "13DungeonRegion6insideEii",
+        "13DungeonRegion6renderEv",
+        "14TilesFramework12zoom_dungeonEb"
+      ],
+      "touch_symbols": [
+        "revival_choose_item_amount",
+        "revival_choose_staged_amount"
+      ],
+      "movement_methods": [
+        "trackSwipePoint:",
+        "padRepeatTimerFired:",
+        "padUp:",
+        "padCancelled:"
+      ],
+      "aim_controls": [
+        "aimDown:",
+        "aimUp:",
+        "aimCancel:",
+        "Select target",
+        "Cancel targeting",
+        "Next target",
+        "Previous target",
+        "More targeting actions"
+      ],
+      "target_options": [
+        "Examine square",
+        "Target list",
+        "Show path",
+        "Select as endpoint",
+        "Actions and help",
+        "Tap to aim. Select confirms. More for options."
+      ],
+      "quiver_controls": [
+        "quiver-actions",
+        "All spells",
+        "All abilities",
+        "Clear quiver",
+        "More choices   Focus off",
+        "More choices   Focus on"
+      ],
+      "travel_controls": [
+        "travel-options",
+        "Travel to waypoint",
+        "Travel to altar",
+        "Travel to branch",
+        "Nearby levels",
+        "Parent branch",
+        "Assign waypoint",
+        "Delete waypoints",
+        "Deepest",
+        "Erase",
+        "Numbers"
+      ],
+      "stash_controls": [
+        "stash-picker",
+        "stash-actions",
+        "By item type",
+        "By location",
+        "All known places",
+        "At waypoints",
+        "Recent searches",
+        "Choose a location",
+        "Choose matches",
+        "Switch to Examine",
+        "Show useless and duplicate results",
+        "More to show hidden results"
+      ],
+      "map_controls": [
+        "map-options",
+        "map-exclusion-radius",
+        "Select map destination",
+        "Exit map",
+        "More map actions",
+        "Find on map",
+        "Examine map square",
+        "Travel exclusions",
+        "Choose radius",
+        "Find unexplored area",
+        "Back to map",
+        "One square"
+      ],
+      "note_controls": [
+        "note-branch",
+        "note-depth",
+        "level-note",
+        "note-confirm",
+        "Annotate level",
+        "Add a note",
+        "Remove all ! marks",
+        "Add warning (!)",
+        " and remove warning",
+        "Edit text",
+        "Save note"
+      ],
+      "settings_controls": [
+        "Movement and help",
+        "Swipe (default)",
+        "Hold to repeat",
+        "A longer swipe can move several squares.",
+        "System Commands, replay messages",
+        "Select your character at startup to resume.",
+        "RevivalSwipeDefaultV1",
+        "RevivalControlMode",
+        "layoutSettingsPanel"
+      ],
+      "terminal_symbols": [
+        "retire_finished_game",
+        "retire_finished_save",
+        "_fgetxattr",
+        "_fsetxattr"
+      ],
+      "id": "com.pebblerocket.dcssrevival",
+      "uuid": "CC174135-498C-3D04-BDC6-2581B869533D",
+      "dsym": [
+        "build-ios/symbols.HZ4FJN8T/StoneSoupRevival.dSYM"
+      ],
+      "sha256": "0fd8bdf4067bf99db52db490f9ca0c5163db329b2494ba74f9802957b99c0203",
+      "files": 1556,
+      "notices": 14,
+      "version": "0.35.0",
+      "number": "1"
+    },
+    "iphonesimulator": {
+      "bundle_checks": {
+        "credits_sha256": "a16ef7fadf955094f330a61a7b63265e029ff21f5557262f03b4480e55c7d9e1",
+        "notices_match_source": true,
+        "privacy_manifest_sha256": "58a4f9888a0817c109bebef0b820990ea5c7abe5158523db507fc70c5cf85089",
+        "phone": [
+          "UIInterfaceOrientationPortrait",
+          "UIInterfaceOrientationLandscapeLeft",
+          "UIInterfaceOrientationLandscapeRight"
+        ],
+        "tablet": [
+          "UIInterfaceOrientationLandscapeLeft",
+          "UIInterfaceOrientationLandscapeRight"
+        ],
+        "loose_icons": {
+          "AppIcon83.5x83.5@2x.png": [
+            167,
+            167
+          ],
+          "AppIcon60x60@2x.png": [
+            120,
+            120
+          ],
+          "AppIcon76x76@2x.png": [
+            152,
+            152
+          ],
+          "AppIcon1024.png": [
+            1024,
+            1024
+          ]
+        },
+        "compiled_assets": false,
+        "signed_archive_checked": false
+      },
+      "touch_strings": [
+        "Choose a stat to increase by %d",
+        "Reroll",
+        "Confirm ",
+        "Choose ",
+        "Typed ",
+        "Mark listed items",
+        "Buy shopping list",
+        "Purchase %s for %d gold?%s",
+        "%s%s target: %s",
+        "clear all targets",
+        "Set amount",
+        "Prev tab",
+        "Tap a stack. Part cancels."
+      ],
+      "viewport_symbols": [
+        "13DungeonRegion6insideEii",
+        "13DungeonRegion6renderEv",
+        "14TilesFramework12zoom_dungeonEb"
+      ],
+      "touch_symbols": [
+        "revival_choose_item_amount",
+        "revival_choose_staged_amount"
+      ],
+      "movement_methods": [
+        "trackSwipePoint:",
+        "padRepeatTimerFired:",
+        "padUp:",
+        "padCancelled:"
+      ],
+      "aim_controls": [
+        "aimDown:",
+        "aimUp:",
+        "aimCancel:",
+        "Select target",
+        "Cancel targeting",
+        "Next target",
+        "Previous target",
+        "More targeting actions"
+      ],
+      "target_options": [
+        "Examine square",
+        "Target list",
+        "Show path",
+        "Select as endpoint",
+        "Actions and help",
+        "Tap to aim. Select confirms. More for options."
+      ],
+      "quiver_controls": [
+        "quiver-actions",
+        "All spells",
+        "All abilities",
+        "Clear quiver",
+        "More choices   Focus off",
+        "More choices   Focus on"
+      ],
+      "travel_controls": [
+        "travel-options",
+        "Travel to waypoint",
+        "Travel to altar",
+        "Travel to branch",
+        "Nearby levels",
+        "Parent branch",
+        "Assign waypoint",
+        "Delete waypoints",
+        "Deepest",
+        "Erase",
+        "Numbers"
+      ],
+      "stash_controls": [
+        "stash-picker",
+        "stash-actions",
+        "By item type",
+        "By location",
+        "All known places",
+        "At waypoints",
+        "Recent searches",
+        "Choose a location",
+        "Choose matches",
+        "Switch to Examine",
+        "Show useless and duplicate results",
+        "More to show hidden results"
+      ],
+      "map_controls": [
+        "map-options",
+        "map-exclusion-radius",
+        "Select map destination",
+        "Exit map",
+        "More map actions",
+        "Find on map",
+        "Examine map square",
+        "Travel exclusions",
+        "Choose radius",
+        "Find unexplored area",
+        "Back to map",
+        "One square"
+      ],
+      "note_controls": [
+        "note-branch",
+        "note-depth",
+        "level-note",
+        "note-confirm",
+        "Annotate level",
+        "Add a note",
+        "Remove all ! marks",
+        "Add warning (!)",
+        " and remove warning",
+        "Edit text",
+        "Save note"
+      ],
+      "settings_controls": [
+        "Movement and help",
+        "Swipe (default)",
+        "Hold to repeat",
+        "A longer swipe can move several squares.",
+        "System Commands, replay messages",
+        "Select your character at startup to resume.",
+        "RevivalSwipeDefaultV1",
+        "RevivalControlMode",
+        "layoutSettingsPanel"
+      ],
+      "terminal_symbols": [
+        "retire_finished_game",
+        "retire_finished_save",
+        "_fgetxattr",
+        "_fsetxattr"
+      ],
+      "id": "com.pebblerocket.dcssrevival.uitests",
+      "uuid": "A541F8D5-4626-3A15-B50E-1F16FA9D2A2C",
+      "dsym": [
+        "build-sim/symbols.lXe6vqGs/StoneSoupRevival.dSYM"
+      ],
+      "sha256": "11a6def75d2a2b935d975fd216513f72c061abe810b0ed5c8cd278ef626d7536",
+      "files": 1556,
+      "notices": 14,
+      "version": "0.35.0",
+      "number": "1"
+    }
+  },
+  "differences": [
+    "Info.plist",
+    "StoneSoupRevival"
+  ],
+  "launched": false,
+  "signed_for_device": false
+}
