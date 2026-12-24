@@ -6,6 +6,9 @@
 #include "AppHdr.h"
 
 #include "directn.h"
+#if defined(REVIVAL_IOS) && defined(USE_TILE_LOCAL)
+#include "RevivalAim.h"
+#endif
 
 #include <algorithm>
 #include <cstdarg>
@@ -2502,40 +2505,7 @@ public:
             auto key = static_cast<const ui::KeyEvent&>(ev).key();
             key = unmangle_direction_keys(key, KMC_TARGETING);
 
-            // CK_MOUSE_CMD: the command has already been handled (webtiles)
-            const auto command = key == CK_MOUSE_CMD
-                ? CMD_NO_CMD
-                : m_dc.behaviour->get_command(key);
-            // XX a bit ugly to do this here..
-            if (m_dc.behaviour->needs_path.is_bool())
-            {
-                m_dc.needs_path = bool(m_dc.behaviour->needs_path);
-                m_dc.show_beam = !m_dc.just_looking && m_dc.needs_path;
-                // XX code duplication
-                m_dc.have_beam = m_dc.show_beam
-                                 && find_ray(you.pos(), m_dc.target(), m_dc.beam,
-                                             opc_solid_see, you.current_vision);
-                m_dc.need_text_redraw = true;
-                m_dc.need_viewport_redraw = true;
-                m_dc.need_cursor_redraw = true;
-            }
-
-            string top_prompt = m_dc.top_prompt;
-            m_dc.behaviour->update_top_prompt(&top_prompt);
-
-            if (m_dc.top_prompt != top_prompt)
-            {
-                _expose();
-                m_dc.top_prompt = top_prompt;
-            }
-
-            if (key != CK_MOUSE_CMD)
-                process_command(command);
-
-            // Flush the input buffer before the next command.
-            if (!crawl_state.is_replaying_keys())
-                flush_input_buffer(FLUSH_BEFORE_COMMAND);
-            return true;
+            return handle_target_key(key);
         }
 
 #ifdef USE_TILE_LOCAL
@@ -2543,7 +2513,13 @@ public:
             || ev.type() == ui::Event::Type::MouseDown)
         {
             auto wm_event = to_wm_event(static_cast<const ui::MouseEvent&>(ev));
+#ifdef REVIVAL_IOS
+            revival_aim::context().end();
+            if (!tiles.revival_target_mouse(wm_event))
+                return true;
+#else
             tiles.handle_mouse(wm_event);
+#endif
             process_command(ev.type() == ui::Event::Type::MouseMove ?
                                 CMD_TARGET_MOUSE_MOVE :
                                 CMD_TARGET_MOUSE_SELECT);
@@ -2552,6 +2528,64 @@ public:
 #endif
 
         return false;
+    }
+
+#if defined(REVIVAL_IOS) && defined(USE_TILE_LOCAL)
+    void activate_target(revival_aim::action a)
+    {
+        // Crawl interprets negative command IDs in the active keymap.
+        // A literal Space means cancel in look mode.
+        using revival_aim::action;
+        switch (a)
+        {
+        case action::previous: handle_target_key(-CMD_TARGET_CYCLE_BACK); break;
+        case action::next:     handle_target_key(-CMD_TARGET_CYCLE_FORWARD); break;
+        case action::cancel:   handle_target_key(-CMD_TARGET_CANCEL); break;
+        case action::select:   handle_target_key(-CMD_TARGET_SELECT); break;
+        default: break;
+        }
+    }
+#endif
+
+    bool handle_target_key(int key)
+    {
+#if defined(REVIVAL_IOS) && defined(USE_TILE_LOCAL)
+        revival_aim::context().end();
+#endif
+        // CK_MOUSE_CMD: the command has already been handled (webtiles)
+        const auto command = key == CK_MOUSE_CMD
+            ? CMD_NO_CMD
+            : m_dc.behaviour->get_command(key);
+        // XX a bit ugly to do this here..
+        if (m_dc.behaviour->needs_path.is_bool())
+        {
+            m_dc.needs_path = bool(m_dc.behaviour->needs_path);
+            m_dc.show_beam = !m_dc.just_looking && m_dc.needs_path;
+            // XX code duplication
+            m_dc.have_beam = m_dc.show_beam
+                             && find_ray(you.pos(), m_dc.target(), m_dc.beam,
+                                         opc_solid_see, you.current_vision);
+            m_dc.need_text_redraw = true;
+            m_dc.need_viewport_redraw = true;
+            m_dc.need_cursor_redraw = true;
+        }
+
+        string top_prompt = m_dc.top_prompt;
+        m_dc.behaviour->update_top_prompt(&top_prompt);
+
+        if (m_dc.top_prompt != top_prompt)
+        {
+            _expose();
+            m_dc.top_prompt = top_prompt;
+        }
+
+        if (key != CK_MOUSE_CMD)
+            process_command(command);
+
+        // Flush the input buffer before the next command.
+        if (!crawl_state.is_replaying_keys())
+            flush_input_buffer(FLUSH_BEFORE_COMMAND);
+        return true;
     }
 
     void process_command(command_type cmd)
@@ -2711,6 +2745,20 @@ bool direction_chooser::choose_direction()
 
     calculate_target_info();
 
+#if defined(REVIVAL_IOS) && defined(USE_TILE_LOCAL)
+    // Settle the viewport before computing a default target. A nested
+    // chooser restores its caller's layout, not the ordinary playing view.
+    struct aim_layout_scope
+    {
+        bool previous;
+        ~aim_layout_scope()
+        {
+            revival_aim::context().end();
+            tiles.revival_set_aiming(previous);
+        }
+    } layout{tiles.revival_set_aiming(!crawl_state.invisible_targeting)};
+#endif
+
     // Find a default target.
     set_target(!default_place.origin() ? default_place
                                        : find_default_target());
@@ -2745,7 +2793,29 @@ bool direction_chooser::choose_direction()
     ui::push_layout(directn_view, KMC_TARGETING);
     directn_view->_queue_allocation();
     while (directn_view->is_alive() && !handle_signals())
+    {
+#if defined(REVIVAL_IOS) && defined(USE_TILE_LOCAL)
+        auto &aim = revival_aim::context();
+        if (!crawl_state.invisible_targeting && ui::top_layout() == directn_view)
+        {
+            tiles.revival_apply_panels();
+            aim.begin();
+        }
+        else
+            aim.end();
+#endif
         ui::pump_events();
+#if defined(REVIVAL_IOS) && defined(USE_TILE_LOCAL)
+        const auto selected = aim.take();
+        if (selected != revival_aim::action::none && directn_view->is_alive()
+            && !crawl_state.seen_hups && !crawl_state.invisible_targeting
+            && ui::top_layout() == directn_view)
+            directn_view->activate_target(selected);
+#endif
+    }
+#if defined(REVIVAL_IOS) && defined(USE_TILE_LOCAL)
+    revival_aim::context().end();
+#endif
     ui::pop_layout();
 
     finalize_moves();

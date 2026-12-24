@@ -25,6 +25,8 @@ timer = section(sdl, "static unsigned int _timer_callback(",
 program = r'''
 #include "RevivalMore.h"
 #include "RevivalMovement.h"
+#include "RevivalAim.h"
+void RevivalRefreshMoreControl() {}
 #include <climits>
 #include <cstdio>
 #include <cstring>
@@ -82,7 +84,8 @@ int main() {
     const int movement = revival_movement::event_code;
     const int more = revival_more::event_code;
     // Prove the tags are dropped before trying the actual non-timer payloads.
-    for (int code : {movement, more}) {
+    const int aim = revival_aim::event_code;
+    for (int code : {movement, more, aim}) {
         direct({WME_CUSTOMEVENT, {code, callback, nullptr}, {}});
         pending.push_back({SDL_USEREVENT, {code, callback, nullptr}});
     }
@@ -93,7 +96,8 @@ int main() {
     }
     Payload step{movement, reinterpret_cast<void *>(uintptr_t{5}), nullptr};
     Payload ack{more, nullptr, nullptr};
-    for (Payload data : {step, ack}) {
+    Payload stale{aim, nullptr, reinterpret_cast<void *>(uintptr_t{13})};
+    for (Payload data : {step, ack, stale}) {
         direct({WME_CUSTOMEVENT, data, {}});
         pending.push_back({SDL_USEREVENT, data});
     }
@@ -103,7 +107,18 @@ int main() {
         puts("FAIL expected one ordinary timer after overlays");
         return 1;
     }
-    puts("PASS queued and direct overlay guards, SDL translation and one normal timer");
+    auto &channel = revival_aim::context();
+    channel.publish_room(true);
+    channel.begin();
+    auto ticket = channel.reserve(channel.snapshot(), revival_aim::action::cancel);
+    pending.push_back({SDL_USEREVENT, {aim, nullptr, reinterpret_cast<void *>(ticket)}});
+    _timer_callback(0, callback);
+    pump(&inbox);
+    if (channel.take() != revival_aim::action::cancel || pending.size()!=1
+        || timerCalls!=1 || dispatches!=1 || remaps) return 1;
+    pump(&inbox);
+    if (timerCalls!=2 || dispatches!=2 || !pending.empty()) return 1;
+    puts("PASS queued and direct overlay guards, SDL translation, normal timers and chooser wake");
 }
 '''
 with tempfile.TemporaryDirectory(prefix="startup-events-") as tmp:

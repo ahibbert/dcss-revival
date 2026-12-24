@@ -183,6 +183,10 @@ public:
     bool revival_stats_compact() const;
     bool revival_compute_stats_compact() const;
     void revival_apply_panels();
+#ifdef REVIVAL_IOS
+    bool revival_set_aiming(bool aiming);
+    bool revival_target_mouse(wm_mouse_event &event);
+#endif
     void revival_close_bag();
     bool revival_first_item_center(int &x, int &y) const;
     bool revival_item_center_at(int n, int &x, int &y, string &desc) const;
@@ -325,6 +329,8 @@ protected:
     int m_revival_layout_safe_left = 0;
     int m_revival_layout_safe_right = 0;
     int m_revival_layout_bag_bottom = 0;
+    int m_revival_content_bottom = 0;
+    int m_revival_dungeon_top = 0;
     revival_bag_layout::usable_area m_revival_layout_area;
     revival_bag_layout::bag_layout m_revival_bag_layout;
 #ifdef REVIVAL_IOS

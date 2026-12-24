@@ -9,6 +9,7 @@
 #endif
 #ifdef REVIVAL_IOS
 #include "RevivalMovement.h"
+#include "RevivalAim.h"
 #endif
 
 #include <numeric>
@@ -2557,6 +2558,7 @@ void PlayerDoll::_allocate_region()
 void UIRoot::push_child(shared_ptr<Widget> ch, KeymapContext km)
 {
 #ifdef REVIVAL_IOS
+    revival_aim::context().end();
     revival_movement::context().interrupt();
 #endif
     Widget* focus;
@@ -2589,6 +2591,7 @@ void UIRoot::push_child(shared_ptr<Widget> ch, KeymapContext km)
 void UIRoot::pop_child()
 {
 #ifdef REVIVAL_IOS
+    revival_aim::context().end();
     revival_movement::context().interrupt();
 #endif
     top_child()->_emit_layout_pop();
@@ -2990,7 +2993,8 @@ bool UIRoot::on_event(wm_event& event)
 #ifdef REVIVAL_IOS
             if (event.custom.code == revival_more::event_code)
                 break; // Defense for direct UIRoot delivery, before timer casts.
-            if (event.custom.code == revival_movement::event_code)
+            if (event.custom.code == revival_movement::event_code
+                || event.custom.code == revival_aim::event_code)
                 break;
 #endif
             auto callback = reinterpret_cast<wm_timer_callback>(event.custom.data1);
@@ -3345,6 +3349,16 @@ void pump_events(int wait_event_timeout)
         }
 
 #ifdef REVIVAL_IOS
+        // Only the owning chooser can take this ticket. Wake its pump
+        // without translating the event to a key, a click or a timer.
+        if (event.type == WME_CUSTOMEVENT
+            && event.custom.code == revival_aim::event_code)
+        {
+            if (!event.custom.data1 && revival_aim::context().receive(
+                    reinterpret_cast<uintptr_t>(event.custom.data2)))
+                return;
+            continue;
+        }
         // This private acknowledgement is only consumed by readkey_more(true).
         // UI layouts discard it before remapping, dispatch and custom timers.
         if (event.type == WME_CUSTOMEVENT
@@ -3393,6 +3407,9 @@ void pump_events(int wait_event_timeout)
 
         case WME_RESIZE:
         {
+#ifdef REVIVAL_IOS
+            revival_aim::context().end();
+#endif
             // triggers ui::resize:
             tiles.resize_event(event.resize.w, event.resize.h);
             ui_root.needs_paint = true;
@@ -3475,6 +3492,7 @@ NORETURN void restart_layout()
 int getch(KeymapContext km)
 {
 #ifdef REVIVAL_IOS
+    revival_aim::context().end();
     revival_movement::interruption_scope native_prompt;
 #endif
     // getch() can be called when there are no widget layouts, i.e.

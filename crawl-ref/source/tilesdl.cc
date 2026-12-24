@@ -4,6 +4,7 @@
 #endif
 #ifdef REVIVAL_IOS
 #include "RevivalMovement.h"
+#include "RevivalAim.h"
 #endif
 
 #include <atomic> // REVIVAL: panel presentation state (below)
@@ -878,6 +879,9 @@ int TilesFramework::getch_ck()
         {
 #ifdef REVIVAL_IOS
             if (event.type == WME_CUSTOMEVENT
+                && event.custom.code == revival_aim::event_code)
+                continue;
+            if (event.type == WME_CUSTOMEVENT
                 && event.custom.code == revival_more::event_code)
             {
                 const auto token = reinterpret_cast<uintptr_t>(event.custom.data2);
@@ -1137,6 +1141,7 @@ static std::atomic<bool> s_revival_bag_ui{false};
 static std::atomic<bool> s_revival_bag_open{false};
 static std::atomic<bool> s_revival_stats_open{false};
 static std::atomic<bool> s_revival_panels_dirty{false};
+static std::atomic<bool> s_revival_aiming{false};
 struct revival_control_geometry
 {
     double aspect = 0;
@@ -1255,7 +1260,7 @@ bool revival_publish_control_geometry(double aspect, double safe_bottom,
     s_revival_control_geometry = next;
     // Only the first pending geometry update needs to enqueue a wake. Further
     // updates are covered by the same dirty state and the next layout pass.
-    return changed && s_revival_bag_open
+    return changed && (s_revival_bag_open || s_revival_aiming)
         && !s_revival_panels_dirty.exchange(true);
 }
 
@@ -1387,6 +1392,35 @@ static int _revival_stat_lines()
     return tiles.revival_stats_compact() ? REVIVAL_STRIP_LINES : min_stat_height;
 }
 
+#ifdef REVIVAL_IOS
+bool TilesFramework::revival_set_aiming(bool aiming)
+{
+    const bool old = s_revival_aiming.exchange(aiming);
+    if (old != aiming)
+    {
+        do_layout();
+        redraw_screen();
+    }
+    return old;
+}
+
+bool TilesFramework::revival_target_mouse(wm_mouse_event &event)
+{
+    // A press outside the visible map must not select the previous cursor,
+    // dismiss the underlying bag or reach an inventory action.
+    if (!s_revival_aiming || !revival_aim::context().has_room()
+        || !m_region_tile || event.px < 0
+        || event.px >= m_region_tile->tile_iw || event.py < m_revival_dungeon_top
+        || event.py >= m_revival_dungeon_top + m_region_tile->tile_ih)
+        return false;
+    if (m_revival_message_overlay && m_region_msg
+        && event.py < m_region_msg->sy + m_region_msg->my * m_region_msg->dy)
+        return false;
+    const int result = m_region_tile->handle_mouse(event);
+    return result == CK_MOUSE_MOVE || result == CK_MOUSE_CLICK;
+}
+#endif
+
 void TilesFramework::revival_apply_panels()
 {
     if (!m_region_tab || !m_region_stat)
@@ -1492,8 +1526,11 @@ void TilesFramework::do_layout()
     m_show_tooltip = false;
     m_tooltip.clear();
 #endif
-    m_revival_layout_bag_open = revival_panels_bag_open();
-    m_revival_layout_stats_open = revival_panels_stats_open();
+    // Only the presentation changes. Restore both original panel choices
+    // as soon as the targeting scope ends.
+    const bool aiming = s_revival_aiming.load();
+    m_revival_layout_bag_open = !aiming && revival_panels_bag_open();
+    m_revival_layout_stats_open = !aiming && revival_panels_stats_open();
 
     // View size in pixels is ((dx, dy) * crawl_view.viewsz)
     const fixedp<> scale = m_map_mode_enabled ? Options.tile_map_scale
@@ -1605,7 +1642,29 @@ void TilesFramework::do_layout()
     // Then, the optimal situation without the overlay - we can fit both
     // Options.view_max_height and at least Options.msg_min_height in the space.
 
-    const int layout_height = m_windowsz.y - revival_top;
+    // Reuse the exact native control inset. A docked keyboard may
+    // temporarily leave too little space for even a single row of tiles.
+    // Keep a usable view then, until the player dismisses it with KB.
+    m_revival_dungeon_top = revival_top;
+    m_revival_content_bottom = m_windowsz.y;
+    const bool aim_fits = aiming && bag_geometry.matched
+        && m_stat_x_divider >= ENV_SHOW_DIAMETER
+        && bag_geometry.bottom >= revival_top + min_msg_h + ENV_SHOW_DIAMETER;
+#ifdef REVIVAL_IOS
+    revival_aim::context().publish_room(aim_fits);
+#endif
+    if (aim_fits)
+        m_revival_content_bottom = min(m_windowsz.y, bag_geometry.bottom);
+    const int layout_height = m_revival_content_bottom - revival_top;
+    if (aim_fits)
+    {
+        // Keep the whole sight radius and its prompt in separate bands,
+        // without changing the player's saved zoom or overlay preference.
+        const int fit = min(layout_height - min_msg_h, m_stat_x_divider)
+                        / ENV_SHOW_DIAMETER;
+        m_region_tile->dy = m_region_tile->dx = min(m_region_tile->dy, fit);
+        message_overlay = false;
+    }
     if (max_tile_h + min_msg_h <= layout_height && !message_overlay)
     {
         message_y_divider = max_tile_h;
@@ -1646,7 +1705,7 @@ void TilesFramework::do_layout()
             // starved the message region to zero lines in portrait;
             // revival_top is 0 in every other layout, so the proven
             // landscape numbers are unchanged.
-            message_y_divider = m_windowsz.y - revival_top - min_msg_h;
+            message_y_divider = layout_height - min_msg_h;
     }
 
     // Calculate message_y_divider. First off, if we have already decided to
@@ -1719,7 +1778,7 @@ void TilesFramework::do_layout()
         m_stat_col = m_stat_x_divider + map_stat_margin;
     if (!portrait)
     {
-        m_region_stat->resize_to_fit(sidebar_pw, m_windowsz.y);
+        m_region_stat->resize_to_fit(sidebar_pw, m_revival_content_bottom);
         m_region_stat->place(m_stat_col, 0, 0);
         // REVIVAL: compact strip height on phones (see _revival_stat_lines).
         m_region_stat->resize(m_region_stat->mx, _revival_stat_lines());
@@ -2060,7 +2119,7 @@ void TilesFramework::layout_statcol()
         // * commands will be on right as tabs
         // * stats will be squeezed in gap between dungeon and commands
         m_statcol_top = 0;
-        m_statcol_bottom = m_windowsz.y;
+        m_statcol_bottom = m_revival_content_bottom;
 
         // resize stats to be up to beginning of command tabs
         //  ... this works because the margin (ox) on m_region_tab contains the tabs themselves
@@ -2129,7 +2188,7 @@ void TilesFramework::layout_statcol()
         {
             m_region_tab->resize(m_region_tab->mx, 0);
             m_region_tab->place(portrait ? 0 : m_stat_col, m_windowsz.y);
-            m_statcol_bottom = m_windowsz.y - m_tab_margin;
+            m_statcol_bottom = m_revival_content_bottom - m_tab_margin;
         }
 
         m_region_stat->resize(m_region_stat->mx, _revival_stat_lines());

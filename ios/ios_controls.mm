@@ -73,6 +73,7 @@
 
 #import "ios_controls.h"
 #include "../crawl-ref/source/RevivalMovement.h"
+#include "../crawl-ref/source/RevivalAim.h"
 
 #if defined(REVIVAL_VERBOSE_DIAGNOSTICS)
 #define REVIVAL_DIAGNOSTIC(...) printf(__VA_ARGS__)
@@ -409,6 +410,7 @@ static inline void RevivalMovementOverlayVisibility(
 @interface RevivalMoreButton : UIButton
 @property (nonatomic, assign) uintptr_t shownToken;
 @property (nonatomic, assign) uintptr_t downToken;
+@property (nonatomic, assign) CGRect aimDownFrame;
 @end
 @implementation RevivalMoreButton
 - (BOOL)accessibilityActivate
@@ -426,6 +428,7 @@ static inline void RevivalMovementOverlayVisibility(
 @property (nonatomic, strong) RevivalPassthroughView *pad;
 @property (nonatomic, strong) RevivalSwipeView *swipe;
 @property (nonatomic, strong) RevivalMoreButton *moreButton;
+@property (nonatomic, strong) NSArray<RevivalMoreButton *> *aimButtons;
 @property (nonatomic, assign) BOOL moreNeedsKeyboardDismiss;
 @property (nonatomic, strong) UIButton *kbButton;
 @property (nonatomic, strong) UIButton *bagButton;
@@ -463,6 +466,9 @@ static inline void RevivalMovementOverlayVisibility(
 - (void)toggleBag;
 - (void)toggleStats;
 - (BOOL)dungeonTapped; // folds any open panel; YES if one was open
+- (void)aimDown:(RevivalMoreButton *)button;
+- (void)aimUp:(RevivalMoreButton *)button;
+- (void)aimCancel:(RevivalMoreButton *)button;
 @end
 
 @implementation RevivalControls
@@ -563,6 +569,76 @@ static inline void RevivalMovementOverlayVisibility(
     event.user.data2 = reinterpret_cast<void *>(down);
     if (SDL_PushEvent(&event) <= 0)
         fprintf(stderr, "REVIVAL Continue event rejected: %s\n", SDL_GetError());
+}
+
+- (void)aimDown:(RevivalMoreButton *)button
+{
+    if (button.downToken)
+        return;
+    const uintptr_t shown = button.shownToken;
+    const CGRect frame = button.frame;
+    [self publishControlGeometry];
+    const BOOL foreground = _hostWindow && !_hostWindow.hidden && _hostWindow.alpha > 0
+        && _hostWindow.windowScene
+        && _hostWindow.windowScene.activationState == UISceneActivationStateForegroundActive
+        && UIApplication.sharedApplication.applicationState == UIApplicationStateActive;
+    const BOOL moreOverlaps = !_moreButton.hidden && _moreButton.enabled
+        && CGRectIntersectsRect(frame, _moreButton.frame);
+    if (foreground && _settingsCard.hidden && !moreOverlaps
+        && button.window == _hostWindow && !button.hidden && button.enabled
+        && CGRectEqualToRect(frame, button.frame) && shown == button.shownToken
+        && revival_aim::context().active()
+        && revival_aim::context().can_emit(shown))
+    {
+        button.aimDownFrame = frame;
+        button.downToken = shown;
+    }
+}
+
+- (void)aimCancel:(RevivalMoreButton *)button
+{
+    button.downToken = 0;
+    button.aimDownFrame = CGRectZero;
+}
+
+- (void)aimUp:(RevivalMoreButton *)button
+{
+    const uintptr_t down = button.downToken;
+    const CGRect downFrame = button.aimDownFrame;
+    button.downToken = 0;
+    button.aimDownFrame = CGRectZero;
+    [self publishControlGeometry];
+    const BOOL foreground = _hostWindow && !_hostWindow.hidden && _hostWindow.alpha > 0
+        && _hostWindow.windowScene
+        && _hostWindow.windowScene.activationState == UISceneActivationStateForegroundActive
+        && UIApplication.sharedApplication.applicationState == UIApplicationStateActive;
+    const BOOL moreOverlaps = !_moreButton.hidden && _moreButton.enabled
+        && CGRectIntersectsRect(button.frame, _moreButton.frame);
+    if (!down || down != button.shownToken || button.hidden || !button.enabled
+        || button.window != _hostWindow || !foreground || !_settingsCard.hidden
+        || moreOverlaps || !CGRectEqualToRect(downFrame, button.frame)
+        || !revival_aim::context().active() || !revival_aim::context().can_emit(down))
+        return;
+
+    static const revival_aim::action actions[4] = {
+        revival_aim::action::select, revival_aim::action::cancel,
+        revival_aim::action::next, revival_aim::action::previous};
+    if (button.tag < 0 || button.tag >= 4)
+        return;
+    const uintptr_t ticket = revival_aim::context().reserve(down, actions[button.tag]);
+    if (!ticket)
+        return;
+    SDL_Event event{};
+    event.type = SDL_USEREVENT;
+    event.user.code = revival_aim::event_code;
+    event.user.data1 = nullptr;
+    event.user.data2 = reinterpret_cast<void *>(ticket);
+    if (SDL_PushEvent(&event) <= 0)
+    {
+        revival_aim::context().reject(ticket);
+        [self publishControlGeometry];
+        fprintf(stderr, "REVIVAL targeting event rejected: %s\n", SDL_GetError());
+    }
 }
 
 
@@ -798,6 +874,38 @@ static inline void RevivalMovementOverlayVisibility(
     NSMutableArray<UIView *> *owned = [NSMutableArray arrayWithArray:_clusterViews];
     [owned addObjectsFromArray:@[_moreButton, _dismissButton, _pad, _swipe,
                                 _settingsDim, _settingsCard]];
+    NSMutableArray<RevivalMoreButton *> *aim = [NSMutableArray arrayWithCapacity:4];
+    static NSString *const aimLabels[4] = {@"Select", @"Cancel", @"Next", @"Prev"};
+    static NSString *const aimAccessibility[4] = {
+        @"Select target", @"Cancel targeting", @"Next target", @"Previous target"};
+    for (int i = 0; i < 4; ++i)
+    {
+        RevivalMoreButton *button = [RevivalMoreButton buttonWithType:UIButtonTypeCustom];
+        button.frame = CGRectZero;
+        button.backgroundColor = i == 0 ? [UIColor colorWithRed:0.10 green:0.48 blue:0.25 alpha:1]
+            : i == 1 ? [UIColor colorWithRed:0.62 green:0.12 blue:0.14 alpha:1]
+            : i == 2 ? [UIColor colorWithRed:0.12 green:0.32 blue:0.62 alpha:1]
+                     : [UIColor colorWithRed:0.42 green:0.20 blue:0.62 alpha:1];
+        [button setTitle:aimLabels[i] forState:UIControlStateNormal];
+        button.titleLabel.font = [UIFont systemFontOfSize:13 weight:UIFontWeightSemibold];
+        button.titleLabel.adjustsFontSizeToFitWidth = YES;
+        button.layer.cornerRadius = 8;
+        button.isAccessibilityElement = YES;
+        button.accessibilityLabel = aimAccessibility[i];
+        button.accessibilityIdentifier = [@"revival.aim." stringByAppendingString:aimLabels[i].lowercaseString];
+        button.hidden = YES;
+        button.enabled = NO;
+        button.tag = i;
+        [button addTarget:self action:@selector(aimDown:) forControlEvents:UIControlEventTouchDown];
+        [button addTarget:self action:@selector(aimUp:) forControlEvents:UIControlEventTouchUpInside];
+        [button addTarget:self action:@selector(aimCancel:)
+            forControlEvents:UIControlEventTouchCancel | UIControlEventTouchUpOutside
+                           | UIControlEventTouchDragExit];
+        [window addSubview:button];
+        [aim addObject:button];
+        [owned addObject:button];
+    }
+    self.aimButtons = aim;
     if (_stripButton)
         [owned addObject:_stripButton];
     self.ownedViews = owned; // Own autoreleased buttons across window replacement (MRC).
@@ -968,7 +1076,7 @@ static inline void RevivalMovementOverlayVisibility(
         colorWithAlphaComponent:_bagOpen ? 0.70 : 0.45];
     // REVIVAL: let inventory cells receive UIKit touches while the bag is
     // open. tilesdl handles dungeon-side dismissal using rendered geometry.
-    _dismissButton.hidden = _bagOpen || !_statsOpen;
+    _dismissButton.hidden = revival_aim::context().active() || _bagOpen || !_statsOpen;
     [self syncMovementVisibility];
     CGRect bounds = _hostWindow.bounds;
     CGFloat W = bounds.size.width;
@@ -986,7 +1094,7 @@ static inline void RevivalMovementOverlayVisibility(
                            H * (_statsOpen ? 0.52 : 0.30));
         }
         _stripButton.frame = f;
-        _stripButton.hidden = _bagOpen;
+        _stripButton.hidden = revival_aim::context().active() || _bagOpen;
     }
     [self applyOverlayZOrder];
     RevivalLogControls([NSString stringWithFormat:
@@ -998,6 +1106,12 @@ static inline void RevivalMovementOverlayVisibility(
 
 - (void)relayoutForWindowBounds
 {
+    revival_aim::context().interrupt();
+    for (RevivalMoreButton *button in _aimButtons)
+    {
+        button.downToken = 0;
+        button.shownToken = 0;
+    }
     [self invalidateMoreGesture];
     [self cancelMovementInput];
     CGRect bounds = _hostWindow.bounds;
@@ -1148,6 +1262,12 @@ static inline void RevivalMovementOverlayVisibility(
 
 - (void)applicationWillResignActive:(NSNotification *)note
 {
+    revival_aim::context().interrupt();
+    for (RevivalMoreButton *button in _aimButtons)
+    {
+        button.downToken = 0;
+        button.shownToken = 0;
+    }
     [self invalidateMoreGesture];
     [self cancelMovementInput];
 }
@@ -1155,6 +1275,14 @@ static inline void RevivalMovementOverlayVisibility(
 - (void)detachFromWindow
 {
     UIWindow *host = _hostWindow;
+    revival_aim::context().interrupt();
+    for (RevivalMoreButton *button in _aimButtons)
+    {
+        button.downToken = 0;
+        button.shownToken = 0;
+        button.hidden = YES;
+        button.enabled = NO;
+    }
     [self invalidateMoreGesture];
     _moreButton.hidden = YES;
     _moreButton.enabled = NO;
@@ -1196,6 +1324,7 @@ static inline void RevivalMovementOverlayVisibility(
     [self detachFromWindow];
     [[NSNotificationCenter defaultCenter] removeObserver:self];
 #if !__has_feature(objc_arc)
+    [_aimButtons release];
     [_ownedViews release];
     [super dealloc];
 #endif
@@ -1220,6 +1349,13 @@ static inline void RevivalMovementOverlayVisibility(
     if (!_hostWindow || bounds.size.width <= 0 || bounds.size.height <= 0
         || !_clusterViews.count)
     {
+        for (RevivalMoreButton *button in _aimButtons)
+        {
+            button.downToken = 0;
+            button.shownToken = 0;
+            button.hidden = YES;
+            button.enabled = NO;
+        }
         if (revival_publish_control_geometry(0, 0, 0))
             RevivalWakePanelGeometry(_hostWindow);
         return;
@@ -1235,12 +1371,30 @@ static inline void RevivalMovementOverlayVisibility(
     input.more = {_moreButton.frame.origin.x, _moreButton.frame.origin.y,
         _moreButton.frame.size.width, _moreButton.frame.size.height};
     input.more_visible = !_moreButton.hidden && _moreButton.enabled;
+    const bool aimActive = revival_aim::context().active();
     bool padRequested = false, swipeRequested = false;
-    RevivalMovementOverlayVisibility((int)_mode, _bagOpen,
+    RevivalMovementOverlayVisibility((int)_mode, _bagOpen || aimActive,
         !_settingsCard.hidden, padRequested, swipeRequested);
     _swipe.hidden = !swipeRequested;
     input.pad_requested = padRequested;
     const revival_controls::layout_result result = revival_controls::layout(input);
+    bool allClusterSlotsFit = true;
+    for (int i = 0; i < 5; ++i)
+        allClusterSlotsFit = allClusterSlotsFit && result.cluster_visible[i];
+    const uintptr_t aimShown = revival_aim::context().snapshot();
+    const BOOL aimForeground = _hostWindow && !_hostWindow.hidden && _hostWindow.alpha > 0
+        && _hostWindow.windowScene
+        && _hostWindow.windowScene.activationState == UISceneActivationStateForegroundActive
+        && UIApplication.sharedApplication.applicationState == UIApplicationStateActive
+        && _settingsCard.hidden;
+    // Pending buttons still intercept touches. The ticket check prevents
+    // a second action, and no tap can pass through to the map.
+    const bool aimVisible = aimActive && allClusterSlotsFit && aimForeground
+        && _moreButton.hidden && revival_aim::context().has_room();
+    const int aimSlots[4] = {0, 1, 3, 4};
+    _dismissButton.hidden = aimActive || _bagOpen || !_statsOpen;
+    if (_stripButton)
+        _stripButton.hidden = aimActive || _bagOpen;
     for (int i = 0; i < 5; ++i)
     {
         UIView *view = _clusterViews[i];
@@ -1251,7 +1405,23 @@ static inline void RevivalMovementOverlayVisibility(
             if (!CGRectEqualToRect(view.frame, next))
                 view.frame = next;
         }
-        view.hidden = !result.cluster_visible[i];
+        view.hidden = !result.cluster_visible[i] || (aimActive && i != 2);
+    }
+    for (int i = 0; i < 4; ++i)
+    {
+        RevivalMoreButton *button = _aimButtons[i];
+        const CGRect frame = _clusterViews[aimSlots[i]].frame;
+        const bool visible = aimVisible;
+        if (!visible || button.shownToken != aimShown
+            || !CGRectEqualToRect(button.frame, frame))
+            button.downToken = 0;
+        button.shownToken = visible ? aimShown : 0;
+        button.hidden = !visible;
+        button.enabled = visible;
+        if (!CGRectEqualToRect(button.frame, frame))
+            button.frame = frame;
+        if (visible && button.window == _hostWindow)
+            [_hostWindow bringSubviewToFront:button];
     }
     const auto &padFrame = result.pad;
     const CGRect nextPad = CGRectMake(padFrame.x, padFrame.y,
