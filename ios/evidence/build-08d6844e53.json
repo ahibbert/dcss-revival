@@ -1,0 +1,219 @@
+{
+  "host_tests": "host-08d6844e53.json",
+  "head": "08d6844e533c5e44311a71dc2190674dbeb643d7",
+  "version": "0.35.0-75-g08d6844e53",
+  "targets": {
+    "iphoneos": {
+      "bundle_checks": {
+        "credits_sha256": "a16ef7fadf955094f330a61a7b63265e029ff21f5557262f03b4480e55c7d9e1",
+        "notices_match_source": true,
+        "privacy_manifest_sha256": "58a4f9888a0817c109bebef0b820990ea5c7abe5158523db507fc70c5cf85089",
+        "phone": [
+          "UIInterfaceOrientationPortrait",
+          "UIInterfaceOrientationLandscapeLeft",
+          "UIInterfaceOrientationLandscapeRight"
+        ],
+        "tablet": [
+          "UIInterfaceOrientationLandscapeLeft",
+          "UIInterfaceOrientationLandscapeRight"
+        ],
+        "loose_icons": {
+          "AppIcon83.5x83.5@2x.png": [
+            167,
+            167
+          ],
+          "AppIcon60x60@2x.png": [
+            120,
+            120
+          ],
+          "AppIcon76x76@2x.png": [
+            152,
+            152
+          ],
+          "AppIcon1024.png": [
+            1024,
+            1024
+          ]
+        },
+        "compiled_assets": false,
+        "signed_archive_checked": false
+      },
+      "touch_strings": [
+        "Choose a stat to increase by %d",
+        "Reroll",
+        "Confirm ",
+        "Choose ",
+        "Typed ",
+        "Mark listed items",
+        "Buy shopping list",
+        "Purchase %s for %d gold?%s",
+        "%s%s target: %s",
+        "clear all targets",
+        "Set amount",
+        "Prev tab",
+        "Tap a stack. Part cancels."
+      ],
+      "touch_symbols": [
+        "revival_choose_item_amount",
+        "revival_choose_staged_amount"
+      ],
+      "movement_methods": [
+        "trackSwipePoint:",
+        "padRepeatTimerFired:",
+        "padUp:",
+        "padCancelled:"
+      ],
+      "aim_controls": [
+        "aimDown:",
+        "aimUp:",
+        "aimCancel:",
+        "Select target",
+        "Cancel targeting",
+        "Next target",
+        "Previous target",
+        "More targeting actions"
+      ],
+      "target_options": [
+        "Examine square",
+        "Target list",
+        "Show path",
+        "Select as endpoint",
+        "Actions and help",
+        "Tap to aim. Select confirms. More for options."
+      ],
+      "quiver_controls": [
+        "quiver-actions",
+        "All spells",
+        "All abilities",
+        "Clear quiver",
+        "More choices   Focus off",
+        "More choices   Focus on"
+      ],
+      "terminal_symbols": [
+        "retire_finished_game",
+        "retire_finished_save",
+        "_fgetxattr",
+        "_fsetxattr"
+      ],
+      "id": "com.pebblerocket.dcssrevival",
+      "uuid": "F58BFFBB-2820-3585-A15E-B80A2299DC41",
+      "dsym": [
+        "build-ios/symbols.UMqJ0ej2/StoneSoupRevival.dSYM"
+      ],
+      "sha256": "e09c9a13f2bc8162fc4e659037203a0335d7bae6b53febb18109bd5d471800bc",
+      "files": 1556,
+      "notices": 14,
+      "version": "0.35.0",
+      "number": "1"
+    },
+    "iphonesimulator": {
+      "bundle_checks": {
+        "credits_sha256": "a16ef7fadf955094f330a61a7b63265e029ff21f5557262f03b4480e55c7d9e1",
+        "notices_match_source": true,
+        "privacy_manifest_sha256": "58a4f9888a0817c109bebef0b820990ea5c7abe5158523db507fc70c5cf85089",
+        "phone": [
+          "UIInterfaceOrientationPortrait",
+          "UIInterfaceOrientationLandscapeLeft",
+          "UIInterfaceOrientationLandscapeRight"
+        ],
+        "tablet": [
+          "UIInterfaceOrientationLandscapeLeft",
+          "UIInterfaceOrientationLandscapeRight"
+        ],
+        "loose_icons": {
+          "AppIcon83.5x83.5@2x.png": [
+            167,
+            167
+          ],
+          "AppIcon60x60@2x.png": [
+            120,
+            120
+          ],
+          "AppIcon76x76@2x.png": [
+            152,
+            152
+          ],
+          "AppIcon1024.png": [
+            1024,
+            1024
+          ]
+        },
+        "compiled_assets": false,
+        "signed_archive_checked": false
+      },
+      "touch_strings": [
+        "Choose a stat to increase by %d",
+        "Reroll",
+        "Confirm ",
+        "Choose ",
+        "Typed ",
+        "Mark listed items",
+        "Buy shopping list",
+        "Purchase %s for %d gold?%s",
+        "%s%s target: %s",
+        "clear all targets",
+        "Set amount",
+        "Prev tab",
+        "Tap a stack. Part cancels."
+      ],
+      "touch_symbols": [
+        "revival_choose_item_amount",
+        "revival_choose_staged_amount"
+      ],
+      "movement_methods": [
+        "trackSwipePoint:",
+        "padRepeatTimerFired:",
+        "padUp:",
+        "padCancelled:"
+      ],
+      "aim_controls": [
+        "aimDown:",
+        "aimUp:",
+        "aimCancel:",
+        "Select target",
+        "Cancel targeting",
+        "Next target",
+        "Previous target",
+        "More targeting actions"
+      ],
+      "target_options": [
+        "Examine square",
+        "Target list",
+        "Show path",
+        "Select as endpoint",
+        "Actions and help",
+        "Tap to aim. Select confirms. More for options."
+      ],
+      "quiver_controls": [
+        "quiver-actions",
+        "All spells",
+        "All abilities",
+        "Clear quiver",
+        "More choices   Focus off",
+        "More choices   Focus on"
+      ],
+      "terminal_symbols": [
+        "retire_finished_game",
+        "retire_finished_save",
+        "_fgetxattr",
+        "_fsetxattr"
+      ],
+      "id": "com.pebblerocket.dcssrevival.uitests",
+      "uuid": "39D02574-5008-3D9F-BF99-F14A476A758D",
+      "dsym": [
+        "build-sim/symbols.nJ3vMpT3/StoneSoupRevival.dSYM"
+      ],
+      "sha256": "19cfd3d6faca40d2c4fc036a2e1071f80319f299a1049405795dbeb8de140e25",
+      "files": 1556,
+      "notices": 14,
+      "version": "0.35.0",
+      "number": "1"
+    }
+  },
+  "differences": [
+    "Info.plist",
+    "StoneSoupRevival"
+  ],
+  "launched": false,
+  "signed_for_device": false
+}
