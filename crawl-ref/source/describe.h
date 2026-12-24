@@ -64,7 +64,12 @@ void get_feature_desc(const coord_def &gc, describe_info &inf, bool include_extr
 
 command_type describe_item_popup(const item_def &item,
                                  function<void (string&)> fixup_desc = nullptr,
+#if defined(USE_TILE_LOCAL) && defined(REVIVAL_IOS)
+                                 bool do_actions = false, bool bag_only = false);
+bool describe_bag_item(item_def &item);
+#else
                                  bool do_actions = false);
+#endif
 bool describe_item(item_def &item, function<void (string&)> fixup_desc = nullptr,
     bool do_actions = true);
 brand_type weapon_ego_from_name(string name, vector<brand_type> *partial_matches = nullptr);

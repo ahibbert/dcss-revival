@@ -227,6 +227,21 @@ int InventoryRegion::handle_mouse(wm_mouse_event &event)
     if (key)
         return key;
 
+#ifdef REVIVAL_IOS
+    if (event.event == wm_mouse_event::PRESS
+        && event.button == wm_mouse_event::LEFT && event.mod == TILES_MOD_NONE
+        && mouse_control::current_mode() == MOUSE_MODE_COMMAND
+        && revival_panels_bag_open())
+    {
+        const bool stay = describe_bag_item(on_floor ? env.item[idx] : you.inv[idx]);
+        redraw_screen();
+        update_screen();
+        if (!stay)
+            update();
+        return stay ? CK_NO_KEY : CK_MOUSE_CMD;
+    }
+#endif
+
     if (event.button == wm_mouse_event::LEFT)
     {
         m_last_clicked_item = item_idx;
@@ -307,11 +322,21 @@ bool InventoryRegion::update_tip_text(string& tip)
     // page next/prev
     if (_is_next_button(item_idx))
     {
+#ifdef REVIVAL_IOS
+        if (revival_panels_bag_open() && !tiles.get_map_display())
+            tip = "Next page\nTap to show next page of items";
+        else
+#endif
         tip = "Next page\n[L-Click] Show next page of items";
         return true;
     }
     else if (_is_prev_button(item_idx))
     {
+#ifdef REVIVAL_IOS
+        if (revival_panels_bag_open() && !tiles.get_map_display())
+            tip = "Previous page\nTap to show previous page of items";
+        else
+#endif
         tip = "Previous page\n[L-Click] Show previous page of items";
         return true;
     }
@@ -344,6 +369,14 @@ bool InventoryRegion::update_tip_text(string& tip)
         if (!display_actions)
             return true;
 
+#ifdef REVIVAL_IOS
+        if (revival_panels_bag_open() && !tiles.get_map_display())
+        {
+            tip += "\nTap to inspect and choose an action";
+            return true;
+        }
+#endif
+
         if (!item_is_stationary(item))
         {
             tip += "\n[L-Click] Pick up (%)";
@@ -365,6 +398,14 @@ bool InventoryRegion::update_tip_text(string& tip)
 
         if (!display_actions)
             return true;
+
+#ifdef REVIVAL_IOS
+        if (revival_panels_bag_open() && !tiles.get_map_display())
+        {
+            tip += "\nTap to inspect and choose an action";
+            return true;
+        }
+#endif
 
         int type = item.base_type;
         const bool equipped = m_items[item_idx].flag & TILEI_FLAG_EQUIP;

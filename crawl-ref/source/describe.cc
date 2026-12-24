@@ -4127,6 +4127,17 @@ static vector<command_type> _allowed_actions(const item_def& item)
     return actions;
 }
 
+#if defined(USE_TILE_LOCAL) && defined(REVIVAL_IOS)
+static bool _bag_fire_available(const item_def &item)
+{
+    return !you.pending_revival && !crawl_state.updating_scores
+        && item.base_type == OBJ_MISSILES && !item_ever_evokable(item)
+        && in_inventory(item) && item.link >= 0 && item.link < ENDOFPACK
+        && _is_original_inventory_item(item)
+        && quiver::slot_to_action(item.link)->is_valid();
+}
+#endif
+
 static string _actions_desc(const vector<command_type>& actions)
 {
     // XX code duplication
@@ -4340,7 +4351,11 @@ void target_item(item_def &item)
  */
 command_type describe_item_popup(const item_def &item,
                                  function<void (string&)> fixup_desc,
-                                 bool do_actions)
+                                 bool do_actions
+#if defined(USE_TILE_LOCAL) && defined(REVIVAL_IOS)
+                                 , bool bag_only
+#endif
+                                 )
 {
     if (!item.defined() && item.base_type != OBJ_DETECTED)
         return CMD_NO_CMD;
@@ -4529,6 +4544,18 @@ command_type describe_item_popup(const item_def &item,
                 done = true;
             }));
     }
+#if defined(USE_TILE_LOCAL) && defined(REVIVAL_IOS)
+    if (bag_only && do_actions && _bag_fire_available(item))
+    {
+        scroll_content->add_child(add_touch_target("Fire", [&]() {
+            if (_bag_fire_available(item))
+            {
+                action = CMD_FIRE;
+                done = true;
+            }
+        }));
+    }
+#endif
 
     scroller->set_child(scroll_content);
     vbox->add_child(scroller);
@@ -4679,6 +4706,28 @@ command_type describe_item_popup(const item_def &item,
 
     return action;
 }
+
+#if defined(USE_TILE_LOCAL) && defined(REVIVAL_IOS)
+bool describe_bag_item(item_def &item)
+{
+    const command_type action = describe_item_popup(item, nullptr, true, true);
+    if (action == CMD_READ && !check_warning_inscriptions(item, OPER_READ))
+        return true;
+    if (action == CMD_QUAFF && !check_warning_inscriptions(item, OPER_QUAFF))
+        return true;
+    if (action == CMD_FIRE)
+    {
+        if (!_bag_fire_available(item))
+            return true;
+        item_def &original = you.inv[item.link];
+        if (!check_warning_inscriptions(original, OPER_FIRE))
+            return true;
+        quiver::slot_to_action(item.link)->trigger();
+        return false;
+    }
+    return _do_action(item, action);
+}
+#endif
 
 /**
  *  Describe any item in the game and offer interactions if available.
