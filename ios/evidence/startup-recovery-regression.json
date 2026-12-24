@@ -1,0 +1,76 @@
+{
+  "base": "ea48542ade90ec4b77e4f7e0033817377a91a770",
+  "commands": [
+    "python3 -B ios/tests/name-collision.py",
+    "python3 -B ios/tests/restore-refusal.py",
+    "python3 -B ios/tests/terminal-package.py"
+  ],
+  "test_and_source_sha256": {
+    "ios/tests/name-collision.py": "692c578bdb980bfaf049887cc974d9ccd64b9b29fa139a42b5a6eae7a8af3eb8",
+    "ios/tests/restore-refusal.py": "7b288cfe4e2713ce0908bc439211a7160e44c5060fb07e0e5b38e9fabb53108c",
+    "ios/tests/terminal-package.py": "571cdc535a6bc581bb71362d8bd26d3f4b141d4c77004293ecc4ce34b224e114",
+    "crawl-ref/source/files.cc": "0eab2fbac7ca807afb310d01bdfb4e5f9046323aaa425c1024283bf236d92603",
+    "crawl-ref/source/newgame.cc": "e487d843915a13ef931c68be05bde074a141f631d97acd58f4707057817f53d3",
+    "crawl-ref/source/package.cc": "efe765f6289521545925f94e8753adfe30302103aa7d188963d3d3569da89395",
+    "crawl-ref/source/outer-menu.cc": "07bd89217ccf082822a545c7ea261b4b2dae5354cd5d48fad2aaf7737dd40031",
+    "crawl-ref/source/startup.cc": "b1d8b400acdfd4d6eb63be33163cab7e529782c9c4b17cb14f994201666ddb35",
+    "crawl-ref/source/end.cc": "f2ebb06e114ed642202f7426f10fcf29211d5263132a48692fded1484f50d3c0"
+  },
+  "logs_sha256": {
+    "name-collision-ea48542ade-10967.log": "fd646e714464a0f41d5dea59486b291121afdecc6c8348144f84bbfef5b4bc61",
+    "restore-refusal-ea48542ade-9735.log": "af5a8afd756e439c6622ef4d33a7a6eac1435bef345d2587e2dc99217e87cc8a",
+    "collision-escape-18540.log": "3e9881b0130ab4b0188803655d1db6dc154f99e988a4f005b041150c9decb712",
+    "name-collision-ea48542ade-20107.log": "cbc282f7a92afebf82badf8e14bddd63be3ad98de4c563f7f6ae9f147cbb7eb0",
+    "restore-refusal-ea48542ade-24711.log": "2b7389dc8dd403b618d2812dd9b057fd4c70687bbc9062c559bbed0a48afe1cd",
+    "decline-ea48542ade-13043.log": "bf63e5aaa2b509844e7983b3fa7d163757750937debd489bbc204669e950b98c"
+  },
+  "before_name": [
+    "FAIL deliberate touch Overwrite confirms collision",
+    "FAIL Edit returns to name entry",
+    "FAIL touch edit then random keeps prior name free",
+    "FAIL hovered Begin leaves a space in the custom name"
+  ],
+  "before_restore": [
+    "FAIL refusal previous=0 opened=0 menu=0 aborts=0 releases=0",
+    "FAIL refusal previous=0 opened=1 menu=0 aborts=0 releases=0",
+    "FAIL refusal previous=1 opened=0 menu=0 aborts=0 releases=0",
+    "FAIL refusal previous=1 opened=1 menu=0 aborts=0 releases=0",
+    "FAIL refusal previous=2 opened=0 menu=0 aborts=0 releases=0",
+    "FAIL refusal previous=2 opened=1 menu=0 aborts=0 releases=0"
+  ],
+  "review_found": [
+    "FAIL one Escape cancels character creation on collision"
+  ],
+  "name": [
+    "PASS ordinary Enter with empty name selects random name",
+    "PASS touch Begin with empty name selects random name",
+    "PASS repeated Begin never confirms collision",
+    "PASS lowercase y does not overwrite",
+    "PASS uppercase Y confirms existing name",
+    "PASS deliberate touch Overwrite confirms collision",
+    "PASS Edit returns to name entry",
+    "PASS touch cancel exits name entry",
+    "PASS hovered Return cannot confirm collision",
+    "PASS hovered Space cannot confirm collision",
+    "PASS interrupt leaves collision unconfirmed",
+    "PASS touch edit then random keeps prior name free",
+    "PASS outside click cannot replace",
+    "PASS hovered Begin leaves a space in the custom name",
+    "PASS one Escape cancels character creation on collision",
+    "PASS refusal preserves the editor and accepts a different name",
+    "PASS refusal preserves the editor and accepts a different name",
+    "PASS refusal preserves the editor and accepts a different name",
+    "PASS refusal preserves the editor and accepts a different name",
+    "PASS a drag-off or stale release cannot overwrite",
+    "PASS a drag-off or stale release cannot overwrite"
+  ],
+  "refusal": [
+    "PASS ordinary six restore refusals and two dispatch controls",
+    "PASS iOS six restore refusals and two dispatch controls"
+  ],
+  "package": [
+    "PASS refuse-header keeps bytes and releases descriptor",
+    "PASS refuse-chunk keeps bytes and releases descriptor"
+  ],
+  "scope": "Extracted name dialog, menu helper, button handler and restore decisions with simulated UI dispatch. A separate test uses real host packages with a short header and a missing character chunk, answers No, checks descriptor closure, compares original bytes and reopens the committed pair. No app, keyboard, gesture geometry, player data or device was used."
+}

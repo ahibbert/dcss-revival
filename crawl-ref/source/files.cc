@@ -3400,8 +3400,21 @@ bool restore_game(const string& filename)
             you.save = 0;
             return false;
         }
+#ifdef REVIVAL_IOS
+        // A bad header can fail before the package opens. A later read can
+        // fail with the file still locked. Neither case authorizes a new game.
+        if (you.save)
+        {
+            you.save->abort();
+            delete you.save;
+            you.save = nullptr;
+        }
+        crawl_state.last_type = GAME_TYPE_UNSPECIFIED;
+        game_ended(game_exit::abort);
+#else
         // Shouldn't crash probably...
         fail("Aborting; you may try to recover it somehow.");
+#endif
     }
 }
 

@@ -619,6 +619,57 @@ string newgame_random_name()
     return "";
 }
 
+#ifdef REVIVAL_IOS
+// Use a separate layout so the press on Begin cannot also answer the
+// question. Keep the destructive choice away from Begin's right-hand slot.
+static bool _confirm_name_overwrite(const string &name, bool &cancel)
+{
+    formatted_string title;
+    title.cprintf("Replace the saved game for %s?\nThe old character will be lost.",
+                  name.c_str());
+    auto box = make_shared<Box>(Box::VERT);
+    auto question = make_shared<Text>(title);
+    question->set_wrap_text(true);
+    question->set_wrap_long_words(true);
+    box->add_child(question);
+    auto buttons = make_shared<OuterMenu>(false, 2, 1);
+    _add_menu_sub_item(buttons, 0, 0, "Overwrite", "", 'Y', 'Y');
+    _add_menu_sub_item(buttons, 1, 0, "Edit name", "", 'n', 'n');
+    box->add_child(buttons);
+
+    bool done = false;
+    bool approved = false;
+    auto popup = make_shared<ui::Popup>(std::move(box));
+    buttons->on_activate_event([&](const ActivateEvent& event) {
+        if (done)
+            return true;
+        const auto id = static_pointer_cast<MenuButton>(event.target())->id;
+        if (id == 'n' || id == 'Y')
+        {
+            approved = id == 'Y';
+            done = true;
+        }
+        return true;
+    });
+    // A focused MenuButton normally accepts Return and Space. Hover must
+    // never convert either key into permission to replace a character.
+    popup->on_hotkey_event([&](const KeyEvent& event) {
+        const int key = event.key();
+        if (key == CK_MOUSE_CLICK)
+            return false;
+        if (!done)
+        {
+            cancel = ui::key_exits_popup(key, false);
+            approved = !cancel && key == 'Y';
+            done = true;
+        }
+        return true;
+    });
+    ui::run_layout(std::move(popup), done);
+    return approved && !crawl_state.seen_hups;
+}
+#endif
+
 static void _choose_name(newgame_def& ng, newgame_def& choice)
 {
     char buf[MAX_NAME_LENGTH + 1]; // FIXME: make line_reader handle widths
@@ -673,6 +724,10 @@ static void _choose_name(newgame_def& ng, newgame_def& choice)
 
         auto btn = make_shared<MenuButton>();
         btn->on_activate_event([&](const ActivateEvent&) {
+#ifdef REVIVAL_IOS
+            if (done || overwrite_prompt || crawl_state.seen_hups)
+                return true;
+#endif
             choice.name = buf;
             trim_string(choice.name);
             if (choice.name.empty())
@@ -737,6 +792,20 @@ static void _choose_name(newgame_def& ng, newgame_def& choice)
         return true;
     });
 
+#ifdef REVIVAL_IOS
+    popup->on_hotkey_event([&](const KeyEvent& ev) {
+        // Space is part of a custom name even when a button has focus.
+        if (ev.key() != ' ')
+            return false;
+        if (!done && !overwrite_prompt)
+        {
+            reader.putkey(' ');
+            good_name = is_good_name(buf, true);
+            ok_switcher->current() = good_name ? 0 : 1;
+        }
+        return true;
+    });
+#endif
     popup->on_keydown_event([&](const KeyEvent& ev) {
         auto key = ev.key();
         if (ui::key_exits_popup(key, false))
@@ -748,12 +817,14 @@ static void _choose_name(newgame_def& ng, newgame_def& choice)
             good_name = is_good_name(buf, true);
             ok_switcher->current() = good_name ? 0 : 1;
         }
+#ifndef REVIVAL_IOS
         else
         {
             overwrite_prompt = false;
             if (key == 'Y')
                 return done = true;
         }
+#endif
         return true;
     });
 
@@ -765,9 +836,18 @@ static void _choose_name(newgame_def& ng, newgame_def& choice)
         prompt.cprintf("What is your name today? ");
         prompt.textcolour(LIGHTGREY);
         prompt.cprintf("%s\n", buf);
+#ifdef REVIVAL_IOS
+        if (overwrite_prompt)
+        {
+            done = _confirm_name_overwrite(ng.name, cancel) || cancel;
+            overwrite_prompt = false;
+            continue;
+        }
+#else
         prompt.textcolour(LIGHTRED);
         if (overwrite_prompt)
             prompt.cprintf("You have an existing game under this name; really overwrite? [Y/n]");
+#endif
         prompt_ui->set_text(prompt);
 
         ui::pump_events();

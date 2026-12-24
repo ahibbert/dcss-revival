@@ -25,6 +25,8 @@ discovery = excerpt("files.cc", "static bool is_save_file_name(const string &nam
 suffix = next(line for line in (game / "AppHdr.h").read_text().splitlines()
               if line.startswith("#define SAVE_SUFFIX "))
 
+restore = excerpt("files.cc", "bool restore_game(const string& filename)",
+                  "\nstatic void _load_level(")
 decision = excerpt("tags.cc", '    if (!dlua.callfn("dgn_save_data",', '\n    CANARY;')
 dispose = excerpt("player.cc", 'player::~player()', '\nbool player::airborne')
 handler = excerpt("main.cc", '        catch (const ext_fail_exception &fe)',
@@ -72,14 +74,15 @@ extern "C" int inject_setattr(int fd, const char *key, const void *value, size_t
     if (reject_marker) { errno = ENOSPC; return -1; }
     return fsetxattr(fd, key, value, n, pos, flags);
 }
-struct { bool need_save; } crawl_state;
+enum { GAME_TYPE_UNSPECIFIED, GAME_TYPE_SPRINT };
+struct { bool need_save; int last_type; } crawl_state;
 struct { package *save; } you;
 enum { MSGCH_ERROR };
 void mprf(int, const char*, ...) { ++warnings; }
 #ifdef REVIVAL_IOS
 ''' + cleanup + r'''
 struct Blocked : std::exception {};
-void game_ended(game_exit why, const string&) {
+[[noreturn]] void game_ended(game_exit why, const string& = "") {
     assert(why == game_exit::abort);
     throw Blocked();
 }
@@ -112,7 +115,10 @@ static void save_dungeon(string &th) {
 ''' + decision + r'''
 }
 void sysfail(const char*, ...) { throw std::runtime_error("system failure"); }
-void corrupted(const char *msg, ...) { throw std::runtime_error(msg); }
+struct corrupted_save : ext_fail_exception {
+    using ext_fail_exception::ext_fail_exception;
+};
+void corrupted(const char *msg, ...) { throw corrupted_save(msg); }
 // Two synthetic records, no game serialization or player data.
 static int barrier_count, stop_at, fail_at;
 int fdatasync(int fd) {
@@ -125,9 +131,10 @@ int fdatasync(int fd) {
         _exit(70 + stop_at); // controlled process exit, not a power failure
     return result;
 }
+static int last_fd = -1;
 int open_u(const char *s, int flags, mode_t mode) {
     assert(!strcmp(s, name));
-    return open(s, flags, mode);
+    return last_fd = open(s, flags, mode);
 }
 int unlink_u(const char *s) {
     assert(!strcmp(s, name));
@@ -168,7 +175,35 @@ static string retrieve_record(package &p, const char *key) {
     return string(bytes.begin(), bytes.end());
 }
 
+static bool opened_save, asked;
+static string make_stringf(const char *fmt, const char *) { return fmt; }
+static bool yesno(const char *message, bool, int answer) {
+    assert(!asked && answer == 'n' && strstr(message, "delete"));
+    asked = true;
+    return false;
+}
+static bool _restore_game(const string &file) {
+    you.save = new package(file.c_str(), true);
+    opened_save = true;
+    // A real missing character chunk fails after a successful open.
+    chunk_reader missing(you.save, "chr");
+    return true;
+}
+''' + restore + r'''
+
 static int check_publication(const string &mode) {
+    if (mode == "refuse-header" || mode == "refuse-chunk") {
+        crawl_state.last_type = GAME_TYPE_SPRINT;
+        try { (void)restore_game(name); }
+        catch (const Blocked &) {
+            assert(asked && !attempts && !you.save && last_fd >= 0);
+            assert(opened_save == (mode == "refuse-chunk"));
+            assert(crawl_state.last_type == GAME_TYPE_UNSPECIFIED);
+            assert(fcntl(last_fd, F_GETFD) == -1 && errno == EBADF);
+            return 0;
+        }
+        return 26;
+    }
     if (mode == "published-unlink" || mode == "published-lock"
         || mode == "after-rename" || mode == "deny-rename"
         || mode == "deny-cleanup" || mode == "locked") {
@@ -720,6 +755,19 @@ with tempfile.TemporaryDirectory(prefix="dcss-terminal-") as td:
             candidate.unlink()
 
     assert unrelated_slots() == untouched
+    for key in ("refuse-header", "refuse-chunk"):
+        if key == "refuse-header":
+            path.write_bytes(b"QA")
+        else:
+            publication("seed")
+        before = path.read_bytes()
+        publication(key)
+        assert path.read_bytes() == before and unrelated_slots() == untouched
+        if key == "refuse-chunk":
+            assert publication("inspect") == "old-one old-two"
+        print("PASS", key, "keeps bytes and releases descriptor")
+        path.unlink()
+
     print(f"Added publication checks: {added[0]} passed, {len(failures)} failed")
     if failures:
         raise AssertionError(failures)
