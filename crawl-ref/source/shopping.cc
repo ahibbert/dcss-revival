@@ -34,6 +34,9 @@
 #include "output.h"
 #include "player.h"
 #include "prompt.h"
+#if defined(REVIVAL_IOS) && defined(USE_TILE_LOCAL)
+#include "revival-touch-target.h"
+#endif
 #include "spl-book.h"
 #include "stash.h"
 #include "state.h"
@@ -994,6 +997,12 @@ class ShopMenu : public InvMenu
 
     int outside_items;
     vector<int> bought_indices;
+#if defined(REVIVAL_IOS) && defined(USE_TILE_LOCAL)
+    shared_ptr<revival_touch_target_state> touch_controls;
+    bool touch_done = false;
+    void init_touch_controls();
+    void show_touch_more();
+#endif
 
     int selected_cost(bool use_shopping_list=false) const;
     int max_cost(bool use_shopping_list=false) const;
@@ -1100,6 +1109,9 @@ ShopMenu::ShopMenu(shop_struct& _shop, const level_pos& _pos, bool _can_purchase
 
     set_title("Welcome to " + shop_name(shop) + "! What would you "
               "like to do?");
+#if defined(REVIVAL_IOS) && defined(USE_TILE_LOCAL)
+    init_touch_controls();
+#endif
 }
 
 void ShopMenu::init_entries()
@@ -1149,6 +1161,69 @@ int ShopMenu::max_cost(bool use_shopping_list) const
     return cost;
 }
 
+#if defined(REVIVAL_IOS) && defined(USE_TILE_LOCAL)
+void ShopMenu::init_touch_controls()
+{
+    touch_controls = make_shared<revival_touch_target_state>();
+    touch_controls->done = &touch_done;
+    auto footer = make_shared<ui::Box>(ui::Widget::HORZ);
+    auto add = [&](const string &label, function<void()> action) {
+        footer->add_child(touch_controls->add(label, std::move(action)));
+    };
+    if (can_purchase)
+        add("Buy", [this]() {
+            if (menu_action == ACT_EXECUTE)
+                process_command(CMD_MENU_ACCEPT_SELECTION);
+        });
+    add("More", [this]() { show_touch_more(); });
+    add("Up", [this]() { process_command(CMD_MENU_PAGE_UP); });
+    add("Down", [this]() { process_command(CMD_MENU_PAGE_DOWN); });
+    add("Leave", [this]() {
+        // Menu::do_menu normally consumes this return value in its key handler.
+        if (!process_command(CMD_MENU_EXIT))
+        {
+            touch_done = true;
+            alive = false;
+        }
+    });
+    m_ui.vbox->add_child(footer);
+}
+
+void ShopMenu::show_touch_more()
+{
+    Menu menu(MF_SINGLESELECT | MF_ARROWS_SELECT, "shop-actions", KMC_CONFIRM);
+    menu.set_more(string());
+    auto cancel = new MenuEntry("Cancel", MEL_ITEM, 1, CK_ESCAPE);
+    menu.add_entry(cancel);
+    MenuEntry *mode = nullptr;
+    MenuEntry *list = nullptr;
+    if (can_purchase)
+    {
+        mode = new MenuEntry(menu_action == ACT_EXECUTE ? "Examine items"
+                                                       : "Mark items to buy",
+                             MEL_ITEM, 1, 'm');
+        list = new MenuEntry(selected_entries().empty() ? "Mark listed items"
+                                                         : "Save marks to shopping list",
+                             MEL_ITEM, 1, '$');
+        menu.add_entry(mode);
+        menu.add_entry(list);
+    }
+    auto sort = new MenuEntry("Sort by " + string(shopping_order_names[
+        (order + 1) % NUM_ORDERS]), MEL_ITEM, 1, '/');
+    menu.add_entry(sort);
+    menu.set_hovered(0);
+    const vector<MenuEntry*> selected = menu.show();
+    if (selected.size() != 1 || crawl_state.seen_hups)
+        return;
+    if (selected.front() == mode)
+        cycle_mode(true);
+    else if (selected.front() == list)
+        process_key('$');
+    else if (selected.front() == sort)
+        process_key('/');
+}
+#endif
+
 void ShopMenu::update_help()
 {
     // TODO: convert to a regular keyhelp, make less painful
@@ -1195,11 +1270,22 @@ void ShopMenu::update_help()
 
     // Ensure length >= 80ch, which prevents the local tiles menu from resizing
     // as the player selects/deselects entries. Blegh..
+#if !defined(REVIVAL_IOS) || !defined(USE_TILE_LOCAL)
     int top_line_width = strwidth(formatted_string::parse_string(top_line).tostring());
     top_line += string(max(0, 80 - top_line_width), ' ') + '\n';
+#else
+    top_line += '\n';
+#endif
 
     const bool no_selection = selected_entries().empty();
     const bool from_shopping_list = no_selection && total_cost > 0;
+#if defined(REVIVAL_IOS) && defined(USE_TILE_LOCAL)
+    const string action = menu_action == ACT_EXAMINE ? "Examine"
+        : from_shopping_list ? "Buy shopping list"
+        : no_selection ? "Tap items to mark"
+        : make_stringf("Buy %d marked", static_cast<int>(selected_entries().size()));
+    string m = action + " | Sort by " + shopping_order_names[order];
+#else
     const bool no_action = menu_action == ACT_EXECUTE
                                 && (!can_purchase ||
                                     no_selection && !from_shopping_list)
@@ -1230,7 +1316,7 @@ void ShopMenu::update_help()
 
     m = pad_more_with(m, hyphenated_hotkey_letters(item_count(), 'A')
                                   + " put item on shopping list");
-
+#endif
 
     const string col = colour_to_str(channel_to_colour(MSGCH_PROMPT));
     if (outside_items)
@@ -1307,6 +1393,12 @@ void ShopMenu::purchase_selected()
             return;
         }
     }
+#if defined(REVIVAL_IOS) && defined(USE_TILE_LOCAL)
+    const bool confirmed = yesno(make_stringf("Purchase %s for %d gold?%s",
+            buying_from_list ? "items in your shopping list" : "selected items",
+            cost, too_expensive ? " This will use your shop voucher." : "").c_str(),
+            true, 'n', false, false, true);
+#else
     more = formatted_string::parse_string(make_stringf(
                "<%s>Purchase items%s for %d gold? %s (%s/N)</%s>\n",
                col.c_str(),
@@ -1317,7 +1409,9 @@ void ShopMenu::purchase_selected()
                col.c_str()));
     more += old_more;
     update_more();
-    if (!yesno(nullptr, true, 'n', false, false, true))
+    const bool confirmed = yesno(nullptr, true, 'n', false, false, true);
+#endif
+    if (!confirmed)
     {
         more = old_more;
         update_more();
