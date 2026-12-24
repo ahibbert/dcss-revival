@@ -604,7 +604,9 @@ int TilesFramework::handle_mouse(wm_mouse_event &event)
     }
 
     // REVIVAL (iOS): remember whether this press lands on the pulled-up
-    // bag grid, so the bag can fold away once an item is used/selected.
+    // bag grid, for the item-action trace below. The bag itself stays
+    // up after an item action (Aydin ruling, 24 Dec): it folds only
+    // on a deliberate close (bag tab toggle or a dungeon tap).
     const bool revival_press_in_bag = revival_panels_bag_open()
         && m_active_layer == LAYER_NORMAL
         && event.event == wm_mouse_event::PRESS
@@ -638,12 +640,16 @@ int TilesFramework::handle_mouse(wm_mouse_event &event)
         // REVIVAL (iOS): the press used/selected a bag item (paging and
         // tab switches return CK_NO_KEY, converted to 0 above, so they
         // keep the bag up). The item action has already happened inside
-        // the region's handler; fold the bag away behind it.
+        // the region's handler. The bag STAYS UP behind it: Aydin ruled
+        // (24 Dec) that the inventory remains open until he closes it
+        // deliberately (bag tab toggle, or a dungeon tap via the
+        // dismissal branch above). An earlier version folded the bag
+        // here after every item action, which read in play as the
+        // inventory hiding after every tap.
         if (revival_press_in_bag)
         {
-            printf("REVIVAL bag mouse: item action key=%d at %d,%d; folding\n",
+            printf("REVIVAL bag mouse: item action key=%d at %d,%d; bag stays open\n",
                    return_key, event.px, event.py);
-            revival_close_bag();
         }
         return return_key;
     }

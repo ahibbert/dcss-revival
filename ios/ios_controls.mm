@@ -1231,6 +1231,25 @@ int RevivalConsumeAutoverify(NSString *crawlDir)
         for (NSUInteger i = 0; i < nums.count && i < 2; i++)
             gAutovPts[i] = nums[i].intValue;
     }
+    else if (contents && [contents containsString:@"armed-v15"])
+    {
+        mode = 15;
+        NSArray<NSString *> *parts = [contents
+            componentsSeparatedByCharactersInSet:
+                [NSCharacterSet whitespaceAndNewlineCharacterSet]];
+        NSMutableArray<NSNumber *> *nums = [NSMutableArray array];
+        for (NSString *p in parts)
+        {
+            if (p.length == 0)
+                continue;
+            NSScanner *sc = [NSScanner scannerWithString:p];
+            int v;
+            if ([sc scanInt:&v] && sc.isAtEnd)
+                [nums addObject:@(v)];
+        }
+        for (NSUInteger i = 0; i < nums.count && i < 2; i++)
+            gAutovPts[i] = nums[i].intValue;
+    }
     else if (contents && [contents containsString:@"armed-v14"])
     {
         mode = 14;
@@ -1466,6 +1485,135 @@ int RevivalConsumeAutoverify(NSString *crawlDir)
 
 void RevivalRunAutoverify(void)
 {
+    if (gAutovMode == 15)
+    {
+        // Bag-persistence drive (24 Dec): open the bag once, tap
+        // several items WITHOUT reopening, and assert the bag stays
+        // open after each item action; then close it deliberately via
+        // the bag toggle and assert it folds. Guards Aydin's ruling
+        // that the inventory stays open until he closes it.
+        const int tapX = gAutovPts[0];
+        const int tapY = gAutovPts[1];
+        std::thread([tapX, tapY] {
+            auto step = [](const char *what, void (^fn)(void)) {
+                NSString *line = [NSString stringWithFormat:
+                    @"autoverify-v15 %s", what];
+                printf("REVIVAL %s\n", [line UTF8String]);
+                fflush(stdout);
+                RevivalLogControls(line);
+                fn();
+            };
+            auto wait = [](int ms) {
+                std::this_thread::sleep_for(std::chrono::milliseconds(ms));
+            };
+            auto shot = [](NSString *name) {
+                dispatch_async(dispatch_get_main_queue(), ^{
+                    UIWindow *window = gControls ? gControls.hostWindow : nil;
+                    if (!window)
+                        return;
+                    UIGraphicsBeginImageContextWithOptions(window.bounds.size,
+                                                           NO, 0);
+                    [window drawViewHierarchyInRect:window.bounds
+                                  afterScreenUpdates:YES];
+                    UIImage *image = UIGraphicsGetImageFromCurrentImageContext();
+                    UIGraphicsEndImageContext();
+                    NSData *png = UIImagePNGRepresentation(image);
+                    NSString *path = [[gControlsLogPath
+                        stringByDeletingLastPathComponent]
+                        stringByAppendingPathComponent:
+                            [NSString stringWithFormat:
+                                @"revival-v15-%@.png", name]];
+                    [png writeToFile:path atomically:YES];
+                    RevivalLogControls([NSString stringWithFormat:
+                        @"autoverify-v15 screenshot %@", path]);
+                });
+            };
+            auto toggleBag = [] {
+                dispatch_async(dispatch_get_main_queue(), ^{
+                    if (gControls)
+                        [gControls toggleBag];
+                });
+            };
+            auto bagState = [](const char *when) {
+                RevivalLogControls([NSString stringWithFormat:
+                    @"autoverify-v15 bag state after %s: %s",
+                    when, revival_panels_bag_open() ? "open" : "shut"]);
+            };
+            auto tapItem = [](int n) {
+                int x = 0, y = 0;
+                char desc[256] = {};
+                if (!revival_autoverify_item_cell_at(
+                        n, &x, &y, desc, sizeof(desc)))
+                {
+                    RevivalLogControls([NSString stringWithFormat:
+                        @"autoverify-v15 no item %d", n]);
+                    return false;
+                }
+                RevivalLogControls([NSString stringWithFormat:
+                    @"autoverify-v15 tapping item %d: %s at %d,%d",
+                    n, desc, x, y]);
+                RevivalPushTap(x, y);
+                return true;
+            };
+
+            step("title screen", ^{ shot(@"title"); });
+            wait(10000);
+            step("dismiss title", ^{
+                RevivalPushTap(gPortraitSim ? 220 : 478,
+                               gPortraitSim ? 480 : 220);
+            });
+            wait(3000);
+            step("startup menu", ^{ shot(@"menu"); });
+            step("select save row", ^{ RevivalPushTap(tapX, tapY); });
+            wait(2000);
+            step("activate save row", ^{ RevivalPushTap(tapX, tapY); });
+            wait(8000);
+            step("entered game", ^{});
+            for (int i = 0; i < 6; ++i)
+            {
+                step("dismiss entry more prompt", ^{
+                    RevivalPushKey(SDLK_SPACE);
+                });
+                wait(500);
+            }
+            step("open bag", ^{ toggleBag(); });
+            wait(1500);
+            bagState("open");
+            step("tap item 0", ^{ tapItem(0); });
+            wait(3000);
+            step("dismiss any more prompt", ^{
+                RevivalPushKey(SDLK_SPACE);
+            });
+            wait(1000);
+            bagState("item 0");
+            step("item 0 screenshot", ^{ shot(@"item0"); });
+            step("tap item 1 (no reopen)", ^{ tapItem(1); });
+            wait(3000);
+            step("dismiss any more prompt", ^{
+                RevivalPushKey(SDLK_SPACE);
+            });
+            wait(1000);
+            bagState("item 1");
+            step("item 1 screenshot", ^{ shot(@"item1"); });
+            step("tap item 2 (no reopen)", ^{ tapItem(2); });
+            wait(3000);
+            step("dismiss any more prompt", ^{
+                RevivalPushKey(SDLK_SPACE);
+            });
+            wait(1000);
+            bagState("item 2");
+            step("deliberate close (bag toggle)", ^{ toggleBag(); });
+            wait(1500);
+            bagState("deliberate close");
+            step("close screenshot", ^{ shot(@"closed"); });
+            step("save and exit (Ctrl+S)", ^{
+                RevivalPushKey(SDLK_s, KMOD_CTRL);
+            });
+            wait(5000);
+            step("done", ^{});
+        }).detach();
+        return;
+    }
     if (gAutovMode == 14)
     {
         const int tapX = gAutovPts[0];
