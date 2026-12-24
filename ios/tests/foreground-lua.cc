@@ -250,6 +250,19 @@ static string option(char c)
     return string("c_process_lua_option('automagic_slot','") + c + "',0)";
 }
 
+static void dungeon_fixture()
+{
+    lua_State *vm = luaL_newstate();
+    require(vm != nullptr, "allocate dungeon fixture");
+    luaL_openlibs(vm);
+    if (luaL_dofile(vm, "../../ios/tests/foreground-dungeon.lua") != LUA_OK)
+    {
+        std::fprintf(stderr, "Dungeon fixture: %s\n", lua_tostring(vm, -1));
+        std::exit(1);
+    }
+    lua_close(vm);
+}
+
 int main()
 {
     {
@@ -370,4 +383,5 @@ int main()
     std::printf("PASS %d checks, %d stock payload comparisons, %d refusals, "
                 "zero prepare callbacks or input, one manual input probe\n",
                 checks, outcomes, rejected);
+    dungeon_fixture();
 }
