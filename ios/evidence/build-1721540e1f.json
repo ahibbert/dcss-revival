@@ -1,0 +1,449 @@
+{
+  "host_tests": "host-1721540e1f.json",
+  "head": "1721540e1ffe1a0b9a5b9ea5a4d64dd2065aaae1",
+  "version": "0.35.0-111-g1721540e1f",
+  "targets": {
+    "iphoneos": {
+      "bundle_checks": {
+        "credits_sha256": "a16ef7fadf955094f330a61a7b63265e029ff21f5557262f03b4480e55c7d9e1",
+        "notices_match_source": true,
+        "privacy_manifest_sha256": "58a4f9888a0817c109bebef0b820990ea5c7abe5158523db507fc70c5cf85089",
+        "phone": [
+          "UIInterfaceOrientationPortrait",
+          "UIInterfaceOrientationLandscapeLeft",
+          "UIInterfaceOrientationLandscapeRight"
+        ],
+        "tablet": [
+          "UIInterfaceOrientationLandscapeLeft",
+          "UIInterfaceOrientationLandscapeRight"
+        ],
+        "loose_icons": {
+          "AppIcon83.5x83.5@2x.png": [
+            167,
+            167
+          ],
+          "AppIcon60x60@2x.png": [
+            120,
+            120
+          ],
+          "AppIcon76x76@2x.png": [
+            152,
+            152
+          ],
+          "AppIcon1024.png": [
+            1024,
+            1024
+          ]
+        },
+        "compiled_assets": false,
+        "signed_archive_checked": false,
+        "matched_lua_scripts_sha256": {
+          "dlua/userbase.lua": "d55edb7da427afe575d4ad78b3a676bb17addd5d63c8e95977694ef0c4f0c303",
+          "dlua/persist.lua": "e7825a41757ec28b71f6a24409bb92f39ab30bc39b2c51de09a588e5df2418fc",
+          "clua/stash.lua": "59e5e4fefc7b92ac4227940c98764c54bbf85e00599573a74a395bb78aee06ec",
+          "clua/delays.lua": "1b08b7748f9b39ad38efa64a7d434e6d24778b8944dfb9a26957e8e458fc1308",
+          "clua/autofight.lua": "eefdc3eb9f65fd60028b00a89978cfc5bf02df37a309470f910605ac6a855897",
+          "clua/automagic.lua": "e872573b6408ac95b99a70e09a129bddb1f8f1c310ef3481dc5cd5857b3195ee",
+          "clua/kills.lua": "5e098ce5709e0eafb94e86896db4bbf6ef065df96287235fc7837f71d1774faf",
+          "dlua/point.lua": "72faa32d5d0d4d466d16af9fc1e74bf737ac728b18805bb51bf4e15d2f95183a",
+          "dlua/fnwrap.lua": "4e3e48936382ed096193b8cfc2ec93b2ca3c328b0fe424ee293d047cb686e789",
+          "dlua/util.lua": "ad5e2a04f8f91e32608253e176317fb0bce16e07901193c61424972170c35cf0",
+          "dlua/dungeon.lua": "4e768f2f403ea33e11909c21a5e02daa0f08631302a14e82470a8bdbc53999fe",
+          "dlua/luamark.lua": "e121b2b40a003b32ea92e7d0b54a9fc32363b08b82743bab36f10bafd7627938",
+          "dlua/lm_pdesc.lua": "e340b07481cb67f5c826b270d729e6c7a4de69918018cbde7ffbd81ab874a7d9",
+          "dlua/lm_1way.lua": "c7ac15ed23bac32e49eafea309410fcb7c034d155b9d37ba50f62d9175d6430a",
+          "dlua/lm_props.lua": "7a3211a21f77ef2c15fac1fdaa422fd664bf6f4a90c18942dda84cb71f098b29",
+          "dlua/lm_trove.lua": "8ce5273a0718fe94999b56b7236a9a5189399de142dfeadae6400da7db23d7b0"
+        },
+        "startup_restore_and_name_collision": true,
+        "seed_controls": [
+          "Seeds depend on version %s.",
+          "Random (0)",
+          "Pregenerate",
+          "[ Begin ]",
+          "12345",
+          "67890"
+        ],
+        "god_touch_controls": [
+          "[ Abandon ]",
+          "[ Keep ]",
+          " Choose Keep or Abandon.",
+          "%s (%d/%d)"
+        ]
+      },
+      "touch_strings": [
+        "Choose a stat to increase by %d",
+        "Reroll",
+        "Confirm ",
+        "Choose ",
+        "Typed ",
+        "Mark listed items",
+        "Buy shopping list",
+        "Purchase %s for %d gold?%s",
+        "%s%s target: %s",
+        "clear all targets",
+        "Set amount",
+        "Prev tab",
+        "Tap a stack. Part cancels."
+      ],
+      "status_symbols": [
+        "15_print_stats_hpii",
+        "15_print_stats_mpii",
+        "11print_statsv",
+        "20_print_status_lightsi",
+        "14TilesFramework21is_using_small_layoutEv"
+      ],
+      "viewport_symbols": [
+        "13DungeonRegion6insideEii",
+        "13DungeonRegion6renderEv",
+        "14TilesFramework12zoom_dungeonEb"
+      ],
+      "touch_symbols": [
+        "revival_choose_item_amount",
+        "revival_choose_staged_amount"
+      ],
+      "movement_methods": [
+        "layoutPanelTargets",
+        "panelRevision",
+        "trackSwipePoint:",
+        "padRepeatTimerFired:",
+        "padUp:",
+        "padCancelled:"
+      ],
+      "aim_controls": [
+        "aimDown:",
+        "aimUp:",
+        "aimCancel:",
+        "Select target",
+        "Cancel targeting",
+        "Next target",
+        "Previous target",
+        "More targeting actions"
+      ],
+      "target_options": [
+        "Examine square",
+        "Target list",
+        "Show path",
+        "Select as endpoint",
+        "Actions and help",
+        "Tap to aim. Select confirms. More for options."
+      ],
+      "quiver_controls": [
+        "quiver-actions",
+        "All spells",
+        "All abilities",
+        "Clear quiver",
+        "More choices   Focus off",
+        "More choices   Focus on"
+      ],
+      "travel_controls": [
+        "travel-options",
+        "Travel to waypoint",
+        "Travel to altar",
+        "Travel to branch",
+        "Nearby levels",
+        "Parent branch",
+        "Assign waypoint",
+        "Delete waypoints",
+        "Deepest",
+        "Erase",
+        "Numbers"
+      ],
+      "stash_controls": [
+        "stash-picker",
+        "stash-actions",
+        "By item type",
+        "By location",
+        "All known places",
+        "At waypoints",
+        "Recent searches",
+        "Choose a location",
+        "Choose matches",
+        "Switch to Examine",
+        "Show useless and duplicate results",
+        "More to show hidden results"
+      ],
+      "map_controls": [
+        "map-options",
+        "map-exclusion-radius",
+        "Select map destination",
+        "Exit map",
+        "More map actions",
+        "Find on map",
+        "Examine map square",
+        "Travel exclusions",
+        "Choose radius",
+        "Find unexplored area",
+        "Back to map",
+        "One square"
+      ],
+      "note_controls": [
+        "note-branch",
+        "note-depth",
+        "level-note",
+        "note-confirm",
+        "Annotate level",
+        "Add a note",
+        "Remove all ! marks",
+        "Add warning (!)",
+        " and remove warning",
+        "Edit text",
+        "Save note"
+      ],
+      "settings_controls": [
+        "Movement and help",
+        "Swipe (default)",
+        "Hold to repeat",
+        "A longer swipe can move several squares.",
+        "System Commands, replay messages",
+        "Select your character at startup to resume.",
+        "RevivalSwipeDefaultV1",
+        "RevivalControlMode",
+        "layoutSettingsPanel"
+      ],
+      "terminal_symbols": [
+        "_renamex_np",
+        "publish_initial_save",
+        "stage_initial_save",
+        "retire_finished_game",
+        "retire_finished_save",
+        "_fgetxattr",
+        "_fsetxattr"
+      ],
+      "id": "com.pebblerocket.dcssrevival",
+      "uuid": "676DB35D-E45A-3D36-80C8-D1CDA8E52FB7",
+      "dsym": [
+        "build-ios/symbols.S6abMPMk/StoneSoupRevival.dSYM"
+      ],
+      "sha256": "07b01ac3a2b10b702e0510d7b36604205a3b90be6f7a5966f0182eebb7d5af30",
+      "files": 1556,
+      "notices": 14,
+      "version": "0.35.0",
+      "number": "1"
+    },
+    "iphonesimulator": {
+      "bundle_checks": {
+        "credits_sha256": "a16ef7fadf955094f330a61a7b63265e029ff21f5557262f03b4480e55c7d9e1",
+        "notices_match_source": true,
+        "privacy_manifest_sha256": "58a4f9888a0817c109bebef0b820990ea5c7abe5158523db507fc70c5cf85089",
+        "phone": [
+          "UIInterfaceOrientationPortrait",
+          "UIInterfaceOrientationLandscapeLeft",
+          "UIInterfaceOrientationLandscapeRight"
+        ],
+        "tablet": [
+          "UIInterfaceOrientationLandscapeLeft",
+          "UIInterfaceOrientationLandscapeRight"
+        ],
+        "loose_icons": {
+          "AppIcon83.5x83.5@2x.png": [
+            167,
+            167
+          ],
+          "AppIcon60x60@2x.png": [
+            120,
+            120
+          ],
+          "AppIcon76x76@2x.png": [
+            152,
+            152
+          ],
+          "AppIcon1024.png": [
+            1024,
+            1024
+          ]
+        },
+        "compiled_assets": false,
+        "signed_archive_checked": false,
+        "matched_lua_scripts_sha256": {
+          "dlua/userbase.lua": "d55edb7da427afe575d4ad78b3a676bb17addd5d63c8e95977694ef0c4f0c303",
+          "dlua/persist.lua": "e7825a41757ec28b71f6a24409bb92f39ab30bc39b2c51de09a588e5df2418fc",
+          "clua/stash.lua": "59e5e4fefc7b92ac4227940c98764c54bbf85e00599573a74a395bb78aee06ec",
+          "clua/delays.lua": "1b08b7748f9b39ad38efa64a7d434e6d24778b8944dfb9a26957e8e458fc1308",
+          "clua/autofight.lua": "eefdc3eb9f65fd60028b00a89978cfc5bf02df37a309470f910605ac6a855897",
+          "clua/automagic.lua": "e872573b6408ac95b99a70e09a129bddb1f8f1c310ef3481dc5cd5857b3195ee",
+          "clua/kills.lua": "5e098ce5709e0eafb94e86896db4bbf6ef065df96287235fc7837f71d1774faf",
+          "dlua/point.lua": "72faa32d5d0d4d466d16af9fc1e74bf737ac728b18805bb51bf4e15d2f95183a",
+          "dlua/fnwrap.lua": "4e3e48936382ed096193b8cfc2ec93b2ca3c328b0fe424ee293d047cb686e789",
+          "dlua/util.lua": "ad5e2a04f8f91e32608253e176317fb0bce16e07901193c61424972170c35cf0",
+          "dlua/dungeon.lua": "4e768f2f403ea33e11909c21a5e02daa0f08631302a14e82470a8bdbc53999fe",
+          "dlua/luamark.lua": "e121b2b40a003b32ea92e7d0b54a9fc32363b08b82743bab36f10bafd7627938",
+          "dlua/lm_pdesc.lua": "e340b07481cb67f5c826b270d729e6c7a4de69918018cbde7ffbd81ab874a7d9",
+          "dlua/lm_1way.lua": "c7ac15ed23bac32e49eafea309410fcb7c034d155b9d37ba50f62d9175d6430a",
+          "dlua/lm_props.lua": "7a3211a21f77ef2c15fac1fdaa422fd664bf6f4a90c18942dda84cb71f098b29",
+          "dlua/lm_trove.lua": "8ce5273a0718fe94999b56b7236a9a5189399de142dfeadae6400da7db23d7b0"
+        },
+        "startup_restore_and_name_collision": true,
+        "seed_controls": [
+          "Seeds depend on version %s.",
+          "Random (0)",
+          "Pregenerate",
+          "[ Begin ]",
+          "12345",
+          "67890"
+        ],
+        "god_touch_controls": [
+          "[ Abandon ]",
+          "[ Keep ]",
+          " Choose Keep or Abandon.",
+          "%s (%d/%d)"
+        ]
+      },
+      "touch_strings": [
+        "Choose a stat to increase by %d",
+        "Reroll",
+        "Confirm ",
+        "Choose ",
+        "Typed ",
+        "Mark listed items",
+        "Buy shopping list",
+        "Purchase %s for %d gold?%s",
+        "%s%s target: %s",
+        "clear all targets",
+        "Set amount",
+        "Prev tab",
+        "Tap a stack. Part cancels."
+      ],
+      "status_symbols": [
+        "15_print_stats_hpii",
+        "15_print_stats_mpii",
+        "11print_statsv",
+        "20_print_status_lightsi",
+        "14TilesFramework21is_using_small_layoutEv"
+      ],
+      "viewport_symbols": [
+        "13DungeonRegion6insideEii",
+        "13DungeonRegion6renderEv",
+        "14TilesFramework12zoom_dungeonEb"
+      ],
+      "touch_symbols": [
+        "revival_choose_item_amount",
+        "revival_choose_staged_amount"
+      ],
+      "movement_methods": [
+        "layoutPanelTargets",
+        "panelRevision",
+        "trackSwipePoint:",
+        "padRepeatTimerFired:",
+        "padUp:",
+        "padCancelled:"
+      ],
+      "aim_controls": [
+        "aimDown:",
+        "aimUp:",
+        "aimCancel:",
+        "Select target",
+        "Cancel targeting",
+        "Next target",
+        "Previous target",
+        "More targeting actions"
+      ],
+      "target_options": [
+        "Examine square",
+        "Target list",
+        "Show path",
+        "Select as endpoint",
+        "Actions and help",
+        "Tap to aim. Select confirms. More for options."
+      ],
+      "quiver_controls": [
+        "quiver-actions",
+        "All spells",
+        "All abilities",
+        "Clear quiver",
+        "More choices   Focus off",
+        "More choices   Focus on"
+      ],
+      "travel_controls": [
+        "travel-options",
+        "Travel to waypoint",
+        "Travel to altar",
+        "Travel to branch",
+        "Nearby levels",
+        "Parent branch",
+        "Assign waypoint",
+        "Delete waypoints",
+        "Deepest",
+        "Erase",
+        "Numbers"
+      ],
+      "stash_controls": [
+        "stash-picker",
+        "stash-actions",
+        "By item type",
+        "By location",
+        "All known places",
+        "At waypoints",
+        "Recent searches",
+        "Choose a location",
+        "Choose matches",
+        "Switch to Examine",
+        "Show useless and duplicate results",
+        "More to show hidden results"
+      ],
+      "map_controls": [
+        "map-options",
+        "map-exclusion-radius",
+        "Select map destination",
+        "Exit map",
+        "More map actions",
+        "Find on map",
+        "Examine map square",
+        "Travel exclusions",
+        "Choose radius",
+        "Find unexplored area",
+        "Back to map",
+        "One square"
+      ],
+      "note_controls": [
+        "note-branch",
+        "note-depth",
+        "level-note",
+        "note-confirm",
+        "Annotate level",
+        "Add a note",
+        "Remove all ! marks",
+        "Add warning (!)",
+        " and remove warning",
+        "Edit text",
+        "Save note"
+      ],
+      "settings_controls": [
+        "Movement and help",
+        "Swipe (default)",
+        "Hold to repeat",
+        "A longer swipe can move several squares.",
+        "System Commands, replay messages",
+        "Select your character at startup to resume.",
+        "RevivalSwipeDefaultV1",
+        "RevivalControlMode",
+        "layoutSettingsPanel"
+      ],
+      "terminal_symbols": [
+        "_renamex_np",
+        "publish_initial_save",
+        "stage_initial_save",
+        "retire_finished_game",
+        "retire_finished_save",
+        "_fgetxattr",
+        "_fsetxattr"
+      ],
+      "id": "com.pebblerocket.dcssrevival.uitests",
+      "uuid": "6D8D91EE-CDB4-3EC9-B348-7E6D8853ADAD",
+      "dsym": [
+        "build-sim/symbols.zouerv4D/StoneSoupRevival.dSYM"
+      ],
+      "sha256": "f38e8d0ae12ebb17e7f5daff50d023704d0ff1474e5e8b64e3226d457155fcd8",
+      "files": 1556,
+      "notices": 14,
+      "version": "0.35.0",
+      "number": "1"
+    }
+  },
+  "differences": [
+    "Info.plist",
+    "StoneSoupRevival"
+  ],
+  "launched": false,
+  "signed_for_device": false
+}

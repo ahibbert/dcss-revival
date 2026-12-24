@@ -1,0 +1,196 @@
+{
+  "source": [
+    "d4167f703bba944db20fd87d765b72b9ac8fced4",
+    "lua 063543f83c30e4bd7ab10dd8221c73691b247e3a",
+    "sqlite c8da44de4f27147a9d756863a6f3c89f536af93c",
+    "pcre 710ea426a54999192b21bab80b46f11aaaa4753e",
+    "zlib 1229e39b4db7cd6718ee0a5dc0c3c0454a42ada3"
+  ],
+  "version": "0.35.0-109-gb8a144e6d6",
+  "executable_sha256": "d75e4b141dec5a7460672ab824fa324645c1743c983f68b33668f2923fd1f7bd",
+  "host": "macOS arm64 console build of committed crawl-ref with stock non-tile code. Engine identical to b8a144e6d6. No iOS prefix or experimental checkpoint. Predates the iOS-only altar controls.",
+  "build": "make -j4 crawl NO_OPTIMIZE=y MACOSX_MIN_VERSION=13.0 NO_PKGCONFIG=y BUILD_LUA=y BUILD_SQLITE=y BUILD_PCRE=y DATADIR=<archived source> SAVEDIR=<unused private fallback>",
+  "build_logs": {
+    "build-1.log": "c02516a218260586d50ad54fd9be1fc05ee14246dbb0992bf2e761778f6599cc",
+    "build-2.log": "e424ef6dd5c87507ab3c0ded3e692f286f45f0b2b8ad14a27a1ae8fec8d7169b"
+  },
+  "build_notes": "First build lacked the pinned zlib source. The second built after staging that submodule. Linker reported duplicate libz. Fallback directory absent before and after testing.",
+  "evidence_root": "proof/canonical-v1/console-d4167f703b",
+  "profiles": [
+    {
+      "name": "QaElmDec",
+      "initial_manifest": "b6f6670cce5c595b7cacb76e41fb53209d01123c5c9d309e47dd1348df1acc8b",
+      "start": {
+        "init.txt": "15d830c3e2f2e52e394d28c126c926991d107ed395e8ab692e1ed200caa5694c",
+        "saves/QaElmDec.cs": "3e9d7bdb88f6d725efca8d49064df8889af14d3e8571d4d356486b9f15738188"
+      },
+      "initial_creation": "The first terminal probe closed before screen output and sent no key. A starter package remained. Only the subsequent verified fresh-process resume counts as a successful launch.",
+      "restored_starter_exit": 0,
+      "inputs": [
+        "wait",
+        "redraw",
+        "wait",
+        "redraw",
+        "wait",
+        "redraw",
+        "S",
+        "y"
+      ],
+      "session_exit": 0,
+      "post_session_manifest": "e99749833d0f2bebd10e73ba59d513b0c700004dc9b0445acc913d813330ee20",
+      "post_session": {
+        "init.txt": "15d830c3e2f2e52e394d28c126c926991d107ed395e8ab692e1ed200caa5694c",
+        "saves/QaElmDec.cs": "dddec142568639dbed5f08146dd1d06c73cb85f5b47cf72bb0cc215963747094"
+      },
+      "reopened_clock": "3.0",
+      "reopened_exit": 0,
+      "logs": {
+        "create": {
+          "log": "QaElmDec/create.tty",
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "size": 0,
+          "clock": [],
+          "save_prompt": false,
+          "welcome_back": false,
+          "dungeon_one": false,
+          "full_health": false,
+          "full_magic": false
+        },
+        "resume": {
+          "log": "QaElmDec/resume.tty",
+          "sha256": "49edcb4487a0796e9a5be4b81b81754d3fa9a13063a6c232bc0222fa37462aaa",
+          "size": 2977,
+          "clock": [
+            "0.0",
+            "0.0"
+          ],
+          "save_prompt": true,
+          "welcome_back": true,
+          "dungeon_one": true,
+          "full_health": true,
+          "full_magic": true
+        },
+        "advance": {
+          "log": "QaElmDec/advance.tty",
+          "sha256": "30cb9a0ba15df2dfd8a69b15e5c3998b7673f5577153aa94b0e26f60596c8e13",
+          "size": 7198,
+          "clock": [
+            "0.0",
+            "1.0",
+            "2.0",
+            "3.0",
+            "3.0"
+          ],
+          "save_prompt": true,
+          "welcome_back": true,
+          "dungeon_one": true,
+          "full_health": true,
+          "full_magic": true
+        },
+        "load-advance": {
+          "log": "QaElmDec/load-advance.tty",
+          "sha256": "f4409c6d05b1cb7bb2a3d6019e798f094363fc4022c4cc4fc92368e417dee96e",
+          "size": 2977,
+          "clock": [
+            "3.0",
+            "3.0"
+          ],
+          "save_prompt": true,
+          "welcome_back": true,
+          "dungeon_one": true,
+          "full_health": true,
+          "full_magic": true
+        }
+      }
+    },
+    {
+      "name": "QaAshDec",
+      "initial_manifest": "d92cafcef86ac22623339a3f4a9567f7b15ef8be34ba3b26c1ec1c673b20fe34",
+      "start": {
+        "init.txt": "15d830c3e2f2e52e394d28c126c926991d107ed395e8ab692e1ed200caa5694c",
+        "saves/QaAshDec.cs": "56cae76d0488c09d68eda8c41da48b8346dd032daecdb5ba9a06c9856544f817"
+      },
+      "initial_creation": "Waited for the visible character on Dungeon:1, sent S and confirmed the displayed save prompt with y. Exit 0.",
+      "restored_starter_exit": 0,
+      "inputs": [
+        "wait",
+        "redraw",
+        "wait",
+        "redraw",
+        "wait",
+        "redraw",
+        "SIGKILL to the owned child only"
+      ],
+      "session_exit": -9,
+      "post_session_manifest": "82613d0fe0ad3da3ffd80a015df27adb6568dd2715f3ec34105e3c517de1aad4",
+      "post_session": {
+        "init.txt": "15d830c3e2f2e52e394d28c126c926991d107ed395e8ab692e1ed200caa5694c",
+        "saves/QaAshDec.cs": "d9034cef2e0ab7ef3ea9fed1316e3b62b7123c715327319e5d4b770683b2ba2c"
+      },
+      "reopened_clock": "0.0",
+      "reopened_exit": 0,
+      "logs": {
+        "create": {
+          "log": "QaAshDec/create.tty",
+          "sha256": "755d72d1c9834683be13583fea7015151b334e551a3a28a0778d5fa5856576c3",
+          "size": 3679,
+          "clock": [
+            "0.0",
+            "0.0"
+          ],
+          "save_prompt": true,
+          "welcome_back": false,
+          "dungeon_one": true,
+          "full_health": true,
+          "full_magic": true
+        },
+        "resume": {
+          "log": "QaAshDec/resume.tty",
+          "sha256": "d25f75a102651bbfeb02a31c4e012fe8903ae9ef33ae1cbc8b314dd057ba26d3",
+          "size": 3405,
+          "clock": [
+            "0.0",
+            "0.0"
+          ],
+          "save_prompt": true,
+          "welcome_back": true,
+          "dungeon_one": true,
+          "full_health": true,
+          "full_magic": true
+        },
+        "cut": {
+          "log": "QaAshDec/cut.tty",
+          "sha256": "cfa8ac3c040ea9f67ff931b4e6b9d272fd1cc1defac7659dc89a2f8b344ba413",
+          "size": 6668,
+          "clock": [
+            "0.0",
+            "1.0",
+            "2.0",
+            "3.0"
+          ],
+          "save_prompt": false,
+          "welcome_back": true,
+          "dungeon_one": true,
+          "full_health": true,
+          "full_magic": true
+        },
+        "load-cut": {
+          "log": "QaAshDec/load-cut.tty",
+          "sha256": "d25f75a102651bbfeb02a31c4e012fe8903ae9ef33ae1cbc8b314dd057ba26d3",
+          "size": 3405,
+          "clock": [
+            "0.0",
+            "0.0"
+          ],
+          "save_prompt": true,
+          "welcome_back": true,
+          "dungeon_one": true,
+          "full_health": true,
+          "full_magic": true
+        }
+      }
+    }
+  ],
+  "safety": "Only QaElmDec and QaAshDec were generated. No inherited environment, private HOME, working directory, CRAWL_DIR, TMPDIR, macro, morgue and explicit rc, separate PTYs. Independently restored and verified init-only files before first launch. Retained generated packages and init only for replay, excluded regenerated caches. Launch required fresh, distinct files matching approved manifest hashes. Rechecked frozen and independently restored bytes after playback.",
+  "scope": "Serial stock engine character startup, three normal waits, manual save versus terminating the owned disposable process, fresh-process restore. The characters and generated dungeons differ. This measures console behavior at the displayed game time. No app, installed container, touch input, device, production save, background notification, power loss or terminal death was exercised."
+}
