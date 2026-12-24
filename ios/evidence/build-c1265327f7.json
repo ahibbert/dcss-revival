@@ -1,0 +1,36 @@
+{
+  "head": "c1265327f796b9b486efd176a0707477245260b5",
+  "version": "0.35.0-53-gc1265327f7",
+  "targets": {
+    "iphoneos": {
+      "id": "com.pebblerocket.dcssrevival",
+      "uuid": "A4FFD956-4A86-3032-8465-4BD0A1C3C566",
+      "dsym": [
+        "build-ios/symbols.AEspzNq2/StoneSoupRevival.dSYM"
+      ],
+      "sha256": "2318c1ae0a45de719dfbf1b5f9770c819668295948e93e56ccb5b316099fa083",
+      "files": 1556,
+      "notices": 14,
+      "version": "0.35.0",
+      "number": "1"
+    },
+    "iphonesimulator": {
+      "id": "com.pebblerocket.dcssrevival.uitests",
+      "uuid": "83CBB855-A5A2-3807-B7EE-5BC699EECBBF",
+      "dsym": [
+        "build-sim/symbols.rfjbm6P3/StoneSoupRevival.dSYM"
+      ],
+      "sha256": "bc99cbdbb91a2a3d63309e47e45354e75b89b6a2371569f81a82877c7dbbe2c7",
+      "files": 1556,
+      "notices": 14,
+      "version": "0.35.0",
+      "number": "1"
+    }
+  },
+  "differences": [
+    "Info.plist",
+    "StoneSoupRevival"
+  ],
+  "launched": false,
+  "signed_for_device": false
+}
