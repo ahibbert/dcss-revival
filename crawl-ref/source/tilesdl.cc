@@ -1760,6 +1760,9 @@ void TilesFramework::do_layout()
                          revival_top - (tile_oh - tile_ih)/2, 0);
     m_region_tile->tile_iw = tile_iw;
     m_region_tile->tile_ih = tile_ih;
+#ifdef REVIVAL_IOS
+    m_region_tile->tile_top = revival_top;
+#endif
 
     // Resize and place the message window.
     VColour overlay_col = Options.tile_overlay_col;

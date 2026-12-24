@@ -46,7 +46,8 @@ public:
     const coord_def &get_cursor() const { return m_cursor[CURSOR_MOUSE]; }
     void to_screen_coords(const coord_def &gc, coord_def *pc) const;
 
-    int tile_iw, tile_ih;
+    // Visible window rectangle, distinct from the centered tile plane.
+    int tile_iw = 0, tile_ih = 0, tile_top = 0;
 
 protected:
     void recalculate() override;

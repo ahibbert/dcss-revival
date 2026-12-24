@@ -243,7 +243,7 @@ void DungeonRegion::render()
     }
 
     set_transform();
-    glmanager->set_scissor(0, 0, tile_iw, tile_ih);
+    glmanager->set_scissor(0, tile_top, tile_iw, tile_ih);
     if (Options.tile_display_mode == "tiles")
         m_buf_dngn.draw_tiles();
     else
@@ -428,7 +428,12 @@ void DungeonRegion::recalculate()
 
 bool DungeonRegion::inside(int x, int y)
 {
+#ifdef REVIVAL_IOS
+    // Match the screen-space clip. mouse_pos handles the plane offset.
+    return x >= 0 && x < tile_iw && y >= tile_top && y < tile_top + tile_ih;
+#else
     return x >= 0 && y >= 0 && x <= tile_iw && y <= tile_ih;
+#endif
 }
 
 static bool _handle_distant_monster(monster* mon, unsigned char mod)
