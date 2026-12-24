@@ -5,11 +5,8 @@
 // with -Dmain=crawl_main), so this file owns SDL_main and does the
 // platform setup the game expects:
 //
-//   The game wants a *writable* crawl_dir holding dat/, settings/ and
-//   docs/ — saves, morgue files and the description databases all live
-//   under it. The bundle ships a pristine copy in crawldata/; on first
-//   launch (or when the data version marker changes) we copy it into
-//   the app's Documents directory and pass -dir pointing at the copy.
+//   Read packaged resources directly from the signed app bundle.
+//   Keep the existing -dir for player-owned data on every upgrade.
 //
 // No game logic lives here; this is platform plumbing only.
 
@@ -19,6 +16,7 @@
 #include <SDL.h>
 
 #import "ios_controls.h"
+#include "RevivalResources.h"
 
 #include <cerrno>
 #include <chrono>
@@ -32,85 +30,37 @@
 // The game's entry point (main.cc, renamed at compile time).
 int crawl_main(int argc, char *argv[]);
 
-static const char *kDataVersion = "0.35.0-spike3";
+static std::string resourceRoot;
+
+// Used by files.cc only on this port. The path stays alive through crawl_main.
+const char *RevivalResourceRoot()
+{
+    return resourceRoot.c_str();
+}
 
 extern "C" int SDL_main(int argc, char *argv[])
 {
     @autoreleasepool {
-        NSFileManager *fm = [NSFileManager defaultManager];
         NSString *docs = [NSSearchPathForDirectoriesInDomains(
             NSDocumentDirectory, NSUserDomainMask, YES) firstObject];
-        NSString *dest = [docs stringByAppendingPathComponent:@"StoneSoupRevival"];
         NSString *src = [[[NSBundle mainBundle] resourcePath]
             stringByAppendingPathComponent:@"crawldata"];
-        NSString *marker = [dest stringByAppendingPathComponent:@".revival-data-version"];
-        NSString *want = [NSString stringWithUTF8String:kDataVersion];
-
-        BOOL needCopy = YES;
-        if ([fm fileExistsAtPath:marker])
+        NSString *dest = [docs stringByAppendingPathComponent:@"StoneSoupRevival"];
+        char error[256] = {};
+        const char *bundle = [src fileSystemRepresentation];
+        const char *player = [dest fileSystemRepresentation];
+        if (!player || RevivalPreparePlayerDirectory(bundle,
+                [docs fileSystemRepresentation], error, sizeof(error)) != 0)
         {
-            NSString *have = [NSString stringWithContentsOfFile:marker
-                                                       encoding:NSUTF8StringEncoding
-                                                          error:nil];
-            if ([have isEqualToString:want]
-                && [fm fileExistsAtPath:[dest stringByAppendingPathComponent:@"dat"]])
-                needCopy = NO;
+            fprintf(stderr, "Cannot prepare game storage: %s\n", error);
+            SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "Unable to start",
+                "Game data or storage is unavailable. Your existing saves were "
+                "left in place. Check free space and reopen the app.", nullptr);
+            return 1;
         }
-        if (needCopy)
-        {
-            [fm removeItemAtPath:dest error:nil];
-            [fm createDirectoryAtPath:dest
-                withIntermediateDirectories:YES
-                                 attributes:nil
-                                      error:nil];
-            for (NSString *item in [fm contentsOfDirectoryAtPath:src error:nil])
-            {
-                [fm copyItemAtPath:[src stringByAppendingPathComponent:item]
-                            toPath:[dest stringByAppendingPathComponent:item]
-                             error:nil];
-            }
-            // copyItemAtPath preserves the bundle's read-only directory
-            // permissions (r-xr-xr-x), which would leave the game unable
-            // to create saves/, morgue/ etc. inside its crawl_dir. Make
-            // every copied directory owner-writable.
-            NSDirectoryEnumerator *en = [fm enumeratorAtPath:dest];
-            NSString *rel;
-            [fm setAttributes:@{NSFilePosixPermissions: @0755}
-                 ofItemAtPath:dest
-                        error:nil];
-            while ((rel = [en nextObject]) != nil)
-            {
-                NSString *full = [dest stringByAppendingPathComponent:rel];
-                NSDictionary *attrs = [fm attributesOfItemAtPath:full error:nil];
-                if ([attrs fileType] == NSFileTypeDirectory)
-                {
-                    [fm setAttributes:@{NSFilePosixPermissions: @0755}
-                         ofItemAtPath:full
-                                error:nil];
-                }
-            }
-            [want writeToFile:marker
-                   atomically:YES
-                     encoding:NSUTF8StringEncoding
-                        error:nil];
-        }
-
-        // Simulation flags (revival-phonesim) must be read before the
-        // init file is written and the panels are configured.
-        RevivalDetectSimFlags(dest);
-
-        // REVIVAL (iOS portrait): regenerate the init file for THIS
-        // device's launch orientation and phone zoom default.
-        RevivalWriteDeviceInit(dest);
-
-        // Sidebar panels: tell the game this device's shape (compact
-        // stat strip on phones, bag pull-up on both) before it lays
-        // anything out. Both panels start folded.
+        resourceRoot = bundle;
+        int width = 0, height = 0;
         RevivalConfigurePanels();
-
-        // One-shot self-verification hook (see ios_controls.h). Never
-        // armed in normal use; the flag file is not in the bundle.
-        int autoverify = RevivalConsumeAutoverify(dest);
 
         // The GL wrapper drives the OpenGL ES 1.x fixed-function
         // pipeline. Upstream requests an ES 1.0 context only on
@@ -126,30 +76,44 @@ extern "C" int SDL_main(int argc, char *argv[])
         // on phones; iPad remains landscape-only. Keep SDL's orientation
         // hint in step with the plist (the same short-side test used by
         // RevivalConfigurePanels).
-        CGRect screenBounds = [UIScreen mainScreen].bounds;
-        BOOL phoneUI = MIN(screenBounds.size.width, screenBounds.size.height)
-                       <= 500.0;
+        BOOL phoneUI = UIDevice.currentDevice.userInterfaceIdiom == UIUserInterfaceIdiomPhone;
         SDL_SetHint(SDL_HINT_ORIENTATIONS,
-                    phoneUI && RevivalLandscapeSimForced()
-                        ? "LandscapeRight"
-                        : phoneUI && RevivalPortraitSimForced()
-                        ? "Portrait"
-                        : phoneUI ? "Portrait LandscapeLeft LandscapeRight"
+                    phoneUI ? "Portrait LandscapeLeft LandscapeRight"
                             : "LandscapeLeft LandscapeRight");
-        SDL_InitSubSystem(SDL_INIT_VIDEO);
-        SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 1);
-        SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 0);
-        SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK,
-                            SDL_GL_CONTEXT_PROFILE_ES);
+        if (SDL_InitSubSystem(SDL_INIT_VIDEO) != 0)
+        {
+            fprintf(stderr, "SDL video startup failed: %s\n", SDL_GetError());
+            SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "Unable to start",
+                "The game display could not start. Reopen the app.", nullptr);
+            return 1;
+        }
+        RevivalDeviceWindowSize(width, height);
+        if (SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 1) != 0
+            || SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 0) != 0
+            || SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK,
+                                   SDL_GL_CONTEXT_PROFILE_ES) != 0)
+        {
+            fprintf(stderr, "SDL GL setup failed: %s\n", SDL_GetError());
+            SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "Unable to start",
+                "The game display could not be configured. Reopen the app.", nullptr);
+            return 1;
+        }
         // Touch drives the mouse path, exactly as the Android build
         // relies on; don't let synthetic mouse events double back
         // into touch events.
         SDL_SetHint(SDL_HINT_TOUCH_MOUSE_EVENTS, "1");
         SDL_SetHint(SDL_HINT_MOUSE_TOUCH_EVENTS, "0");
 
-        static std::string dirStorage;
-        dirStorage = [dest UTF8String];
+        // All path overrides come from the app. Never pass arbitrary launch
+        // arguments through to the game's save, script or wizard options.
+        std::string dirStorage(player);
+        std::string initStorage = resourceRoot + "/init.txt";
+        std::string widthOpt = "tile_window_width = " + std::to_string(width);
+        std::string heightOpt = "tile_window_height = " + std::to_string(height);
 
+        // Legacy timing workaround retained pending native first-presentation
+        // diagnosis (round3/startup-plan.md). It is not evidence of readiness.
+        // The exact SDL host now also emits non-input expose on readiness/resume.
         // The tiles UI draws on demand: it renders a frame when an
         // event arrives. On desktop SDL the new window immediately
         // produces window events, which drives the first frame; on
@@ -176,32 +140,19 @@ extern "C" int SDL_main(int argc, char *argv[])
         args.push_back(argc > 0 ? argv[0] : (char *)"crawl");
         args.push_back((char *)"-dir");
         args.push_back(&dirStorage[0]);
-        if (autoverify == 2)
-        {
-            args.push_back((char *)"-name");
-            args.push_back((char *)"Spike");
-            args.push_back((char *)"-species");
-            args.push_back((char *)"Minotaur");
-            args.push_back((char *)"-background");
-            args.push_back((char *)"Fighter");
-        }
-        else if (autoverify == 3)
-        {
-            // No -name: the run stops at the name prompt, which is
-            // what the v3 script tests.
-            args.push_back((char *)"-species");
-            args.push_back((char *)"Minotaur");
-            args.push_back((char *)"-background");
-            args.push_back((char *)"Fighter");
-        }
-        for (int i = 1; i < argc; i++)
-            args.push_back(argv[i]);
+        // Use the packaged defaults and supply dimensions in memory. Neither
+        // a stale forced-prompt test config nor a legacy generated init file
+        // will be overwritten or activated on upgrade.
+        args.push_back((char *)"-rc");
+        args.push_back(&initStorage[0]);
+        args.push_back((char *)"-extra-opt-last");
+        args.push_back(&widthOpt[0]);
+        args.push_back((char *)"-extra-opt-last");
+        args.push_back(&heightOpt[0]);
         args.push_back(nullptr);
         // Touch control schemes (TAP / PAD / SWIPE) install
         // themselves once the game's window exists.
         RevivalInstallControlsAsync(dest);
-        if (autoverify)
-            RevivalRunAutoverify();
 
         return crawl_main(static_cast<int>(args.size()) - 1, args.data());
     }

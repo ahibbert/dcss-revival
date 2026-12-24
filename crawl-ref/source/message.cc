@@ -4,6 +4,9 @@
 **/
 
 #include "AppHdr.h"
+#ifdef REVIVAL_IOS
+#include "RevivalMore.h"
+#endif
 
 #include "message.h"
 
@@ -712,7 +715,11 @@ public:
             cgotoxy(1, last_row, GOTO_MSG);
             // Need to read_key while cursor_control in scope.
             cursor_control con(true);
+#ifdef REVIVAL_IOS
+            readkey_more(user);
+#else
             readkey_more();
+#endif
         }
         else
         {
@@ -1882,10 +1889,22 @@ static void readkey_more(bool user_forced)
     unwind_bool unwind_more(_more, true);
 #endif
     mouse_control mc(MOUSE_MODE_MORE);
+#ifdef REVIVAL_IOS
+    // Enter only after the existing autoclear check and forced-input flush.
+    revival_more::wait_scope native_more(user_forced);
+#endif
 
     do
     {
         keypress = getch_ck();
+#ifdef REVIVAL_IOS
+        if (keypress == revival_more::sentinel)
+        {
+            if (user_forced && revival_more::context().finish())
+                break;
+            continue;
+        }
+#endif
         if (keypress == CK_REDRAW)
         {
             redraw_screen();

@@ -4,11 +4,23 @@
 **/
 
 #include "AppHdr.h"
+#ifdef REVIVAL_IOS
+#include "RevivalMore.h"
+#endif
+#ifdef REVIVAL_IOS
+#include "RevivalMovement.h"
+#endif
 
 #include <numeric>
 #include <stack>
 #include <chrono>
 #include <cwctype>
+
+#if defined(REVIVAL_VERBOSE_DIAGNOSTICS)
+#define REVIVAL_DIAGNOSTIC(...) printf(__VA_ARGS__)
+#else
+#define REVIVAL_DIAGNOSTIC(...) ((void)0)
+#endif
 
 #include "ui.h"
 #include "cio.h"
@@ -686,7 +698,91 @@ void Text::wrap_text_to_size(int width, int height)
 
 #ifdef USE_TILE_LOCAL
     if (wrap_text || ellipsize)
-        m_text_wrapped = m_font->split(m_text, width, height);
+    {
+#ifdef REVIVAL_IOS
+        if (wrap_long_words && width > 0)
+        {
+            formatted_string text_to_split = m_text;
+            // Save labels use one foreground colour and one text op. Leave
+            // richer formatted text on the normal split path.
+            int text_op = -1;
+            int colour_ops = 0;
+            bool plain_single_colour = true;
+            for (size_t i = 0; i < text_to_split.ops.size(); ++i)
+            {
+                const auto& op = text_to_split.ops[i];
+                if (op.type == FSOP_TEXT)
+                {
+                    if (text_op != -1)
+                        plain_single_colour = false;
+                    else
+                        text_op = i;
+                }
+                else if (op.type == FSOP_COLOUR)
+                {
+                    if (text_op != -1 || ++colour_ops > 1)
+                        plain_single_colour = false;
+                }
+                else
+                    plain_single_colour = false;
+            }
+            if (plain_single_colour && text_op >= 0)
+            {
+                const string& source = text_to_split.ops[text_op].text;
+                string wrapped;
+                size_t start = 0;
+                while (start < source.size())
+                {
+                    size_t end = start;
+                    while (end < source.size() && source[end] != ' '
+                           && source[end] != '\n' && source[end] != '\t')
+                        ++end;
+                    string word = source.substr(start, end - start);
+                    if (m_font->string_width(word.c_str()) > (unsigned)width)
+                    {
+                        char* glyph = &word[0];
+                        string chunk;
+                        while (*glyph)
+                        {
+                            char* next = next_glyph(glyph);
+                            string unit(glyph, next - glyph);
+                            if (!chunk.empty()
+                                && m_font->string_width((chunk + unit).c_str())
+                                                        > (unsigned)width)
+                            {
+                                wrapped += chunk;
+                                wrapped += '\n';
+                                chunk.clear();
+                            }
+                            chunk += unit;
+                            glyph = next;
+                        }
+                        wrapped += chunk;
+                    }
+                    else
+                        wrapped += word;
+
+                    if (end < source.size())
+                    {
+                        size_t delimiter_end = end + 1;
+                        while (delimiter_end < source.size()
+                               && (source[delimiter_end] == ' '
+                                   || source[delimiter_end] == '\n'
+                                   || source[delimiter_end] == '\t'))
+                            ++delimiter_end;
+                        wrapped.append(source, end, delimiter_end - end);
+                        end = delimiter_end;
+                    }
+                    start = end;
+                }
+                text_to_split.ops[text_op].text = std::move(wrapped);
+            }
+            m_text_wrapped = m_font->split(text_to_split, width, height);
+        }
+        else
+#endif
+            m_text_wrapped = m_font->split(m_text, width, height);
+    }
     else
         m_text_wrapped = m_text;
 
@@ -1716,8 +1812,8 @@ void Popup::_allocate_region()
     const bool revival_startup_portrait = tiles.revival_portrait()
         && !species::is_valid(you.species);
     if (revival_startup_portrait)
-        printf("REVIVAL startup popup: available=%dx%d child-min=%d nat=%d\n",
-               m_region.width, m_region.height, hsr.min, hsr.nat);
+        REVIVAL_DIAGNOSTIC("REVIVAL startup popup: available=%dx%d child-min=%d nat=%d\n",
+                           m_region.width, m_region.height, hsr.min, hsr.nat);
 #endif
 #ifdef USE_TILE_LOCAL
     region.width = max(hsr.min, min(region.width, hsr.nat));
@@ -1726,8 +1822,8 @@ void Popup::_allocate_region()
         const int before = region.width;
         region.width = max(1, min(region.width,
                                   m_region.width - 2 * pad));
-        printf("REVIVAL startup popup: width-clamp=%d->%d\n",
-               before, region.width);
+        REVIVAL_DIAGNOSTIC("REVIVAL startup popup: width-clamp=%d->%d\n",
+                           before, region.width);
     }
 #endif
     SizeReq vsr = m_child->get_preferred_size(VERT, region.width);
@@ -2460,6 +2556,9 @@ void PlayerDoll::_allocate_region()
 
 void UIRoot::push_child(shared_ptr<Widget> ch, KeymapContext km)
 {
+#ifdef REVIVAL_IOS
+    revival_movement::context().interrupt();
+#endif
     Widget* focus;
     if (auto popup = dynamic_cast<Popup*>(ch.get()))
         focus = popup->get_child().get();
@@ -2489,6 +2588,9 @@ void UIRoot::push_child(shared_ptr<Widget> ch, KeymapContext km)
 
 void UIRoot::pop_child()
 {
+#ifdef REVIVAL_IOS
+    revival_movement::context().interrupt();
+#endif
     top_child()->_emit_layout_pop();
     m_root.pop_child();
     m_needs_layout = true;
@@ -2885,6 +2987,12 @@ bool UIRoot::on_event(wm_event& event)
         case WME_CUSTOMEVENT:
 #ifdef USE_TILE_LOCAL
         {
+#ifdef REVIVAL_IOS
+            if (event.custom.code == revival_more::event_code)
+                break; // Defense for direct UIRoot delivery, before timer casts.
+            if (event.custom.code == revival_movement::event_code)
+                break;
+#endif
             auto callback = reinterpret_cast<wm_timer_callback>(event.custom.data1);
             callback(0, nullptr);
             break;
@@ -3236,6 +3344,17 @@ void pump_events(int wait_event_timeout)
                 return;
         }
 
+#ifdef REVIVAL_IOS
+        // This private acknowledgement is only consumed by readkey_more(true).
+        // UI layouts discard it before remapping, dispatch and custom timers.
+        if (event.type == WME_CUSTOMEVENT
+            && event.custom.code == revival_more::event_code)
+            continue;
+        // Must precede event_filter, remap_key and the custom timer callback.
+        if (event.type == WME_CUSTOMEVENT
+            && event.custom.code == revival_movement::event_code)
+            continue;
+#endif
         // For consecutive mouse events, ignore all but the last,
         // since these can come in faster than crawl can redraw.
         if (event.type == WME_MOUSEMOTION && wm && wm->next_event_is(WME_MOUSEMOTION))
@@ -3266,6 +3385,9 @@ void pump_events(int wait_event_timeout)
             break;
 
         case WME_QUIT:
+#ifdef REVIVAL_IOS
+            revival_movement::context().interrupt();
+#endif
             crawl_state.seen_hups++;
             break;
 
@@ -3352,6 +3474,9 @@ NORETURN void restart_layout()
 
 int getch(KeymapContext km)
 {
+#ifdef REVIVAL_IOS
+    revival_movement::interruption_scope native_prompt;
+#endif
     // getch() can be called when there are no widget layouts, i.e.
     // older layout/rendering code is being used. these parts of code don't
     // set a dirty region, so we should do that now. One example of this

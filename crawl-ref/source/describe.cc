@@ -4127,6 +4127,225 @@ static vector<command_type> _allowed_actions(const item_def& item)
     return actions;
 }
 
+#if defined(USE_TILE_LOCAL) && defined(REVIVAL_IOS)
+static bool _bag_fire_available(const item_def &item)
+{
+    return !you.pending_revival && !crawl_state.updating_scores
+        && item.base_type == OBJ_MISSILES && !item_ever_evokable(item)
+        && in_inventory(item) && item.link >= 0 && item.link < ENDOFPACK
+        && _is_original_inventory_item(item)
+        && quiver::slot_to_action(item.link)->is_valid();
+}
+
+struct _touch_target_state
+{
+    bool *done;
+    int next_id = 0;
+    int armed_id = -1;
+    ui::Region armed_region;
+
+    void disarm() { armed_id = -1; }
+
+    shared_ptr<Text> add(const string &label, function<void()> on_activate)
+    {
+        auto target = make_shared<Text>();
+        target->set_text(formatted_string("[ " + label + " ]", CYAN));
+        target->set_wrap_text(true);
+        target->set_margin_for_sdl(4, 8, 4, 8);
+        target->min_size().width = 0;
+        target->min_size().height = max(44,
+            static_cast<int>(tiles.get_crt_font()->char_height()) * 2);
+        target->expand_h = true;
+        const int target_id = next_id++;
+        std::weak_ptr<Text> weak_target = target;
+        target->on_mousedown_event([this, target_id, weak_target](const MouseEvent& ev) {
+            if (ev.button() != MouseEvent::Button::Left)
+                return false;
+            auto target = weak_target.lock();
+            if (!target)
+                return true;
+            armed_id = target_id;
+            armed_region = target->get_region();
+            return true;
+        });
+        target->on_mouseup_event([this, target_id, weak_target, on_activate](const MouseEvent& ev) {
+            if (ev.button() != MouseEvent::Button::Left)
+                return false;
+            auto target = weak_target.lock();
+            const bool activate = armed_id == target_id && !*done && target
+                && target->get_region() == armed_region
+                && target->get_region().contains_point(ev.x(), ev.y());
+            disarm();
+            if (activate)
+                on_activate();
+            return true;
+        });
+        target->on_mouseleave_event([this, target_id](const MouseEvent&) {
+            if (armed_id == target_id)
+                disarm();
+            return true;
+        });
+        return target;
+    }
+};
+
+static int _bag_choose_amount(int limit, bool pickup)
+{
+    if (limit < 2)
+        return 0;
+
+    int amount = 1;
+    int confirmed = 0;
+    bool done = false;
+    auto state = make_shared<_touch_target_state>();
+    state->done = &done;
+    auto vbox = make_shared<Box>(Widget::VERT);
+    auto value = make_shared<Text>();
+    value->set_wrap_text(true);
+    value->set_margin_for_sdl(8, 8, 8, 8);
+    auto update_value = [&]() {
+        value->set_text(formatted_string(make_stringf("%s %d of %d",
+            pickup ? "Pick up" : "Drop", amount, limit), WHITE));
+    };
+    update_value();
+    vbox->add_child(value);
+
+    auto add_touch_target = [&](const string &label, function<void()> callback) {
+        return state->add(label, std::move(callback));
+    };
+    auto change = [&](int delta) {
+        if (delta > 0)
+            amount = delta >= limit - amount ? limit : amount + delta;
+        else
+            amount = max(1, amount + delta);
+        update_value();
+    };
+    auto adjustments = make_shared<Box>(Widget::HORZ);
+    adjustments->add_child(add_touch_target("-10", [&]() { change(-10); }));
+    adjustments->add_child(add_touch_target("-1", [&]() { change(-1); }));
+    adjustments->add_child(add_touch_target("+1", [&]() { change(1); }));
+    adjustments->add_child(add_touch_target("+10", [&]() { change(10); }));
+    vbox->add_child(adjustments);
+    auto presets = make_shared<Box>(Widget::HORZ);
+    presets->add_child(add_touch_target("One", [&]() { amount = 1; update_value(); }));
+    presets->add_child(add_touch_target("Half", [&]() {
+        amount = max(1, limit / 2);
+        update_value();
+    }));
+    presets->add_child(add_touch_target("All", [&]() { amount = limit; update_value(); }));
+    vbox->add_child(presets);
+    auto choices = make_shared<Box>(Widget::HORZ);
+    choices->add_child(add_touch_target("Cancel", [&]() { done = true; }));
+    choices->add_child(add_touch_target(pickup ? "Confirm pick up" : "Confirm drop", [&]() {
+        confirmed = amount;
+        done = true;
+    }));
+    vbox->add_child(choices);
+
+    vbox->max_size().width = tiles.get_crt_font()->char_width() * 34;
+    auto popup = make_shared<ui::Popup>(std::move(vbox));
+    popup->on_mousedown_event([&](const MouseEvent& ev) {
+        return ev.button() == MouseEvent::Button::Left;
+    });
+    popup->on_mouseup_event([&](const MouseEvent& ev) {
+        if (ev.button() != MouseEvent::Button::Left)
+            return false;
+        state->disarm();
+        return true;
+    });
+    popup->on_keydown_event([&](const KeyEvent& ev) {
+        if (ui::key_exits_popup(ev.key(), true))
+        {
+            state->disarm();
+            done = true;
+        }
+        return true;
+    });
+    ui::run_layout(std::move(popup), done);
+    return confirmed;
+}
+
+static bool _bag_amount_eligible(const item_def &item, command_type action)
+{
+    if (!item.defined() || !is_stackable_item(item)
+        || you.hp <= 0 || you.pending_revival || crawl_state.updating_scores
+        || item.base_type == OBJ_GOLD || item.quantity <= 1)
+        return false;
+    if (action == CMD_PICKUP)
+    {
+        // Voucher quantity is not reflected in its award, so avoid partial pickup.
+        if (item.is_type(OBJ_MISCELLANY, MISC_SHOP_VOUCHER))
+            return false;
+        if (in_inventory(item) || !you.on_current_level || item.pos != you.pos()
+            || item_is_stationary(item))
+            return false;
+        for (int i = 0; i < static_cast<int>(env.item.size()); ++i)
+            if (&env.item[i] == &item)
+            {
+                const int index = item.index();
+                return index == i && valid_item_index(index);
+            }
+        return false;
+    }
+    if (action == CMD_DROP)
+        return in_inventory(item) && item.link >= 0 && item.link < ENDOFPACK
+            && &you.inv[item.link] == &item && !item_is_equipped(item)
+            && item_is_droppable(item);
+    return false;
+}
+
+static bool _bag_same_stack_except_flags(const item_def &item,
+                                         const item_def &before)
+{
+    return item.defined() && before.defined() && items_similar(item, before)
+        && item.quantity == before.quantity && item.pos == before.pos
+        && item.link == before.link && item.slot == before.slot
+        && item.rnd == before.rnd
+        && item.inscription == before.inscription
+        && item.base_type == before.base_type && item.sub_type == before.sub_type;
+}
+
+static bool _bag_same_stack(const item_def &item, const item_def &before)
+{
+    return _bag_same_stack_except_flags(item, before) && item.flags == before.flags;
+}
+
+static bool _bag_apply_amount(item_def &item, command_type action,
+                              const item_def &before)
+{
+    if (!_bag_amount_eligible(item, action) || !_bag_same_stack(item, before))
+        return true;
+    if (action == CMD_DROP
+        && (!check_warning_inscriptions(item, OPER_DROP)
+            || !_bag_amount_eligible(item, action) || !_bag_same_stack(item, before)))
+        return true;
+
+    const int limit = item.quantity;
+    const int amount = _bag_choose_amount(limit, action == CMD_PICKUP);
+    if (amount < 1 || amount > limit || !_bag_amount_eligible(item, action)
+        || !_bag_same_stack(item, before))
+        return true;
+
+    if (action == CMD_DROP)
+        return !drop_item(item.link, amount);
+
+    const iflags_t old_flags = item.flags;
+    const bool partial = amount < item.quantity;
+    if (partial)
+    {
+        item.flags |= ISFLAG_DROPPED;
+        item.flags &= ~ISFLAG_THROWN;
+    }
+    const iflags_t staged_flags = item.flags;
+    const int index = item.index();
+    const bool picked_up = pickup_single_item(index, amount);
+    if (!picked_up && partial && _bag_same_stack_except_flags(item, before)
+        && item.flags == staged_flags)
+        item.flags = old_flags;
+    return !picked_up;
+}
+#endif
+
 static string _actions_desc(const vector<command_type>& actions)
 {
     // XX code duplication
@@ -4340,8 +4559,15 @@ void target_item(item_def &item)
  */
 command_type describe_item_popup(const item_def &item,
                                  function<void (string&)> fixup_desc,
-                                 bool do_actions)
+                                 bool do_actions
+#if defined(USE_TILE_LOCAL) && defined(REVIVAL_IOS)
+                                 , bool *bag_amount
+#endif
+                                 )
 {
+#if defined(USE_TILE_LOCAL) && defined(REVIVAL_IOS)
+    const bool bag_only = bag_amount != nullptr;
+#endif
     if (!item.defined() && item.base_type != OBJ_DETECTED)
         return CMD_NO_CMD;
 
@@ -4423,11 +4649,146 @@ command_type describe_item_popup(const item_def &item,
     title_hbox->set_margin_for_sdl(0, 0, 20, 0);
     vbox->add_child(std::move(title_hbox));
 
+    bool done = false;
+    command_type action = CMD_NO_CMD;
+    bool show_spell_success = false;
     auto scroller = make_shared<Scroller>();
     auto text = make_shared<Text>(fs_desc.trim());
     text->set_wrap_text(true);
+
+#if defined(USE_TILE_LOCAL) && defined(REVIVAL_IOS)
+    auto scroll_content = make_shared<Box>(Widget::VERT);
+    scroll_content->add_child(text);
+
+    auto touch_targets = make_shared<_touch_target_state>();
+    touch_targets->done = &done;
+    auto add_touch_target = [&](const string& label,
+                                function<void()> on_activate) {
+        return touch_targets->add(label, std::move(on_activate));
+    };
+
+    const vector<pair<spell_type,char>> touch_spell_map = map_chars_to_spells(spells);
+    for (const auto& entry : touch_spell_map)
+    {
+        const spell_type spell = entry.first;
+        scroll_content->add_child(add_touch_target(spell_title(spell),
+            [&, spell]() {
+                describe_spell(spell, nullptr, &item);
+                done = already_learning_spell();
+            }));
+    }
+
+    const auto touch_action_label = [](command_type cmd) {
+        switch (cmd)
+        {
+        case CMD_MAP_GOTO_TARGET: return string("Go to location");
+        case CMD_READ: return string("Read");
+        case CMD_QUAFF: return string("Quaff");
+        case CMD_EVOKE: return string("Evoke");
+        case CMD_QUIVER_ITEM: return string("Quiver item");
+        case CMD_PICKUP: return string("Pick up");
+        case CMD_WIELD_WEAPON: return string("Wield");
+        case CMD_UNWIELD_WEAPON: return string("Unwield");
+        case CMD_WEAR_ARMOUR: return string("Wear armour");
+        case CMD_REMOVE_ARMOUR: return string("Remove armour");
+        case CMD_WEAR_JEWELLERY: return string("Put on");
+        case CMD_REMOVE_JEWELLERY: return string("Remove");
+        case CMD_DROP: return string("Drop");
+        case CMD_ADJUST_INVENTORY: return string("Adjust inventory");
+        case CMD_SET_SKILL_TARGET: return string("Set skill target");
+        case CMD_INSCRIBE_ITEM: return string("Inscribe");
+        default: ASSERT(false); return string();
+        }
+    };
+    for (const command_type touch_action : actions)
+    {
+        string label = touch_action_label(touch_action);
+        if (touch_action == CMD_QUIVER_ITEM
+            && find(actions.begin(), actions.end(), CMD_QUAFF) != actions.end())
+        {
+            label = "Quiver potion";
+        }
+        scroll_content->add_child(add_touch_target(label,
+            [&, touch_action]() {
+                if (find(actions.begin(), actions.end(), touch_action) == actions.end())
+                    return;
+                action = touch_action;
+                done = true;
+            }));
+#if defined(USE_TILE_LOCAL) && defined(REVIVAL_IOS)
+        if (bag_only && do_actions && bag_amount
+            && (touch_action == CMD_PICKUP || touch_action == CMD_DROP)
+            && _bag_amount_eligible(item, touch_action))
+        {
+            const string amount_label = touch_action == CMD_PICKUP
+                ? "Pick up amount" : "Drop amount";
+            scroll_content->add_child(add_touch_target(amount_label,
+                [&, touch_action]() {
+                    if (bag_amount
+                        && find(actions.begin(), actions.end(), touch_action) != actions.end()
+                        && _bag_amount_eligible(item, touch_action))
+                    {
+                        *bag_amount = true;
+                        action = touch_action;
+                        done = true;
+                    }
+                }));
+        }
+#endif
+    }
+#if defined(USE_TILE_LOCAL) && defined(REVIVAL_IOS)
+    if (bag_only && do_actions && _bag_fire_available(item))
+    {
+        scroll_content->add_child(add_touch_target("Fire", [&]() {
+            if (_bag_fire_available(item))
+            {
+                action = CMD_FIRE;
+                done = true;
+            }
+        }));
+    }
+#endif
+
+    scroller->set_child(scroll_content);
+    vbox->add_child(scroller);
+
+    auto touch_controls = make_shared<Box>(Widget::HORZ);
+    touch_controls->add_child(add_touch_target("Scroll up", [&]() {
+        scroller->set_scroll(scroller->get_scroll()
+            - max(44, scroller->get_region().height - 44));
+    }));
+    touch_controls->add_child(add_touch_target("Scroll down", [&]() {
+        scroller->set_scroll(scroller->get_scroll()
+            + max(44, scroller->get_region().height - 44));
+    }));
+    if ((is_equippable_item(item) || is_usable_talisman(item))
+        && item.is_identified())
+    {
+        touch_controls->add_child(add_touch_target("Spell success", [&]() {
+            string spell_success;
+            if (!show_spell_success)
+            {
+                spell_success = _spell_fail_change_description(item,
+                                                               item_is_equipped(item));
+                if (spell_success.empty())
+                    return;
+            }
+            show_spell_success = !show_spell_success;
+            if (show_spell_success)
+                text->set_text(formatted_string::parse_string(spell_success));
+            else
+                text->set_text(fs_desc.trim());
+        }));
+    }
+    vbox->add_child(touch_controls);
+    vbox->add_child(add_touch_target("Cancel", [&]() {
+        action = CMD_NO_CMD;
+        done = true;
+    }));
+#else
     scroller->set_child(text);
     vbox->add_child(scroller);
+#endif
 
     formatted_string footer_text("", CYAN);
     if (!actions.empty())
@@ -4439,7 +4800,12 @@ command_type describe_item_popup(const item_def &item,
         footer->set_text(footer_text);
         footer->set_margin_for_crt(1, 0, 0, 0);
         footer->set_margin_for_sdl(20, 0, 0, 0);
+#if defined(USE_TILE_LOCAL) && defined(REVIVAL_IOS)
+        footer->set_wrap_text(true);
+        scroll_content->add_child(std::move(footer));
+#else
         vbox->add_child(std::move(footer));
+#endif
     }
 
 #ifdef USE_TILE_LOCAL
@@ -4448,10 +4814,19 @@ command_type describe_item_popup(const item_def &item,
 
     auto popup = make_shared<ui::Popup>(std::move(vbox));
 
-    bool done = false;
-    command_type action = CMD_NO_CMD;
+#if defined(USE_TILE_LOCAL) && defined(REVIVAL_IOS)
+    popup->on_mousedown_event([&](const MouseEvent& ev) {
+        return ev.button() == MouseEvent::Button::Left;
+    });
+    popup->on_mouseup_event([&](const MouseEvent& ev) {
+        if (ev.button() != MouseEvent::Button::Left)
+            return false;
+        touch_targets->disarm();
+        return true;
+    });
+#endif
+
     int lastch; // unused??
-    bool show_spell_success = false;
     popup->on_keydown_event([&](const KeyEvent& ev) {
         const auto key = ev.key() == '{' ? 'i' : ev.key();
         lastch = key;
@@ -4523,6 +4898,38 @@ command_type describe_item_popup(const item_def &item,
 
     return action;
 }
+
+#if defined(USE_TILE_LOCAL) && defined(REVIVAL_IOS)
+bool describe_bag_item(item_def &item)
+{
+    bool amount_requested = false;
+    item_def before;
+    const bool has_amount_snapshot = _bag_amount_eligible(item, CMD_PICKUP)
+        || _bag_amount_eligible(item, CMD_DROP);
+    if (has_amount_snapshot)
+        before = item;
+    const command_type action = describe_item_popup(item, nullptr, true,
+                                                     &amount_requested);
+    if (amount_requested)
+        return has_amount_snapshot
+            ? _bag_apply_amount(item, action, before) : true;
+    if (action == CMD_READ && !check_warning_inscriptions(item, OPER_READ))
+        return true;
+    if (action == CMD_QUAFF && !check_warning_inscriptions(item, OPER_QUAFF))
+        return true;
+    if (action == CMD_FIRE)
+    {
+        if (!_bag_fire_available(item))
+            return true;
+        item_def &original = you.inv[item.link];
+        if (!check_warning_inscriptions(original, OPER_FIRE))
+            return true;
+        quiver::slot_to_action(item.link)->trigger();
+        return false;
+    }
+    return _do_action(item, action);
+}
+#endif
 
 /**
  *  Describe any item in the game and offer interactions if available.

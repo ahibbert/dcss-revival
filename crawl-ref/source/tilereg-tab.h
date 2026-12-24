@@ -31,6 +31,9 @@ public:
     int active_tab() const;
     int num_tabs() const;
     int min_height_for_items() const;
+    // Configure the normal inventory layout while the iOS bag is open.
+    // Icon width remains in native tile units; ox is the painted pixel margin.
+    void set_bag_layout(bool enabled);
     void enable_tab(int idx);
     void disable_tab(int idx);
     int find_tab(string tab_name) const;

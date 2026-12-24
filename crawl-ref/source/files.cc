@@ -11,6 +11,9 @@
 #include <stdint.h>
 
 #include "AppHdr.h"
+#ifdef REVIVAL_IOS
+#include "RevivalMovement.h"
+#endif
 
 #include "files.h"
 
@@ -417,6 +420,11 @@ static vector<string> _get_base_dirs()
             path,
             B_PATH_NAME_LENGTH);
 #endif
+#ifdef REVIVAL_IOS
+    extern const char *RevivalResourceRoot();
+    const char *resource_root = RevivalResourceRoot();
+    const string rawbases[] = { resource_root ? resource_root : "" };
+#else
     const string rawbases[] =
     {
 #ifdef DATA_DIR_PATH
@@ -436,6 +444,8 @@ static vector<string> _get_base_dirs()
 #endif
     };
 
+#endif
+
     const string prefixes[] =
     {
         string("dat") + FILE_SEPARATOR,
@@ -444,7 +454,7 @@ static vector<string> _get_base_dirs()
 #endif
         string("docs") + FILE_SEPARATOR,
         string("settings") + FILE_SEPARATOR,
-#ifndef DATA_DIR_PATH
+#if !defined(DATA_DIR_PATH) && !defined(REVIVAL_IOS)
         string("..") + FILE_SEPARATOR + "docs" + FILE_SEPARATOR,
         string("..") + FILE_SEPARATOR + "dat" + FILE_SEPARATOR,
 #ifdef USE_TILE_LOCAL
@@ -2650,6 +2660,9 @@ static void _save_game_exit()
 
 void save_game(bool leave_game, const char *farewellmsg)
 {
+#ifdef REVIVAL_IOS
+    revival_movement::context().interrupt();
+#endif
     unwind_bool saving_game(crawl_state.saving_game, true);
     // Should you.no_save disable more here? Currently it entails an empty
     // package, and persists won't save, but there's a bunch of other stuff

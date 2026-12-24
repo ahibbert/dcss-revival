@@ -525,10 +525,23 @@ static void _construct_save_games_menu(shared_ptr<OuterMenu>& container,
         const COLOURS fg = chars.at(i).save_loadable ? WHITE : RED;
         auto text = chars.at(i).short_desc();
         bool wiz = strip_suffix(text, " (WIZ)");
+#if defined(REVIVAL_IOS) && defined(USE_TILE_LOCAL)
+        if (chars.at(i).save_loadable)
+            text = "Resume: " + text;
+#endif
         auto label = make_shared<Text>(formatted_string(text, fg));
+#if defined(REVIVAL_IOS) && defined(USE_TILE_LOCAL)
+        // Text recalculates wrapping from the allocated width, so rotation
+        // needs no cached orientation state and every save detail stays visible.
+        label->set_wrap_text(true);
+        label->set_wrap_long_words(true);
+#else
         label->set_ellipsize(true);
+#endif
 #ifdef USE_TILE_LOCAL
+#if !defined(REVIVAL_IOS)
         label->max_size().height = tiles.get_crt_font()->char_height();
+#endif
 #else
         label->max_size().height = 1;
 #endif
@@ -635,7 +648,13 @@ public:
         grid->add_child(std::move(mode_prompt), 0, 1);
         grid->add_child(game_modes_menu, 1, 1);
 
-        save_games_menu = make_shared<OuterMenu>(num_saves > 1, 1, num_saves + 1);
+        save_games_menu = make_shared<OuterMenu>(
+#if defined(REVIVAL_IOS) && defined(USE_TILE_LOCAL)
+                                                  num_saves > 0,
+#else
+                                                  num_saves > 1,
+#endif
+                                                  1, num_saves + 1);
         if (num_saves > 0)
         {
             auto save_prompt = make_shared<Text>("Saved games:");
@@ -644,7 +663,11 @@ public:
             save_games_menu->set_margin_for_sdl(0, 0, 10, 10);
 #ifdef USE_TILE_LOCAL
             save_prompt->min_size().height = TILE_Y + 2;
+#if defined(REVIVAL_IOS) && defined(USE_TILE_LOCAL)
+            save_games_menu->min_size().height = TILE_Y * min(num_saves + 1, 3);
+#else
             save_games_menu->min_size().height = TILE_Y * min(num_saves, 3);
+#endif
 #else
             save_games_menu->min_size().height = 2;
 #endif
@@ -693,10 +716,14 @@ public:
         // `long name long name the Vine Stalker Earth Elementalist`
         if (defaults.name.size() > 0 && _find_save(chars, defaults.name) != -1)
         {
+#if defined(REVIVAL_IOS) && defined(USE_TILE_LOCAL)
+            instructions_text += "<white>[tab]</white> quick-load last game\n";
+#else
             auto save = _find_save(chars, defaults.name);
             instructions_text +=
                     "<white>[tab]</white> quick-load last game: "
                     + chars[save].really_short_desc() + "\n";
+#endif
         }
         else if (_game_defined(defaults))
         {
@@ -710,8 +737,14 @@ public:
         if (recent_error_messages())
             instructions_text += " (<red>Errors during initialization!</red>)";
 
-        m_root->add_child(make_shared<Text>(
-                        formatted_string::parse_string(instructions_text)));
+        auto instructions = make_shared<Text>(
+                        formatted_string::parse_string(instructions_text));
+#if defined(REVIVAL_IOS) && defined(USE_TILE_LOCAL)
+        // Keep startup actions and initialization warnings readable at the
+        // width actually allocated to this popup, including after rotation.
+        instructions->set_wrap_text(true);
+#endif
+        m_root->add_child(std::move(instructions));
 
         descriptions->set_margin_for_crt(1, 0, 0, 0);
         descriptions->set_margin_for_sdl(10, 0, 0, 0);

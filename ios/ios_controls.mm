@@ -58,16 +58,27 @@
 
 #import <Foundation/Foundation.h>
 #import <UIKit/UIKit.h>
+#include "RevivalControlsLayout.h"
 
 #include <SDL.h>
+#include "../crawl-ref/source/RevivalMore.h"
+#include <SDL_syswm.h>
 
 #include <atomic>
 #include <chrono>
 #include <cmath>
 #include <cstdio>
 #include <thread>
+#include <vector>
 
 #import "ios_controls.h"
+#include "../crawl-ref/source/RevivalMovement.h"
+
+#if defined(REVIVAL_VERBOSE_DIAGNOSTICS)
+#define REVIVAL_DIAGNOSTIC(...) printf(__VA_ARGS__)
+#else
+#define REVIVAL_DIAGNOSTIC(...) ((void)0)
+#endif
 
 static const double kPi = 3.14159265358979323846;
 
@@ -79,103 +90,41 @@ extern void revival_panels_configure(bool phone_ui, bool bag_ui);
 extern void revival_panels_set(bool bag_open, bool stats_open);
 extern bool revival_panels_bag_open();
 extern bool revival_panels_stats_open();
-
-// Set by RevivalDetectSimFlags when a revival-phonesim flag file is
-// present: pretend this device is a phone (956x440 window, compact
-// stat strip) so phone-only code paths can be exercised on the iPad.
-static bool gPhoneSim = false;
-// Set only on phones when revival-portraitsim is consumed. The one-shot
-// flag forces portrait for this launch without changing normal rotation.
-static bool gPortraitSim = false;
-static bool gLandscapeSim = false;
-static bool gMoreForce = false;
+extern bool revival_publish_control_geometry(double aspect, double safe_bottom,
+                                             double cluster_top,
+                                             double safe_left = 0,
+                                             double safe_right = 0,
+                                             double keyboard_x = 0,
+                                             double keyboard_y = 0,
+                                             double keyboard_width = 0,
+                                             double keyboard_height = 0,
+                                             bool keyboard_visible = false);
 
 void RevivalConfigurePanels()
 {
     // REVIVAL (iOS portrait): the compact stat strip is phone-only;
     // the bag pull-up applies to both (one consistent behaviour, and
     // the iPad's sidebar grid is still small for fingers).
-    CGRect bounds = [UIScreen mainScreen].bounds;
-    CGFloat shortSide = MIN(bounds.size.width, bounds.size.height);
-    bool phone = shortSide <= 500.0 || gPhoneSim;
+    bool phone = UIDevice.currentDevice.userInterfaceIdiom == UIUserInterfaceIdiomPhone;
     revival_panels_configure(phone, true);
     revival_panels_set(false, false);
-    printf("REVIVAL panels: phone_ui=%s bag_ui=yes, both folded\n",
-           phone ? "yes" : "no");
-    fflush(stdout);
+    REVIVAL_DIAGNOSTIC("REVIVAL panels: phone_ui=%s bag_ui=yes, both folded\n",
+                       phone ? "yes" : "no");
 }
 
-// The phone zoom default: upstream renders dungeon tiles at
-// tile_cell_pixels * tile_viewport_scale, but on a 440pt-tall phone
-// window its layout code shrinks tiles to ~26pt to keep the whole LOS
-// on screen. 1.3 gives ~41pt tiles (see the tilesdl.cc REVIVAL patch,
-// which stops the layout from shrinking below an explicitly set scale).
-static const char *kZoomDefault = "1.3";
-
-// ---------------------------------------------------------------- init --
-
-void RevivalWriteDeviceInit(NSString *crawlDir)
+// Keep window dimensions in memory. Defaults live in the signed init.txt.
+void RevivalDeviceWindowSize(int &w, int &h)
 {
-    CGRect bounds = [UIScreen mainScreen].bounds;
-    // REVIVAL (iOS portrait): use the connected scene's launch
-    // orientation when available, with the legacy status-bar value as
-    // fallback. iPad stays landscape regardless of its orientation.
-    int w = (int)lrint(MAX(bounds.size.width, bounds.size.height));
-    int h = (int)lrint(MIN(bounds.size.width, bounds.size.height));
-    bool phone = MIN(bounds.size.width, bounds.size.height) <= 500.0;
-    UIInterfaceOrientation orientation = UIInterfaceOrientationUnknown;
-    if (@available(iOS 13.0, *))
+    // Initial estimate only, after SDL video initialization. SDL's real window
+    // size events remain authoritative; never borrow another scene's orientation.
+    SDL_Rect bounds{};
+    if (SDL_GetDisplayBounds(0, &bounds) == 0)
     {
-        for (UIScene *scene in UIApplication.sharedApplication.connectedScenes)
-        {
-            if ([scene isKindOfClass:[UIWindowScene class]])
-            {
-                orientation = ((UIWindowScene *)scene).interfaceOrientation;
-                break;
-            }
-        }
+        w = bounds.w;
+        h = bounds.h;
     }
-    if (orientation == UIInterfaceOrientationUnknown)
-        orientation = UIApplication.sharedApplication.statusBarOrientation;
-    if (phone && UIInterfaceOrientationIsPortrait(orientation))
-    {
-        w = (int)lrint(MIN(bounds.size.width, bounds.size.height));
-        h = (int)lrint(MAX(bounds.size.width, bounds.size.height));
-    }
-    if (gPhoneSim)
-    {
-        w = 956;
-        h = 440;
-    }
-    if (gPortraitSim)
-    {
-        w = 440;
-        h = 956;
-    }
-    if (gLandscapeSim)
-    {
-        w = 956;
-        h = 440;
-    }
-    NSString *body = [NSString stringWithFormat:
-        @"# Stone Soup Revival — init file, regenerated by the iOS shim\n"
-         "# on every launch with this device's launch-orientation point size.\n"
-         "# Per-device window sizing lives here so one build fits every\n"
-         "# phone and iPad. tile_viewport_scale is the phone zoom\n"
-         "# default; adjust in-game with the + / - buttons.\n"
-         "tile_window_width = %d\n"
-         "tile_window_height = %d\n"
-         "tile_cell_pixels = 32\n"
-         "tile_viewport_scale = %s\n",
-        w, h, kZoomDefault];
-    if (gMoreForce)
-        body = [body stringByAppendingString:@"force_more_message += .\n"];
-    NSString *path = [crawlDir stringByAppendingPathComponent:@"init.txt"];
-    [body writeToFile:path atomically:YES encoding:NSUTF8StringEncoding
-                error:nil];
-    printf("REVIVAL init: window %dx%d tile_viewport_scale %s\n",
-           w, h, kZoomDefault);
-    fflush(stdout);
+    else
+        w = h = 0; // Existing engine default-display sizing, no guessed resize.
 }
 
 // ------------------------------------------------------- event injection --
@@ -203,6 +152,32 @@ static void RevivalPushKey(SDL_Keycode sym, SDL_Keymod mod = KMOD_NONE)
         std::this_thread::sleep_for(std::chrono::milliseconds(40));
         RevivalPushKeyEvent(sym, mod, SDL_KEYUP);
     }).detach();
+}
+
+// Tagged native input retains its gesture generation until the engine read.
+static void RevivalPushMovement(SDL_Keycode sym, revival_movement::token token)
+{
+    if (!revival_movement::context().can_emit(token))
+        return;
+    int direction = 0;
+    switch (sym) {
+    case SDLK_KP_1: direction = 1; break;
+    case SDLK_KP_2: direction = 2; break;
+    case SDLK_KP_3: direction = 3; break;
+    case SDLK_KP_4: direction = 4; break;
+    case SDLK_KP_5: direction = 5; break;
+    case SDLK_KP_6: direction = 6; break;
+    case SDLK_KP_7: direction = 7; break;
+    case SDLK_KP_8: direction = 8; break;
+    case SDLK_KP_9: direction = 9; break;
+    default: return;
+    }
+    SDL_Event event{};
+    event.type = SDL_USEREVENT;
+    event.user.code = revival_movement::event_code;
+    event.user.data1 = reinterpret_cast<void *>(static_cast<uintptr_t>(direction));
+    event.user.data2 = reinterpret_cast<void *>(token);
+    SDL_PushEvent(&event);
 }
 
 // A tap, as SDL touch-to-mouse would deliver it: motion, button down,
@@ -242,6 +217,7 @@ static void RevivalPushTap(int x, int y)
 // was pulled up and has just been folded away — the tap is then
 // swallowed rather than forwarded (first tap dismisses).
 static BOOL RevivalDungeonTap();
+static void RevivalWakePanelGeometry(UIWindow *host);
 
 // A bare motion event, to wake the game loop so it applies a pending
 // panel change promptly (getch_ck applies it at its loop head).
@@ -273,6 +249,7 @@ static SDL_Keycode RevivalKeyForVector(double dx, double dy)
 // ------------------------------------------------------------ controls --
 
 static NSString *const kModeKey = @"RevivalControlMode";
+#if defined(REVIVAL_VERBOSE_DIAGNOSTICS)
 static NSString *gControlsLogPath = nil;
 
 static void RevivalLogControls(NSString *line)
@@ -298,6 +275,9 @@ static void RevivalLogControls(NSString *line)
         }
     }
 }
+#else
+#define RevivalLogControls(...) ((void)0)
+#endif
 
 // Container that only intercepts touches landing on its subviews, so
 // the gaps in the d-pad grid pass through to the game.
@@ -313,17 +293,32 @@ static void RevivalLogControls(NSString *line)
 
 static BOOL RevivalBagOpenOverlay();
 
+// Pure policy shared by construction, panel synchronization, and rotation.
+// Stats expansion leaves the dungeon-side controls available as before.
+static inline void RevivalMovementOverlayVisibility(
+    int mode, bool bagOpen, bool settingsOpen,
+    bool &padVisible, bool &swipeVisible)
+{
+    const bool gameplayOverlayEligible = !bagOpen && !settingsOpen;
+    padVisible = (mode == 1) && gameplayOverlayEligible;
+    swipeVisible = (mode == 2) && gameplayOverlayEligible;
+}
+
 // The SWIPE layer: owns touches over the dungeon side of the screen.
 // Sits at the window origin, so its local coordinates are window
 // coordinates, which is what forwarded taps need.
 @interface RevivalSwipeView : UIView
+- (void)resetTracking;
 @end
 @implementation RevivalSwipeView
 {
+
     CGPoint _anchor;
     NSTimeInterval _start;
     BOOL _tracking;
     BOOL _moved;
+    revival_movement::token _movementToken;
+    revival_movement::token _gestureToken;
 }
 - (void)touchesBegan:(NSSet<UITouch *> *)touches withEvent:(UIEvent *)event
 {
@@ -332,6 +327,10 @@ static BOOL RevivalBagOpenOverlay();
     UITouch *t = [touches anyObject];
     _anchor = [t locationInView:self];
     _start = [event timestamp];
+    const auto snapshot = revival_movement::context().snapshot();
+    _movementToken = (snapshot & 1) ? snapshot : 0;
+    _gestureToken = snapshot;
+    // Keep short taps working in menus; travel requires an eligible begin.
     _tracking = YES;
     _moved = NO;
     if (RevivalBagOpenOverlay())
@@ -343,13 +342,18 @@ static BOOL RevivalBagOpenOverlay();
 {
     if (!_tracking)
         return;
+    if (!revival_movement::context().same(_gestureToken))
+    {
+        [self resetTracking];
+        return;
+    }
     UITouch *t = [touches anyObject];
     CGPoint p = [t locationInView:self];
     double dx = p.x - _anchor.x;
     double dy = p.y - _anchor.y;
     if (hypot(dx, dy) >= 30.0)
     {
-        RevivalPushKey(RevivalKeyForVector(dx, dy));
+        RevivalPushMovement(RevivalKeyForVector(dx, dy), _movementToken);
         _anchor = p;
         _moved = YES;
     }
@@ -358,6 +362,11 @@ static BOOL RevivalBagOpenOverlay();
 {
     if (!_tracking)
         return;
+    if (!revival_movement::context().same(_gestureToken))
+    {
+        [self resetTracking];
+        return;
+    }
     _tracking = NO;
     if (!_moved && [event timestamp] - _start < 0.35)
     {
@@ -373,13 +382,40 @@ static BOOL RevivalBagOpenOverlay();
 - (void)touchesCancelled:(NSSet<UITouch *> *)touches
                withEvent:(UIEvent *)event
 {
+    revival_movement::context().interrupt(true);
+    [self resetTracking];
+}
+- (void)resetTracking
+{
     _tracking = NO;
+    _moved = NO;
+    _movementToken = 0;
+    _gestureToken = 0;
+}
+@end
+
+// Explicit acknowledgement. Ordinary taps and keyboard actions keep their policy.
+@interface RevivalMoreButton : UIButton
+@property (nonatomic, assign) uintptr_t shownToken;
+@property (nonatomic, assign) uintptr_t downToken;
+@end
+@implementation RevivalMoreButton
+- (BOOL)accessibilityActivate
+{
+    if (self.hidden || !self.enabled || !self.window)
+        return NO;
+    // VoiceOver is a deliberate activation with the same generation checks.
+    [self sendActionsForControlEvents:UIControlEventTouchDown];
+    [self sendActionsForControlEvents:UIControlEventTouchUpInside];
+    return YES;
 }
 @end
 
 @interface RevivalControls : NSObject
 @property (nonatomic, strong) RevivalPassthroughView *pad;
 @property (nonatomic, strong) RevivalSwipeView *swipe;
+@property (nonatomic, strong) RevivalMoreButton *moreButton;
+@property (nonatomic, assign) BOOL moreNeedsKeyboardDismiss;
 @property (nonatomic, strong) UIButton *kbButton;
 @property (nonatomic, strong) UIButton *bagButton;
 @property (nonatomic, strong) UIButton *gearButton;
@@ -396,20 +432,128 @@ static BOOL RevivalBagOpenOverlay();
 // REVIVAL (iOS portrait): bounds last observed by the sync timer.
 @property (nonatomic, assign) CGSize lastWindowSize;
 @property (nonatomic, strong) NSArray<UIView *> *clusterViews;
-@property (nonatomic, assign) CGFloat clusterBaseBottom;
-@property (nonatomic, assign) CGFloat clusterShift;
 @property (nonatomic, assign) UIWindow *hostWindow;
+@property (nonatomic, retain) NSArray<UIView *> *ownedViews;
+@property (nonatomic, retain) NSTimer *syncTimer;
+@property (nonatomic, assign) CGRect keyboardScreenFrame;
+@property (nonatomic, retain) NSTimer *padRepeatTimer;
+@property (nonatomic, assign) NSInteger padOwnerKey;
+@property (nonatomic, assign) uintptr_t padMovementToken;
 - (instancetype)initWithWindow:(UIWindow *)window;
+- (void)refreshMoreControl;
+- (void)invalidateMoreGesture;
+- (CGRect)visibleKeyboardRectForScreenFrame:(CGRect)screenFrame;
+- (void)updateKeyboardFrame:(CGRect)screenFrame;
+- (void)publishControlGeometry;
 - (void)relayoutForWindowBounds;
+- (void)cancelMovementInput;
+- (void)attachToWindow:(UIWindow *)window;
+- (void)detachFromWindow;
 - (void)toggleBag;
 - (void)toggleStats;
 - (BOOL)dungeonTapped; // folds any open panel; YES if one was open
 @end
 
-static std::atomic<bool> gPadActive{false};
-static SDL_Keycode gPadKey = SDLK_UNKNOWN;
-
 @implementation RevivalControls
+
+- (void)refreshMoreControl
+{
+    const CGRect oldFrame = _moreButton.frame;
+    const BOOL oldHidden = _moreButton.hidden;
+    const auto current = revival_more::context().snapshot();
+    const CGRect bounds = _hostWindow.bounds;
+    const UIEdgeInsets safe = _hostWindow.safeAreaInsets;
+    const CGRect keyboard = [self visibleKeyboardRectForScreenFrame:_keyboardScreenFrame];
+    const revival_more::rectangle occlusion{CGRectGetMinX(keyboard)-CGRectGetMinX(bounds),
+        CGRectGetMinY(keyboard)-CGRectGetMinY(bounds), keyboard.size.width, keyboard.size.height};
+    revival_more::rectangle frame{};
+    const BOOL fits = revival_more::context().button_rect(bounds.size.width,
+        bounds.size.height, safe.left, safe.top, safe.right, safe.bottom, frame, &occlusion);
+    const BOOL ready = _hostWindow && _moreButton.window == _hostWindow
+        && !_hostWindow.hidden && _hostWindow.alpha > 0
+        && _hostWindow.windowScene != nil
+        && _hostWindow.bounds.size.width > 0 && _hostWindow.bounds.size.height > 0
+        && _hostWindow.windowScene.activationState == UISceneActivationStateForegroundActive
+        && UIApplication.sharedApplication.applicationState == UIApplicationStateActive;
+    const BOOL visible = ready && fits && _settingsCard.hidden
+        && revival_more::context().can_emit(current);
+    const BOOL hasKeyboardOcclusion = !CGRectIsEmpty(keyboard);
+    // If no legal acknowledgement area remains, the existing explicit KB
+    // action dismisses the keyboard; it never completes this message wait.
+    _moreNeedsKeyboardDismiss = ready && _settingsCard.hidden && !fits
+        && hasKeyboardOcclusion && revival_more::context().can_emit(current);
+    [_kbButton setTitle:_moreNeedsKeyboardDismiss ? @"Hide KB" : @"KB" forState:UIControlStateNormal];
+    _kbButton.titleLabel.adjustsFontSizeToFitWidth = YES;
+    _kbButton.accessibilityLabel = _moreNeedsKeyboardDismiss
+        ? @"Hide keyboard to continue" : @"Toggle keyboard";
+    _kbButton.accessibilityHint = _moreNeedsKeyboardDismiss
+        ? @"Then activate Continue to acknowledge the required message." : nil;
+    if (!visible || _moreButton.shownToken != current)
+        _moreButton.downToken = 0;
+    _moreButton.shownToken = visible ? current : 0;
+    _moreButton.hidden = !visible;
+    _moreButton.enabled = visible;
+    // Actual engine geometry excludes the full portrait stats band, side stats,
+    // and messages even in overlay mode. No fixed-screen placement guesses.
+    if (fits)
+    {
+        const CGRect next = CGRectMake(CGRectGetMinX(bounds) + frame.x,
+            CGRectGetMinY(bounds) + frame.y, frame.width, frame.height);
+        if (!CGRectEqualToRect(_moreButton.frame, next))
+            _moreButton.frame = next;
+    }
+    if (!CGRectEqualToRect(oldFrame, _moreButton.frame)
+        || oldHidden != _moreButton.hidden)
+        _moreButton.downToken = 0;
+    if (visible)
+        [_hostWindow bringSubviewToFront:_moreButton];
+    [self publishControlGeometry];
+}
+
+- (void)invalidateMoreGesture
+{
+    _moreButton.downToken = 0;
+    revival_more::context().interrupt();
+    [self refreshMoreControl];
+}
+
+- (void)moreDown:(RevivalMoreButton *)button
+{
+    button.downToken = 0; // Interrupted/repeated downs cannot inherit an old token.
+    const auto shown = button.shownToken;
+    const CGRect frame = button.frame;
+    const BOOL hidden = button.hidden;
+    [self refreshMoreControl];
+    if (hidden == button.hidden && CGRectEqualToRect(frame, button.frame)
+        && !button.hidden && button.enabled && button.window == _hostWindow
+        && shown == button.shownToken
+        && revival_more::context().can_emit(button.shownToken))
+        button.downToken = button.shownToken;
+}
+
+- (void)moreCancel:(RevivalMoreButton *)button
+{
+    button.downToken = 0;
+}
+
+- (void)moreUp:(RevivalMoreButton *)button
+{
+    [self refreshMoreControl];
+    const auto down = button.downToken;
+    button.downToken = 0; // At most one event per deliberate activation.
+    const auto shown = button.shownToken;
+    if (!down || down != shown || button.hidden || !button.enabled
+        || !revival_more::context().can_emit(down))
+        return;
+    SDL_Event event{};
+    event.type = SDL_USEREVENT;
+    event.user.code = revival_more::event_code;
+    event.user.data1 = nullptr;
+    event.user.data2 = reinterpret_cast<void *>(down);
+    if (SDL_PushEvent(&event) <= 0)
+        fprintf(stderr, "REVIVAL Continue event rejected: %s\n", SDL_GetError());
+}
+
 
 + (UIButton *)clusterButton:(NSString *)title
 {
@@ -458,15 +602,12 @@ static SDL_Keycode gPadKey = SDLK_UNKNOWN;
 
     _phoneUI = (MIN(W, H) <= 500.0);
     _lastWindowSize = bounds.size;
+    _padOwnerKey = SDLK_UNKNOWN;
 
     // Bottom-right cluster, right to left: [⚙] [🎒] [KB] [-] [+].
     // The MOVE: cycling button is gone — scheme lives in settings.
-    CGFloat y = H - 34 - 10;
-    CGFloat x = W - 10;
-
-    x -= 44;
     _gearButton = [RevivalControls clusterButton:@"⚙"];
-    _gearButton.frame = CGRectMake(x, y, 44, 34);
+    _gearButton.frame = CGRectZero;
     _gearButton.titleLabel.font = [UIFont systemFontOfSize:17];
     _gearButton.autoresizingMask = UIViewAutoresizingFlexibleLeftMargin
                                  | UIViewAutoresizingFlexibleTopMargin;
@@ -474,9 +615,8 @@ static SDL_Keycode gPadKey = SDLK_UNKNOWN;
           forControlEvents:UIControlEventTouchUpInside];
     [window addSubview:_gearButton];
 
-    x -= 6 + 44;
     _bagButton = [RevivalControls clusterButton:@"🎒"];
-    _bagButton.frame = CGRectMake(x, y, 44, 34);
+    _bagButton.frame = CGRectZero;
     _bagButton.titleLabel.font = [UIFont systemFontOfSize:17];
     _bagButton.autoresizingMask = UIViewAutoresizingFlexibleLeftMargin
                                 | UIViewAutoresizingFlexibleTopMargin;
@@ -484,27 +624,24 @@ static SDL_Keycode gPadKey = SDLK_UNKNOWN;
         forControlEvents:UIControlEventTouchUpInside];
     [window addSubview:_bagButton];
 
-    x -= 6 + 40;
     _kbButton = [RevivalControls clusterButton:@"KB"];
-    _kbButton.frame = CGRectMake(x, y, 40, 34);
+    _kbButton.frame = CGRectZero;
     _kbButton.autoresizingMask = UIViewAutoresizingFlexibleLeftMargin
                                | UIViewAutoresizingFlexibleTopMargin;
     [_kbButton addTarget:self action:@selector(toggleKeyboard)
         forControlEvents:UIControlEventTouchUpInside];
     [window addSubview:_kbButton];
 
-    x -= 6 + 34;
     UIButton *zoomOut = [RevivalControls clusterButton:@"-"];
-    zoomOut.frame = CGRectMake(x, y, 34, 34);
+    zoomOut.frame = CGRectZero;
     zoomOut.autoresizingMask = UIViewAutoresizingFlexibleLeftMargin
                              | UIViewAutoresizingFlexibleTopMargin;
     [zoomOut addTarget:self action:@selector(zoomOut)
         forControlEvents:UIControlEventTouchUpInside];
     [window addSubview:zoomOut];
 
-    x -= 6 + 34;
     UIButton *zoomIn = [RevivalControls clusterButton:@"+"];
-    zoomIn.frame = CGRectMake(x, y, 34, 34);
+    zoomIn.frame = CGRectZero;
     zoomIn.autoresizingMask = UIViewAutoresizingFlexibleLeftMargin
                             | UIViewAutoresizingFlexibleTopMargin;
     [zoomIn addTarget:self action:@selector(zoomIn)
@@ -522,7 +659,6 @@ static SDL_Keycode gPadKey = SDLK_UNKNOWN;
     // REVIVAL: this file is compiled without ARC; own the array explicitly.
     _clusterViews = [[NSArray alloc] initWithObjects:_gearButton,
                      _bagButton, _kbButton, zoomOut, zoomIn, nil];
-    _clusterBaseBottom = CGRectGetMaxY(zoomIn.frame);
     _hostWindow = window;
     [[NSNotificationCenter defaultCenter]
         addObserver:self
@@ -534,6 +670,16 @@ static SDL_Keycode gPadKey = SDLK_UNKNOWN;
            selector:@selector(keyboardWillHide:)
                name:UIKeyboardWillHideNotification
              object:nil];
+    [[NSNotificationCenter defaultCenter]
+        addObserver:self
+           selector:@selector(keyboardWillChangeFrame:)
+               name:UIKeyboardWillChangeFrameNotification
+             object:nil];
+    [[NSNotificationCenter defaultCenter]
+        addObserver:self
+           selector:@selector(applicationWillResignActive:)
+               name:UIApplicationWillResignActiveNotification
+             object:nil];
 
     // Panel catcher: while the bag or the full stat panel is up, the
     // first tap on the dungeon side folds them away (and is
@@ -542,7 +688,7 @@ static SDL_Keycode gPadKey = SDLK_UNKNOWN;
     // (In SWIPE mode the swipe layer above it handles taps itself —
     // see RevivalDungeonTap.)
     _dismissButton = [UIButton buttonWithType:UIButtonTypeCustom];
-    _dismissButton.frame = CGRectMake(0, 0, W * 0.64, H);
+    _dismissButton.frame = CGRectMake(0, 0, H > W ? W : W * 0.64, H);
     _dismissButton.backgroundColor = [UIColor clearColor];
     _dismissButton.hidden = YES;
     [_dismissButton addTarget:self action:@selector(dismissPressed)
@@ -552,7 +698,7 @@ static SDL_Keycode gPadKey = SDLK_UNKNOWN;
     // D-pad: 3x3 grid, bottom-left, gaps pass touches through.
     const CGFloat cell = 56, gap = 5, padSize = 3 * cell + 2 * gap;
     _pad = [[RevivalPassthroughView alloc]
-        initWithFrame:CGRectMake(12, H - padSize - 12, padSize, padSize)];
+        initWithFrame:CGRectMake(12, 0, padSize, padSize)];
     _pad.autoresizingMask = UIViewAutoresizingFlexibleRightMargin
                           | UIViewAutoresizingFlexibleTopMargin;
     // Grid order: NW N NE / W wait E / SW S SE, as numpad keys.
@@ -587,7 +733,9 @@ static SDL_Keycode gPadKey = SDLK_UNKNOWN;
         [b addTarget:self action:@selector(padUp:)
             forControlEvents:UIControlEventTouchUpInside
                              | UIControlEventTouchUpOutside
-                             | UIControlEventTouchCancel];
+                             ];
+        [b addTarget:self action:@selector(padCancelled:)
+            forControlEvents:UIControlEventTouchCancel | UIControlEventTouchDragExit];
         [_pad addSubview:b];
     }
     [window addSubview:_pad];
@@ -595,7 +743,7 @@ static SDL_Keycode gPadKey = SDLK_UNKNOWN;
     // Swipe layer over the dungeon side of the screen (the stats /
     // inventory sidebar on the right keeps receiving real touches).
     _swipe = [[RevivalSwipeView alloc]
-        initWithFrame:CGRectMake(0, 0, W * 0.64, H)];
+        initWithFrame:CGRectMake(0, 0, H > W ? W : W * 0.64, H)];
     _swipe.backgroundColor = [UIColor clearColor];
     _swipe.autoresizingMask = UIViewAutoresizingFlexibleHeight;
     [window addSubview:_swipe];
@@ -619,14 +767,30 @@ static SDL_Keycode gPadKey = SDLK_UNKNOWN;
     // The game is the source of truth for panel state (it folds the
     // bag itself when an item is used); mirror it back into the
     // overlay a few times a second.
-    [NSTimer scheduledTimerWithTimeInterval:0.4
-                                     target:self
-                                   selector:@selector(syncFromGame)
-                                   userInfo:nil
-                                    repeats:YES];
-
-    [self applyMode];
-    [self syncPanelUI];
+    _moreButton = [RevivalMoreButton buttonWithType:UIButtonTypeSystem];
+    [_moreButton setTitle:@"Continue" forState:UIControlStateNormal];
+    [_moreButton setTitleColor:UIColor.whiteColor forState:UIControlStateNormal];
+    _moreButton.backgroundColor = [UIColor colorWithRed:0.12 green:0.26 blue:0.42 alpha:1];
+    _moreButton.titleLabel.font = [UIFont preferredFontForTextStyle:UIFontTextStyleHeadline];
+    _moreButton.titleLabel.adjustsFontForContentSizeCategory = YES;
+    _moreButton.layer.cornerRadius = 10;
+    _moreButton.isAccessibilityElement = YES;
+    _moreButton.accessibilityLabel = @"Continue";
+    _moreButton.accessibilityHint = @"Acknowledges the current required message.";
+    _moreButton.accessibilityIdentifier = @"revival.forced-more.continue";
+    _moreButton.hidden = YES;
+    _moreButton.enabled = NO;
+    [_moreButton addTarget:self action:@selector(moreDown:) forControlEvents:UIControlEventTouchDown];
+    [_moreButton addTarget:self action:@selector(moreUp:) forControlEvents:UIControlEventTouchUpInside];
+    [_moreButton addTarget:self action:@selector(moreCancel:)
+        forControlEvents:UIControlEventTouchCancel | UIControlEventTouchUpOutside | UIControlEventTouchDragExit];
+    NSMutableArray<UIView *> *owned = [NSMutableArray arrayWithArray:_clusterViews];
+    [owned addObjectsFromArray:@[_moreButton, _dismissButton, _pad, _swipe,
+                                _settingsDim, _settingsCard]];
+    if (_stripButton)
+        [owned addObject:_stripButton];
+    self.ownedViews = owned; // Own autoreleased buttons across window replacement (MRC).
+    [self attachToWindow:window];
     return self;
 }
 
@@ -731,9 +895,12 @@ static SDL_Keycode gPadKey = SDLK_UNKNOWN;
 
 - (void)toggleSettings
 {
+    [self invalidateMoreGesture];
+    [self cancelMovementInput];
     BOOL show = _settingsCard.hidden;
     _settingsDim.hidden = !show;
     _settingsCard.hidden = !show;
+    [self syncMovementVisibility];
     if (show)
         [self refreshSchemeHighlight];
     RevivalLogControls(show ? @"settings open" : @"settings closed");
@@ -741,8 +908,11 @@ static SDL_Keycode gPadKey = SDLK_UNKNOWN;
 
 - (void)closeSettings
 {
+    [self invalidateMoreGesture];
+    [self cancelMovementInput];
     _settingsDim.hidden = YES;
     _settingsCard.hidden = YES;
+    [self syncMovementVisibility];
 }
 
 - (void)schemeChosen:(UIButton *)sender
@@ -753,6 +923,7 @@ static SDL_Keycode gPadKey = SDLK_UNKNOWN;
 
 - (void)setMode:(NSInteger)mode
 {
+    [self cancelMovementInput];
     if (mode < 0 || mode > 2)
         mode = 2;
     _mode = mode;
@@ -771,6 +942,15 @@ static SDL_Keycode gPadKey = SDLK_UNKNOWN;
 
 - (void)syncPanelUI
 {
+    [_bagButton setTitle:_bagOpen ? @"Close" : @"🎒" forState:UIControlStateNormal];
+    _bagButton.titleLabel.font = _bagOpen
+        ? [UIFont systemFontOfSize:13 weight:UIFontWeightSemibold]
+        : [UIFont systemFontOfSize:17];
+    _bagButton.titleLabel.adjustsFontSizeToFitWidth = _bagOpen;
+    _bagButton.accessibilityLabel = _bagOpen ? @"Close bag" : @"Open bag";
+    _bagButton.accessibilityHint = _bagOpen
+        ? @"Closes the bag. Hide the keyboard or rotate the device if space is tight."
+        : @"Opens the bag.";
     _bagButton.layer.borderColor = [[UIColor whiteColor]
         colorWithAlphaComponent:_bagOpen ? 0.95 : 0.35].CGColor;
     _bagButton.backgroundColor = [[UIColor blackColor]
@@ -778,7 +958,7 @@ static SDL_Keycode gPadKey = SDLK_UNKNOWN;
     // REVIVAL: let inventory cells receive UIKit touches while the bag is
     // open. tilesdl handles dungeon-side dismissal using rendered geometry.
     _dismissButton.hidden = _bagOpen || !_statsOpen;
-    _swipe.hidden = _bagOpen;
+    [self syncMovementVisibility];
     CGRect bounds = _hostWindow.bounds;
     CGFloat W = bounds.size.width;
     CGFloat H = bounds.size.height;
@@ -797,6 +977,7 @@ static SDL_Keycode gPadKey = SDLK_UNKNOWN;
         _stripButton.frame = f;
         _stripButton.hidden = _bagOpen;
     }
+    [self applyOverlayZOrder];
     RevivalLogControls([NSString stringWithFormat:
         @"panel hit geometry bag=%d window=%.0fx%.0f swipe=%@ dismiss=%@ strip=%@",
         _bagOpen ? 1 : 0, W, H, NSStringFromCGRect(_swipe.frame),
@@ -806,6 +987,8 @@ static SDL_Keycode gPadKey = SDLK_UNKNOWN;
 
 - (void)relayoutForWindowBounds
 {
+    [self invalidateMoreGesture];
+    [self cancelMovementInput];
     CGRect bounds = _hostWindow.bounds;
     CGFloat W = bounds.size.width;
     CGFloat H = bounds.size.height;
@@ -827,18 +1010,7 @@ static SDL_Keycode gPadKey = SDLK_UNKNOWN;
                                      (H - cardSize.height) / 2,
                                      cardSize.width, cardSize.height);
 
-    // REVIVAL (iOS portrait): reset keyboard avoidance before using
-    // the resized cluster's current zoom-in button as its new baseline.
-    if (fabs(_clusterShift) >= 0.5)
-        for (UIView *view in _clusterViews)
-        {
-            CGRect frame = view.frame;
-            frame.origin.y -= _clusterShift;
-            view.frame = frame;
-        }
-    _clusterShift = 0;
-    UIView *zoomIn = _clusterViews.lastObject;
-    _clusterBaseBottom = CGRectGetMaxY(zoomIn.frame);
+    [self refreshMoreControl];
 
     RevivalLogControls([NSString stringWithFormat:
         @"relayout window %.0fx%.0f phone_ui=%s",
@@ -847,6 +1019,7 @@ static SDL_Keycode gPadKey = SDLK_UNKNOWN;
 
 - (void)syncFromGame
 {
+    [self refreshMoreControl];
     CGSize size = _hostWindow.bounds.size;
     if (!CGSizeEqualToSize(size, _lastWindowSize))
         [self relayoutForWindowBounds];
@@ -854,6 +1027,8 @@ static SDL_Keycode gPadKey = SDLK_UNKNOWN;
     BOOL stats = revival_panels_stats_open();
     if (bag != _bagOpen || stats != _statsOpen)
     {
+        _moreButton.downToken = 0;
+        [self cancelMovementInput];
         _bagOpen = bag;
         _statsOpen = stats;
         [self syncPanelUI];
@@ -865,6 +1040,8 @@ static SDL_Keycode gPadKey = SDLK_UNKNOWN;
 
 - (void)toggleBag
 {
+    _moreButton.downToken = 0;
+    [self cancelMovementInput];
     _bagOpen = !_bagOpen;
     [self pushPanelState];
     [self syncPanelUI];
@@ -873,6 +1050,8 @@ static SDL_Keycode gPadKey = SDLK_UNKNOWN;
 
 - (void)toggleStats
 {
+    _moreButton.downToken = 0;
+    [self cancelMovementInput];
     _statsOpen = !_statsOpen;
     [self pushPanelState];
     [self syncPanelUI];
@@ -897,6 +1076,8 @@ static SDL_Keycode gPadKey = SDLK_UNKNOWN;
     }
     if (!_bagOpen && !_statsOpen)
         return NO;
+    _moreButton.downToken = 0;
+    [self cancelMovementInput];
     _bagOpen = NO;
     _statsOpen = NO;
     [self pushPanelState];
@@ -910,12 +1091,102 @@ static SDL_Keycode gPadKey = SDLK_UNKNOWN;
     [self dungeonTapped];
 }
 
+- (void)syncMovementVisibility
+{
+    [self refreshMoreControl];
+}
+
 - (void)applyMode
 {
     static NSString *const kNames[3] = { @"TAP", @"PAD", @"SWIPE" };
-    _pad.hidden = (_mode != 1);
-    _swipe.hidden = (_mode != 2);
+    [self syncMovementVisibility];
     RevivalLogControls([NSString stringWithFormat:@"mode=%@", kNames[_mode]]);
+}
+
+- (void)applyOverlayZOrder
+{
+    // Explicit order: movement and catcher, action cluster, stat catcher,
+    // settings dim and card. The card remains above the dim and all controls.
+    [_hostWindow bringSubviewToFront:_dismissButton];
+    [_hostWindow bringSubviewToFront:_pad];
+    [_hostWindow bringSubviewToFront:_swipe];
+    if (_stripButton)
+        [_hostWindow bringSubviewToFront:_stripButton];
+    for (UIView *view in _clusterViews)
+        [_hostWindow bringSubviewToFront:view];
+    [_hostWindow bringSubviewToFront:_settingsDim];
+    [_hostWindow bringSubviewToFront:_settingsCard];
+    [self refreshMoreControl];
+}
+
+- (void)cancelMovementInput
+{
+    revival_movement::context().interrupt(true);
+    [self stopMovementInput];
+}
+
+// Finger release stops future repeats without invalidating its queued deliberate step.
+- (void)stopMovementInput
+{
+    [_swipe resetTracking];
+    [_padRepeatTimer invalidate];
+    self.padRepeatTimer = nil;
+    _padOwnerKey = SDLK_UNKNOWN;
+}
+
+- (void)applicationWillResignActive:(NSNotification *)note
+{
+    [self invalidateMoreGesture];
+    [self cancelMovementInput];
+}
+
+- (void)detachFromWindow
+{
+    UIWindow *host = _hostWindow;
+    [self invalidateMoreGesture];
+    _moreButton.hidden = YES;
+    _moreButton.enabled = NO;
+    _moreButton.shownToken = 0;
+    [self cancelMovementInput];
+    [_syncTimer invalidate]; // Break NSTimer's retain of its target before retirement.
+    self.syncTimer = nil;
+    for (UIView *view in _ownedViews)
+        [view removeFromSuperview];
+    _hostWindow = nil;
+    if (revival_publish_control_geometry(0, 0, 0))
+        RevivalWakePanelGeometry(host);
+}
+
+- (void)attachToWindow:(UIWindow *)window
+{
+    if (_hostWindow != window)
+    {
+        [self detachFromWindow];
+    }
+    _hostWindow = window;
+    for (UIView *view in _ownedViews)
+        if (view.superview != window)
+            [window addSubview:view];
+    // Preserve panel/settings/mode state across host replacement. The game owns
+    // panel truth; do not fold panels, stop text input, or run init again.
+    _bagOpen = revival_panels_bag_open();
+    _statsOpen = revival_panels_stats_open();
+    [self relayoutForWindowBounds];
+    [self applyMode];
+    [self applyOverlayZOrder];
+    if (!_syncTimer)
+        self.syncTimer = [NSTimer scheduledTimerWithTimeInterval:0.4
+            target:self selector:@selector(syncFromGame) userInfo:nil repeats:YES];
+}
+
+- (void)dealloc
+{
+    [self detachFromWindow];
+    [[NSNotificationCenter defaultCenter] removeObserver:self];
+#if !__has_feature(objc_arc)
+    [_ownedViews release];
+    [super dealloc];
+#endif
 }
 
 - (void)zoomIn
@@ -931,96 +1202,230 @@ static SDL_Keycode gPadKey = SDLK_UNKNOWN;
     RevivalLogControls(@"zoom out");
 }
 
-// Move the whole cluster so its bottom edge rests 8pt above
-// kbTop (window coordinates), or back to its base position when
-// kbTop is 0. Only the delta from the last applied shift moves, so
-// repeated notifications stay exact.
-- (void)shiftClusterForKeyboardTop:(CGFloat)kbTop
+- (void)publishControlGeometry
 {
-    CGFloat want = 0;
-    if (kbTop > 0 && kbTop - 8 < _clusterBaseBottom)
-        want = (kbTop - 8) - _clusterBaseBottom;
-    CGFloat dy = want - _clusterShift;
-    if (fabs(dy) < 0.5)
-        return;
-    for (UIView *v in _clusterViews)
+    CGRect bounds = _hostWindow.bounds;
+    if (!_hostWindow || bounds.size.width <= 0 || bounds.size.height <= 0
+        || !_clusterViews.count)
     {
-        CGRect f = v.frame;
-        f.origin.y += dy;
-        v.frame = f;
+        if (revival_publish_control_geometry(0, 0, 0))
+            RevivalWakePanelGeometry(_hostWindow);
+        return;
     }
-    _clusterShift = want;
+    const UIEdgeInsets safe = _hostWindow.safeAreaInsets;
+    const CGRect keyboard = [self visibleKeyboardRectForScreenFrame:_keyboardScreenFrame];
+    revival_controls::layout_input input{};
+    input.bounds = {bounds.origin.x, bounds.origin.y,
+        bounds.size.width, bounds.size.height};
+    input.safe = {safe.top, safe.left, safe.bottom, safe.right};
+    input.keyboard = {keyboard.origin.x, keyboard.origin.y,
+        keyboard.size.width, keyboard.size.height};
+    input.more = {_moreButton.frame.origin.x, _moreButton.frame.origin.y,
+        _moreButton.frame.size.width, _moreButton.frame.size.height};
+    input.more_visible = !_moreButton.hidden && _moreButton.enabled;
+    bool padRequested = false, swipeRequested = false;
+    RevivalMovementOverlayVisibility((int)_mode, _bagOpen,
+        !_settingsCard.hidden, padRequested, swipeRequested);
+    _swipe.hidden = !swipeRequested;
+    input.pad_requested = padRequested;
+    const revival_controls::layout_result result = revival_controls::layout(input);
+    for (int i = 0; i < 5; ++i)
+    {
+        UIView *view = _clusterViews[i];
+        if (result.cluster_visible[i])
+        {
+            const auto &frame = result.cluster[i];
+            const CGRect next = CGRectMake(frame.x, frame.y, frame.width, frame.height);
+            if (!CGRectEqualToRect(view.frame, next))
+                view.frame = next;
+        }
+        view.hidden = !result.cluster_visible[i];
+    }
+    const auto &padFrame = result.pad;
+    const CGRect nextPad = CGRectMake(padFrame.x, padFrame.y,
+                                      padFrame.width, padFrame.height);
+    const BOOL padChanged = (result.pad_visible
+        && !CGRectEqualToRect(_pad.frame, nextPad))
+        || _pad.hidden == result.pad_visible;
+    if (padChanged && _padOwnerKey != SDLK_UNKNOWN)
+        [self cancelMovementInput];
+    if (result.pad_visible && !CGRectEqualToRect(_pad.frame, nextPad))
+        _pad.frame = nextPad;
+    _pad.hidden = !result.pad_visible;
+
+    const double safeBottom = (CGRectGetMaxY(bounds) - safe.bottom
+        - CGRectGetMinY(bounds)) / bounds.size.height;
+    const double clusterTop = (result.obstruction_top - CGRectGetMinY(bounds))
+        / bounds.size.height;
+    const bool keyboardVisible = !CGRectIsEmpty(keyboard);
+    if (revival_publish_control_geometry(bounds.size.width / bounds.size.height,
+            safeBottom, clusterTop, safe.left / bounds.size.width,
+            safe.right / bounds.size.width,
+            keyboardVisible ? (keyboard.origin.x - bounds.origin.x) / bounds.size.width : 0,
+            keyboardVisible ? (keyboard.origin.y - bounds.origin.y) / bounds.size.height : 0,
+            keyboardVisible ? keyboard.size.width / bounds.size.width : 0,
+            keyboardVisible ? keyboard.size.height / bounds.size.height : 0,
+            keyboardVisible))
+        RevivalWakePanelGeometry(_hostWindow);
+}
+
+- (CGRect)visibleKeyboardRectForScreenFrame:(CGRect)screenFrame
+{
+    if (!_hostWindow || CGRectIsEmpty(screenFrame))
+        return CGRectZero;
+    const CGRect bounds = _hostWindow.bounds;
+    const UIEdgeInsets safe = _hostWindow.safeAreaInsets;
+    const CGRect inWindow = [_hostWindow convertRect:screenFrame fromWindow:nil];
+    const revival_more::rectangle keyboard{inWindow.origin.x,inWindow.origin.y,
+        inWindow.size.width,inWindow.size.height};
+    const revival_more::rectangle safeArea{CGRectGetMinX(bounds)+safe.left,
+        CGRectGetMinY(bounds)+safe.top,
+        bounds.size.width-safe.left-safe.right,
+        bounds.size.height-safe.top-safe.bottom};
+    revival_more::rectangle visible{};
+    if (!revival_more::clip_keyboard_to_safe_area(keyboard,safeArea,visible))
+        return CGRectZero;
+    return CGRectMake(visible.x,visible.y,visible.width,visible.height);
+}
+
+- (void)updateKeyboardFrame:(CGRect)screenFrame
+{
+    const CGRect oldVisible = [self visibleKeyboardRectForScreenFrame:_keyboardScreenFrame];
+    const CGRect newVisible = [self visibleKeyboardRectForScreenFrame:screenFrame];
+    const BOOL changed = !CGRectEqualToRect(oldVisible,newVisible);
+    _keyboardScreenFrame = CGRectIsEmpty(newVisible) ? CGRectZero : screenFrame;
+    _kbOn = !CGRectIsEmpty(newVisible);
+    if (changed)
+    {
+        [self cancelMovementInput];
+        [self invalidateMoreGesture];
+    }
+    _kbButton.layer.borderColor = [[UIColor whiteColor]
+        colorWithAlphaComponent:_kbOn ? 0.9 : 0.35].CGColor;
+    [self refreshMoreControl];
 }
 
 - (void)keyboardWillShow:(NSNotification *)note
 {
-    _kbOn = YES;
-    _kbButton.layer.borderColor = [[UIColor whiteColor]
-        colorWithAlphaComponent:0.9].CGColor;
     CGRect kb = [note.userInfo[UIKeyboardFrameEndUserInfoKey]
                     CGRectValue];
-    CGRect inWindow = [_hostWindow convertRect:kb fromWindow:nil];
-    // A floating keyboard that does not cover the cluster needs
-    // no avoidance.
-    if (_clusterViews.firstObject
-        && !CGRectIntersectsRect(inWindow,
-                                 _clusterViews.firstObject.frame))
-        return;
-    [self shiftClusterForKeyboardTop:CGRectGetMinY(inWindow)];
+    [self updateKeyboardFrame:kb];
+}
+
+- (void)keyboardWillChangeFrame:(NSNotification *)note
+{
+    CGRect kb = [note.userInfo[UIKeyboardFrameEndUserInfoKey]
+                    CGRectValue];
+    [self updateKeyboardFrame:kb];
 }
 
 - (void)keyboardWillHide:(NSNotification *)note
 {
-    _kbOn = NO;
-    _kbButton.layer.borderColor = [[UIColor whiteColor]
-        colorWithAlphaComponent:0.35].CGColor;
-    [self shiftClusterForKeyboardTop:0];
+    [self updateKeyboardFrame:CGRectZero];
 }
 
 - (void)toggleKeyboard
 {
+    [self invalidateMoreGesture];
+    [self cancelMovementInput];
     // _kbOn is synced with the real keyboard by the WillShow /
     // WillHide observers, so this decision is right even when the
     // keyboard was raised by someone else. The optimistic flip
     // below keeps the toggle live if a notification is ever missed;
     // the notification then re-syncs to the same state.
-    if (_kbOn)
+    if (_kbOn || _moreNeedsKeyboardDismiss)
         SDL_StopTextInput();
     else
         SDL_StartTextInput();
-    _kbOn = !_kbOn;
+    _kbOn = _moreNeedsKeyboardDismiss ? NO : !_kbOn;
     _kbButton.layer.borderColor = [[UIColor whiteColor]
         colorWithAlphaComponent:_kbOn ? 0.9 : 0.35].CGColor;
     RevivalLogControls(_kbOn ? @"keyboard shown" : @"keyboard hidden");
 }
 
+- (void)padRepeatTimerFired:(NSTimer *)timer
+{
+    if (timer != _padRepeatTimer || _padOwnerKey == SDLK_UNKNOWN)
+        return;
+    bool padVisible = false, swipeVisible = false;
+    RevivalMovementOverlayVisibility((int)_mode, _bagOpen,
+        !_settingsCard.hidden, padVisible, swipeVisible);
+    if (!padVisible || UIApplication.sharedApplication.applicationState
+                           != UIApplicationStateActive)
+    {
+        [self cancelMovementInput];
+        return;
+    }
+    if (!revival_movement::context().same(_padMovementToken))
+    {
+        [self stopMovementInput];
+        return;
+    }
+    SDL_Keycode key = (SDL_Keycode)_padOwnerKey;
+    // A normal turn may temporarily be unready. Keep the owner and timer.
+    RevivalPushMovement(key, _padMovementToken);
+    // The first timer is one-shot at 380ms. Replace it with the repeating
+    // 130ms timer only after identity and owner have been confirmed.
+    if (!timer.userInfo)
+    {
+        NSTimer *repeat = [NSTimer scheduledTimerWithTimeInterval:0.13
+            target:self selector:@selector(padRepeatTimerFired:)
+            userInfo:@YES repeats:YES];
+        self.padRepeatTimer = repeat;
+    }
+}
+
 - (void)padDown:(UIButton *)sender
 {
+    [self stopMovementInput];
     SDL_Keycode key = (SDL_Keycode)sender.tag;
-    gPadKey = key;
-    gPadActive = true;
-    RevivalPushKey(key);
-    // Hold-to-repeat, like holding a movement key on a desktop:
-    // first repeat after 380ms, then every 130ms while held.
-    std::thread([key] {
-        std::this_thread::sleep_for(std::chrono::milliseconds(380));
-        while (gPadActive && gPadKey == key)
-        {
-            RevivalPushKey(key);
-            std::this_thread::sleep_for(std::chrono::milliseconds(130));
-        }
-    }).detach();
+    bool padVisible = false, swipeVisible = false;
+    RevivalMovementOverlayVisibility((int)_mode, _bagOpen,
+        !_settingsCard.hidden, padVisible, swipeVisible);
+    if (!padVisible)
+        return;
+    const auto snapshot = revival_movement::context().snapshot();
+    if (!(snapshot & 1)
+        || UIApplication.sharedApplication.applicationState != UIApplicationStateActive)
+        return;
+    _padMovementToken = snapshot;
+    _padOwnerKey = (NSInteger)key;
+    RevivalPushMovement(key, _padMovementToken);
+    NSTimer *first = [NSTimer scheduledTimerWithTimeInterval:0.38
+        target:self selector:@selector(padRepeatTimerFired:)
+        userInfo:nil repeats:NO];
+    self.padRepeatTimer = first;
+}
+
+- (void)padCancelled:(UIButton *)sender
+{
+    if (_padOwnerKey == sender.tag)
+        [self cancelMovementInput];
 }
 
 - (void)padUp:(UIButton *)sender
 {
-    if (gPadKey == (SDL_Keycode)sender.tag)
-        gPadActive = false;
+    if (_padOwnerKey == sender.tag)
+        [self stopMovementInput];
 }
 
 @end
 
 static RevivalControls *gControls = nil;
+
+void RevivalDismissBagKeyboard()
+{
+    dispatch_async(dispatch_get_main_queue(), ^{
+        if (gControls.hostWindow && gControls.kbOn && gControls.settingsDim.hidden
+            && revival_panels_bag_open() && SDL_IsTextInputActive())
+            SDL_StopTextInput();
+    });
+}
+
+void RevivalRefreshMoreControl()
+{
+    dispatch_async(dispatch_get_main_queue(), ^{ [gControls refreshMoreControl]; });
+}
 
 // Swipe-layer tap hook (declared near the top of this file).
 static BOOL RevivalDungeonTap()
@@ -1033,56 +1438,236 @@ static BOOL RevivalBagOpenOverlay()
     return gControls ? gControls.bagOpen : NO;
 }
 
-void RevivalInstallControlsAsync(NSString *crawlDir)
+// Exact SDL identity only. All UIKit reconciliation runs synchronously on main;
+// callers keep the SDL/native window alive until bind/unbind returns.
+@interface RevivalWindowBridge : UIView
+@property (nonatomic, assign) UIWindow *gameWindow;
+@property (nonatomic, retain) UIWindowScene *gameScene;
+@property (nonatomic, retain) UIView *gameSurface;
+@property (nonatomic, assign) Uint32 sdlWindowID;
+@property (nonatomic, assign) BOOL suspended;
+@property (nonatomic, assign) BOOL ready;
+@property (nonatomic, assign) BOOL reconciling;
+@property (nonatomic, assign) CGSize surfaceSize;
+- (void)reconcile;
+- (void)retire;
+@end
+
+@implementation RevivalWindowBridge
+- (void)safeAreaInsetsDidChange
 {
-    gControlsLogPath = [crawlDir stringByAppendingPathComponent:
-                        @"revival-controls.log"];
-    std::thread([] {
-        for (int i = 0; i < 120 && !gControls; i++)
-        {
-            std::this_thread::sleep_for(std::chrono::milliseconds(500));
-            dispatch_sync(dispatch_get_main_queue(), ^{
-                if (gControls)
-                    return;
-                UIWindow *win = nil;
-                for (UIScene *scene in [UIApplication sharedApplication]
-                                        .connectedScenes)
-                {
-                    if (![scene isKindOfClass:[UIWindowScene class]])
-                        continue;
-                    for (UIWindow *w in [(UIWindowScene *)scene windows])
-                    {
-                        if (w.bounds.size.width > 100)
-                        {
-                            win = w;
-                            break;
-                        }
-                    }
-                    if (win)
-                        break;
-                }
-                if (!win)
-                {
-                    for (UIWindow *w in [UIApplication sharedApplication]
-                                        .windows)
-                    {
-                        if (w.bounds.size.width > 100)
-                        {
-                            win = w;
-                            break;
-                        }
-                    }
-                }
-                if (!win)
-                    return;
-                gControls = [[RevivalControls alloc] initWithWindow:win];
-                printf("REVIVAL controls installed\n");
-                fflush(stdout);
-            });
-        }
-    }).detach();
+    [super safeAreaInsetsDidChange];
+    UIWindow *host = _gameWindow;
+    if (!host || self.window != host || !_sdlWindowID || !gControls
+        || gControls.hostWindow != host)
+        return;
+    [gControls refreshMoreControl];
 }
 
+- (instancetype)initWithFrame:(CGRect)frame
+{
+    self = [super initWithFrame:frame];
+    if (!self)
+        return nil;
+    self.userInteractionEnabled = NO;
+    self.backgroundColor = UIColor.clearColor;
+    self.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
+    NSNotificationCenter *center = NSNotificationCenter.defaultCenter;
+    for (NSNotificationName name in @[UIWindowDidBecomeVisibleNotification,
+            UIWindowDidBecomeHiddenNotification, UISceneDidActivateNotification,
+            UISceneWillDeactivateNotification, UISceneDidEnterBackgroundNotification,
+            UISceneDidDisconnectNotification, UIApplicationDidBecomeActiveNotification,
+            UIApplicationWillResignActiveNotification])
+        [center addObserver:self selector:@selector(lifecycle:) name:name object:nil];
+    return self;
+}
+
+- (void)lifecycle:(NSNotification *)note
+{
+    UIWindow *host = _gameWindow;
+    if (!host)
+        return;
+    BOOL application = [note.name isEqualToString:UIApplicationDidBecomeActiveNotification]
+        || [note.name isEqualToString:UIApplicationWillResignActiveNotification];
+    if (!application && note.object != host && note.object != _gameScene)
+        return; // Auxiliary windows and other scenes cannot attach or repaint us.
+    [gControls invalidateMoreGesture];
+    if ([note.name isEqualToString:UISceneDidDisconnectNotification])
+    {
+        [self retire]; // New SDL identity must be explicitly bound by its owner.
+        return;
+    }
+    if ([note.name isEqualToString:UISceneWillDeactivateNotification]
+        || [note.name isEqualToString:UISceneDidEnterBackgroundNotification]
+        || [note.name isEqualToString:UIApplicationWillResignActiveNotification])
+        _suspended = YES; // Will-deactivate may precede activationState's change.
+    if ([note.name isEqualToString:UISceneDidActivateNotification]
+        || [note.name isEqualToString:UIApplicationDidBecomeActiveNotification])
+        _suspended = NO;
+    [self reconcile];
+}
+
+- (void)layoutSubviews
+{
+    [super layoutSubviews];
+    [self reconcile]; // Actual owned-window geometry, no guessed orientation resize.
+}
+
+- (void)didMoveToWindow
+{
+    [super didMoveToWindow];
+    [self reconcile];
+}
+
+- (void)reconcile
+{
+    if (_reconciling)
+        return;
+    _reconciling = YES;
+    UIWindow *host = _gameWindow;
+    if (!_gameScene && host.windowScene)
+        self.gameScene = host.windowScene;
+    UIView *surface = host.rootViewController.viewIfLoaded;
+    BOOL ready = host && self.window == host && !_suspended
+        && _sdlWindowID != 0 && _gameScene != nil && host.windowScene == _gameScene
+        && host.windowScene.activationState == UISceneActivationStateForegroundActive
+        && UIApplication.sharedApplication.applicationState == UIApplicationStateActive
+        && !host.hidden && host.alpha > 0 && host.windowLevel == UIWindowLevelNormal
+        && surface.window == host && !surface.hidden && surface.alpha > 0
+        && host.bounds.size.width > 0 && host.bounds.size.height > 0
+        && surface.bounds.size.width > 0 && surface.bounds.size.height > 0;
+    CGSize size = host.bounds.size;
+    BOOL changed = !CGSizeEqualToSize(size, _surfaceSize) || surface != _gameSurface;
+    if (!ready)
+    {
+        if (_ready)
+            [gControls detachFromWindow];
+    }
+    else if (!_ready || changed)
+    {
+        if (!gControls)
+            gControls = [[RevivalControls alloc] initWithWindow:host];
+        else if (!_ready)
+            [gControls attachToWindow:host];
+        else
+            [gControls relayoutForWindowBounds];
+        // Existing WME_EXPOSE path dirties the UI. Never dispatch GL here and
+        // never use a key/mouse/movement event to signal surface readiness.
+        SDL_Event event{};
+        event.type = SDL_WINDOWEVENT;
+        event.window.windowID = _sdlWindowID;
+        event.window.event = SDL_WINDOWEVENT_EXPOSED;
+        event.window.timestamp = SDL_GetTicks();
+        if (SDL_PushEvent(&event) <= 0)
+            fprintf(stderr, "REVIVAL expose rejected for SDL window %u: %s\n",
+                _sdlWindowID, SDL_GetError());
+        REVIVAL_DIAGNOSTIC("REVIVAL owned surface ready/expose t=%u id=%u %.0fx%.0f\n",
+            SDL_GetTicks(), _sdlWindowID, size.width, size.height);
+    }
+    _ready = ready;
+    _surfaceSize = size;
+    self.gameSurface = surface; // Retain identity across root-view replacement under MRC.
+    _reconciling = NO;
+}
+
+- (void)retire
+{
+    [gControls detachFromWindow];
+    _ready = NO;
+    _gameWindow = nil;
+    self.gameScene = nil;
+    self.gameSurface = nil;
+    _sdlWindowID = 0;
+    _surfaceSize = CGSizeZero;
+    [self removeFromSuperview];
+}
+
+- (void)dealloc
+{
+    [NSNotificationCenter.defaultCenter removeObserver:self];
+#if !__has_feature(objc_arc)
+    [_gameScene release];
+    [_gameSurface release];
+    [super dealloc];
+#endif
+}
+@end
+
+static RevivalWindowBridge *gWindowBridge = nil;
+
+static void RevivalOnMain(dispatch_block_t work)
+{
+    if (NSThread.isMainThread)
+        work();
+    else
+        dispatch_sync(dispatch_get_main_queue(), work);
+}
+
+static void RevivalWakePanelGeometry(UIWindow *host)
+{
+    RevivalOnMain(^{
+        if (!host || !gWindowBridge || gWindowBridge.gameWindow != host
+            || gControls.hostWindow != host || !gWindowBridge.sdlWindowID)
+            return;
+        SDL_Event event{};
+        event.type = SDL_WINDOWEVENT;
+        event.window.windowID = gWindowBridge.sdlWindowID;
+        event.window.event = SDL_WINDOWEVENT_EXPOSED;
+        event.window.timestamp = SDL_GetTicks();
+        SDL_PushEvent(&event);
+    });
+}
+
+void RevivalBindSDLWindow(SDL_Window *window)
+{
+    SDL_SysWMinfo info{};
+    SDL_VERSION(&info.version);
+    if (!window || !SDL_GetWindowWMInfo(window, &info)
+        || info.subsystem != SDL_SYSWM_UIKIT || !info.info.uikit.window)
+    {
+        fprintf(stderr, "REVIVAL cannot bind SDL UIKit window: %s\n", SDL_GetError());
+        return; // No fallback to a key window or scene enumeration.
+    }
+    UIWindow *host = (__bridge UIWindow *)info.info.uikit.window;
+    Uint32 windowID = SDL_GetWindowID(window);
+    RevivalOnMain(^{
+        if (!gWindowBridge)
+            gWindowBridge = [[RevivalWindowBridge alloc] initWithFrame:CGRectZero];
+        if (gWindowBridge.gameWindow != host || gWindowBridge.sdlWindowID != windowID)
+        {
+            [gWindowBridge retire];
+            gWindowBridge.gameWindow = host;
+            gWindowBridge.sdlWindowID = windowID;
+            gWindowBridge.suspended = NO;
+            gWindowBridge.frame = host.bounds;
+            [host addSubview:gWindowBridge];
+        }
+        [gWindowBridge reconcile];
+    });
+}
+
+void RevivalUnbindSDLWindow(SDL_Window *window)
+{
+    Uint32 windowID = SDL_GetWindowID(window);
+    RevivalOnMain(^{
+        if (gWindowBridge.sdlWindowID == windowID)
+            [gWindowBridge retire];
+    });
+}
+
+void RevivalInstallControlsAsync(NSString *crawlDir)
+{
+    // Kept as the existing entry point for logging; attachment comes from SDL.
+#if defined(REVIVAL_VERBOSE_DIAGNOSTICS)
+    gControlsLogPath = [crawlDir stringByAppendingPathComponent:@"revival-controls.log"];
+#endif
+}
+
+
+// Historical internal drives are retained here during the defect review.
+// They must never run in the player app. UI tests use an isolated app ID
+// and the normal touch path. Do not re-enable these coordinate scripts.
+#if 0
 // ---------------------------------------------------------- autoverify --
 
 static int gAutovMode = 0;   // 0 none, 2 full presets, 3 name prompt
@@ -1123,9 +1708,8 @@ void RevivalDetectSimFlags(NSString *crawlDir)
     {
         [fm removeItemAtPath:flag error:nil]; // one-shot
         gPhoneSim = true;
-        printf("REVIVAL phonesim: simulating phone geometry (956x440, "
-               "compact stat strip) on this device\n");
-        fflush(stdout);
+        REVIVAL_DIAGNOSTIC("REVIVAL phonesim: simulating phone geometry (956x440, "
+                           "compact stat strip) on this device\n");
     }
 
     NSString *portraitFlag = [crawlDir stringByAppendingPathComponent:
@@ -1137,9 +1721,8 @@ void RevivalDetectSimFlags(NSString *crawlDir)
         if (MIN(bounds.size.width, bounds.size.height) <= 500.0)
         {
             gPortraitSim = true;
-            printf("REVIVAL portraitsim: forcing portrait phone launch "
-                   "(440x956)\n");
-            fflush(stdout);
+            REVIVAL_DIAGNOSTIC("REVIVAL portraitsim: forcing portrait phone launch "
+                               "(440x956)\n");
         }
     }
 
@@ -1152,9 +1735,8 @@ void RevivalDetectSimFlags(NSString *crawlDir)
         if (MIN(bounds.size.width, bounds.size.height) <= 500.0)
         {
             gLandscapeSim = true;
-            printf("REVIVAL landscapesim: forcing landscape phone launch "
-                   "(956x440)\n");
-            fflush(stdout);
+            REVIVAL_DIAGNOSTIC("REVIVAL landscapesim: forcing landscape phone launch "
+                               "(956x440)\n");
         }
     }
 
@@ -1164,8 +1746,7 @@ void RevivalDetectSimFlags(NSString *crawlDir)
     {
         [fm removeItemAtPath:moreFlag error:nil]; // one-shot
         gMoreForce = true;
-        printf("REVIVAL moreforce: adding force_more_message += . to init\n");
-        fflush(stdout);
+        REVIVAL_DIAGNOSTIC("REVIVAL moreforce: adding force_more_message += . to init\n");
     }
 }
 
@@ -2357,3 +2938,4 @@ void RevivalRunAutoverify(void)
         step(2, "done", ^{});
     }).detach();
 }
+#endif // retired in-app drives

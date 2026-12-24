@@ -3,32 +3,42 @@
 # and package an UNSIGNED .app (signing/install is sign-and-install.sh,
 # which must run in the GUI session).
 #
-# Source list comes from upstream's own Android build
-# (android-project/jni/src/Android.mk) — the reference mobile build of
-# this exact tiles client — minus the Android SDL entry, which is
-# replaced by ios/ios_main.mm.
-set -eu
-WORK=/Volumes/Mac-Development/MacMini/dcss-revival
-SRC=$WORK/src
+# The source list comes from the committed Android.mk for this checkout;
+# Stage A refreshes its ignored generated headers and tile assets before
+# the iOS compile, replacing only Android's SDL entry with ios_main.mm.
+set -euo pipefail
+SRC=$(cd "$(dirname "$0")/.." && pwd -P)
+[ "$(basename "$SRC")" = src ] || { echo "Expected a dedicated WORK/src checkout" >&2; exit 2; }
+LOCAL_WORK=$(dirname "$SRC")
+[ "${WORK:-$LOCAL_WORK}" = "$LOCAL_WORK" ] || { echo "WORK does not match this checkout" >&2; exit 2; }
+export WORK="$LOCAL_WORK"
 GAME=$SRC/crawl-ref/source
 IOSDIR=$SRC/ios
-BUILD=$WORK/build-ios
-OBJ=$BUILD/obj
-DIST=$WORK/dist
+source "$IOSDIR/build-platform.sh"
+revival_configure_build_platform
 APP=$DIST/StoneSoupRevival.app
-VCPKG=/Volumes/Mac-Development/MacMini/wesnoth-revival/vcpkg-installed-ios/arm64-ios-revival
 export TMPDIR=$WORK/tmp
-mkdir -p "$TMPDIR" "$OBJ" "$DIST"
+mkdir -p "$TMPDIR" "$BUILD" "$DIST"
+SYMBOLS_DIR=$(mktemp -d "$BUILD/symbols.XXXXXXXX")
+export SYMBOLS_DIR
+LANE_LOCK="$WORK/build-ios/.ios-lane.lock"
+mkdir -p "$(dirname "$LANE_LOCK")"
+if ! mkdir "$LANE_LOCK" 2>/dev/null; then
+  echo "iOS build lane is already owned: $LANE_LOCK" >&2
+  exit 1
+fi
+trap 'rmdir "$LANE_LOCK" 2>/dev/null || true' EXIT
 
-SDK=$(xcrun --sdk iphoneos --show-sdk-path)
-JOBS=$(sysctl -n hw.ncpu)
+OBJ=$(mktemp -d "$BUILD/obj.XXXXXXXX")
+JOBS=${JOBS:-$(sysctl -n hw.ncpu)}
+[[ "$JOBS" =~ ^[1-9][0-9]*$ ]] || { echo "JOBS must be a positive integer" >&2; exit 2; }
 
-echo "== verify reusable vcpkg libs =="
-for lib in libSDL2.a libSDL2main.a libSDL2_image.a libfreetype.a libz.a; do
-  [ -f "$VCPKG/lib/$lib" ] || { echo "MISSING $VCPKG/lib/$lib"; exit 1; }
-done
-PNG_LIB="$VCPKG/lib/libpng16.a"; [ -f "$PNG_LIB" ] || PNG_LIB="$VCPKG/lib/libpng.a"
+echo "== verify reusable vcpkg archives for $DCSS_SDK =="
+revival_verify_vcpkg_archives
 echo "png: $PNG_LIB"
+
+echo "== regenerate committed-source headers and tiles =="
+FRESHNESS_LANE_LOCK_HELD=1 WORK="$WORK" DCSS_SDK="$DCSS_SDK" "$IOSDIR/gen-host.sh"
 
 echo "== GLES shim includes (iOS has <OpenGLES/...>, the GL wrapper wants <GLES/...>) =="
 SHIM=$IOSDIR/gles-shim
@@ -47,48 +57,61 @@ echo "== extract source list from Android.mk =="
 LIST=$BUILD/sources.txt
 grep -o '\$(CRAWL_PATH)/[A-Za-z0-9_/.-]*\.cc' "$GAME/android-project/jni/src/Android.mk" \
   | sed -e 's|\$(CRAWL_PATH)/||' | sort -u > "$LIST"
+[ -s "$LIST" ] || { echo "empty Android.mk source manifest: $LIST" >&2; exit 1; }
+while IFS= read -r rel; do
+  [[ "$rel" =~ ^[A-Za-z0-9_./-]+\.cc$ && "$rel" != /* && "/$rel/" != */../* ]] || { echo "invalid source path: $rel" >&2; exit 1; }
+  [ -f "$GAME/$rel" ] || { echo "missing listed source: $GAME/$rel" >&2; exit 1; }
+done < "$LIST"
 echo "$(wc -l < "$LIST") game sources"
 
 DEFINES="-DUSE_TILE -DUSE_TILE_LOCAL -DUSE_SDL -DUSE_GL -DUSE_GLES -DUSE_FT"
-INCLUDES="-I$GAME -I$GAME/rltiles -I$VCPKG/include -I$VCPKG/include/SDL2 -I$VCPKG/include/freetype2 -I$VCPKG/include/libpng16 -I$GAME/contrib/lua/src -I$GAME/contrib/sqlite -I$SHIM"
-export GAME OBJ DEFINES INCLUDES SDK IOSDIR
+INCLUDES="-I$GAME -I$GAME/rltiles -I$VCPKG/include -I$VCPKG/include/SDL2 -I$VCPKG/include/freetype2 -I$VCPKG/include/libpng16 -I$GAME/contrib/lua/src -I$SHIM"
+export GAME OBJ DEFINES INCLUDES IOSDIR TARGET_TRIPLE
 
 compile_one() {
   local rel="$1"
-  local obj="$OBJ/$(echo "$rel" | tr '/' '_').o"
+  local obj="$OBJ/game/$rel.o"
   local src="$GAME/$rel"
-  if [ -f "$obj" ] && [ "$obj" -nt "$src" ]; then return 0; fi
+  mkdir -p "$(dirname "$obj")"
   local extra=""
   if [ "$rel" = "main.cc" ]; then
     # The game's main() becomes crawl_main; ios_main.mm owns SDL_main.
     extra="-Dmain=crawl_main -DSDL_MAIN_HANDLED"
   fi
-  clang++ -target arm64-apple-ios17.0 -isysroot "$SDK" -std=c++14 -O2 \
-    $DEFINES $INCLUDES $extra -include "$IOSDIR/ios-prefix.h" -c "$src" -o "$obj" 2> "$obj.err" || {
-      echo "FAILED: $rel"; sed -n '1,25p' "$obj.err"; return 1; }
+  local log="$SYMBOLS_DIR/game-${rel//\//_}.log"
+  clang++ -target "$TARGET_TRIPLE" -isysroot "$SDK" -std=c++14 -O2 -g \
+    $DEFINES $INCLUDES $extra -include "$IOSDIR/ios-prefix.h" -c "$src" -o "$obj" >"$log" 2>&1 || {
+      echo "FAILED: $rel"; sed -n '1,25p' "$log"; return 1; }
 }
 export -f compile_one
 
+echo "== rebuild Lua for this lane run =="
+FRESHNESS_LANE_LOCK_HELD=1 WORK="$WORK" DCSS_SDK="$DCSS_SDK" VCPKG="$VCPKG" "$IOSDIR/build-libs-ios.sh"
+
+mkdir -p "$OBJ/game"
 echo "== compile game (parallel, $JOBS jobs) =="
 xargs -P "$JOBS" -I FILE bash -c 'compile_one "$@"' _ FILE < "$LIST"
 find "$OBJ" -name "*.err" -size +0c | head -5 || true
 
 echo "== compile iOS entry shim =="
-clang++ -target arm64-apple-ios17.0 -isysroot "$SDK" -std=c++14 -O2 \
-  $INCLUDES -c "$IOSDIR/ios_main.mm" -o "$OBJ/ios_main.o"
+clang++ -target "$TARGET_TRIPLE" -isysroot "$SDK" -std=c++14 -O2 -g \
+  $INCLUDES -c "$IOSDIR/ios_main.mm" -o "$OBJ/ios_main.o" >"$SYMBOLS_DIR/ios_main.log" 2>&1
 
 echo "== compile iOS touch controls =="
-clang++ -target arm64-apple-ios17.0 -isysroot "$SDK" -std=c++14 -O2 \
-  $INCLUDES -c "$IOSDIR/ios_controls.mm" -o "$OBJ/ios_controls.o"
+clang++ -target "$TARGET_TRIPLE" -isysroot "$SDK" -std=c++14 -O2 -g \
+  $INCLUDES -c "$IOSDIR/ios_controls.mm" -o "$OBJ/ios_controls.o" >"$SYMBOLS_DIR/ios_controls.log" 2>&1
 
+LINK_OBJS=()
+while IFS= read -r rel; do LINK_OBJS+=("$OBJ/game/$rel.o"); done < "$LIST"
+LINK_OBJS+=("$OBJ/ios_main.o" "$OBJ/ios_controls.o")
 echo "== link =="
-clang++ -target arm64-apple-ios17.0 -isysroot "$SDK" -O2 \
-  "$OBJ"/*.o \
-  "$BUILD/libs/liblua.a" "$BUILD/libs/libsqlite3.a" \
+clang++ -target "$TARGET_TRIPLE" -isysroot "$SDK" -O2 -g \
+  "${LINK_OBJS[@]}" \
+  "$BUILD/libs/liblua.a" \
   "$VCPKG/lib/libSDL2_image.a" "$VCPKG/lib/libSDL2main.a" "$VCPKG/lib/libSDL2.a" \
   "$VCPKG/lib/libfreetype.a" "$VCPKG/lib/libbz2.a" "$VCPKG/lib/libbrotlidec.a" "$VCPKG/lib/libbrotlicommon.a" "$PNG_LIB" \
   "$VCPKG/lib/libjpeg.a" "$VCPKG/lib/libwebp.a" "$VCPKG/lib/libwebpdemux.a" "$VCPKG/lib/libwebpdecoder.a" \
-  "$VCPKG/lib/libz.a" \
+  "$VCPKG/lib/libz.a" -lsqlite3 \
   -framework CoreVideo -framework CoreAudio -framework AudioToolbox \
   -framework AVFoundation -framework CoreBluetooth -framework CoreGraphics \
   -framework CoreMotion -framework Foundation -weak_framework GameController \
@@ -97,12 +120,51 @@ clang++ -target arm64-apple-ios17.0 -isysroot "$SDK" -O2 \
   -liconv -lm -ldl \
   -o "$BUILD/StoneSoupRevival"
 
+vtool -show-build "$BUILD/StoneSoupRevival" >"$SYMBOLS_DIR/vtool.log" 2>&1
+BUILD_INFO=$(cat "$SYMBOLS_DIR/vtool.log")
+if [ "$DCSS_SDK" = iphoneos ]; then EXPECTED_PLATFORM=IOS; else EXPECTED_PLATFORM=IOSSIMULATOR; fi
+printf '%s\n' "$BUILD_INFO" | awk -v expected="$EXPECTED_PLATFORM" '$1 == "platform" { if ($2 != expected) bad=1; seen++ } END { exit !(seen && !bad) }' || { echo "Unexpected linked platform" >&2; exit 1; }
+printf '%s\n' "$BUILD_INFO" | awk '$1 == "minos" { if ($2 != "17.0") bad=1; seen++ } END { exit !(seen && !bad) }' || { echo "Unexpected linked minimum OS" >&2; exit 1; }
+
+DSYM="$SYMBOLS_DIR/StoneSoupRevival.dSYM"
+xcrun dsymutil "$BUILD/StoneSoupRevival" -o "$DSYM" >"$SYMBOLS_DIR/dsymutil.log" 2>&1
+DSYM_BINARY="$DSYM/Contents/Resources/DWARF/StoneSoupRevival"
+xcrun dwarfdump --uuid "$BUILD/StoneSoupRevival" >"$SYMBOLS_DIR/executable-uuid.log" 2>&1
+xcrun dwarfdump --uuid "$DSYM_BINARY" >"$SYMBOLS_DIR/dsym-uuid.log" 2>&1
+awk '/^UUID:/ { print $2, $3 }' "$SYMBOLS_DIR/executable-uuid.log" >"$SYMBOLS_DIR/executable-uuid.txt"
+awk '/^UUID:/ { print $2, $3 }' "$SYMBOLS_DIR/dsym-uuid.log" >"$SYMBOLS_DIR/dsym-uuid.txt"
+[ -s "$SYMBOLS_DIR/executable-uuid.txt" ] && cmp -s "$SYMBOLS_DIR/executable-uuid.txt" "$SYMBOLS_DIR/dsym-uuid.txt" || { echo "Executable and dSYM UUIDs do not match" >&2; exit 1; }
+xcrun lipo -archs "$BUILD/StoneSoupRevival" >"$SYMBOLS_DIR/executable-arch.log" 2>&1
+xcrun lipo -archs "$DSYM_BINARY" >"$SYMBOLS_DIR/dsym-arch.log" 2>&1
+cmp -s "$SYMBOLS_DIR/executable-arch.log" "$SYMBOLS_DIR/dsym-arch.log" && [ "$(cat "$SYMBOLS_DIR/executable-arch.log")" = arm64 ] || { echo "Executable and dSYM architectures do not match arm64" >&2; exit 1; }
+xcrun dwarfdump --debug-line "$DSYM_BINARY" >"$SYMBOLS_DIR/debug-line.log" 2>&1
+grep -Eq '^[[:space:]]*0x[[:xdigit:]]{8,}[[:space:]]+[0-9]+' "$SYMBOLS_DIR/debug-line.log" || { echo "dSYM has no debug line address rows" >&2; exit 1; }
+grep -Fq 'ios_main.mm' "$SYMBOLS_DIR/debug-line.log" || { echo "dSYM line table is missing ios_main.mm" >&2; exit 1; }
+
 echo "== package .app =="
-rm -rf "$APP"
+if [ -e "$APP" ] || [ -L "$APP" ]; then
+  PREVIOUS=$(mktemp -d "$DIST/previous.XXXXXXXX")
+  mv "$APP" "$PREVIOUS/"
+fi
 mkdir -p "$APP/crawldata"
 cp "$BUILD/StoneSoupRevival" "$APP/StoneSoupRevival"
 chmod +x "$APP/StoneSoupRevival"
 cp "$IOSDIR/Info.plist" "$APP/Info.plist"
+cp "$IOSDIR/PrivacyInfo.xcprivacy" "$APP/PrivacyInfo.xcprivacy"
+if [ "$DCSS_SDK" = iphoneos ]; then
+  EXPECTED_PLATFORMS='["iPhoneOS"]'
+else
+  EXPECTED_PLATFORMS='["iPhoneSimulator"]'
+fi
+plutil -replace CFBundleSupportedPlatforms -json "$EXPECTED_PLATFORMS" "$APP/Info.plist"
+[ "$(plutil -extract CFBundleSupportedPlatforms json -o - "$APP/Info.plist")" = "$EXPECTED_PLATFORMS" ] || { echo "Supported platforms plist readback failed" >&2; exit 1; }
+if [ "$DCSS_SDK" = iphonesimulator ]; then
+  plutil -replace CFBundleIdentifier -string com.pebblerocket.dcssrevival.uitests "$APP/Info.plist"
+  plutil -replace CFBundleDisplayName -string 'DCSS Fixture' "$APP/Info.plist"
+  [ "$(plutil -extract CFBundleIdentifier raw -o - "$APP/Info.plist")" = com.pebblerocket.dcssrevival.uitests ] || { echo "Simulator bundle identifier readback failed" >&2; exit 1; }
+  [ "$(plutil -extract CFBundleDisplayName raw -o - "$APP/Info.plist")" = 'DCSS Fixture' ] || { echo "Simulator display name readback failed" >&2; exit 1; }
+  [ "$(plutil -extract MinimumOSVersion raw -o - "$APP/Info.plist")" = 17.0 ] || { echo "Simulator minimum OS readback failed" >&2; exit 1; }
+fi
 
 # crawldata = the installed crawl_dir layout (see upstream install-data):
 # the whole dat/ tree (incl. generated tile sheets + tags.lua), plus
@@ -122,6 +184,19 @@ if [ ! -f "$APP/crawldata/dat/dlua/loadmaps.lua" ]; then
       | while read -r x; do echo "dgn.load_des_file('$x')"; done)
   } > "$APP/crawldata/dat/dlua/loadmaps.lua"
 fi
+
+NOTICES="$APP/crawldata/docs/notices"
+python3 "$IOSDIR/package-notices.py" "$SRC" "$VCPKG" "$NOTICES"
+[ -s "$APP/crawldata/docs/CREDITS.txt" ] || { echo "Missing or empty CREDITS" >&2; exit 1; }
+[ -s "$SRC/LICENSE" ] || { echo "Missing or empty DCSS license" >&2; exit 1; }
+[ -s "$APP/PrivacyInfo.xcprivacy" ] || { echo "Missing or empty privacy manifest" >&2; exit 1; }
+notice_count=0
+for notice in "$NOTICES"/*.txt; do
+  [ -s "$notice" ] || { echo "Missing or empty notice: $notice" >&2; exit 1; }
+  notice_count=$((notice_count + 1))
+done
+[ "$notice_count" -eq 14 ] || { echo "Expected 14 generated notices, found $notice_count" >&2; exit 1; }
+[ -s "$NOTICES/SHA256.json" ] || { echo "Missing notice digest manifest" >&2; exit 1; }
 
 ICON="$GAME/dat/tiles/stone_soup_icon-512x512.png"
 sips -z 120 120 "$ICON" --out "$APP/AppIcon60x60@2x.png" >/dev/null

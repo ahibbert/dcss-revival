@@ -4,6 +4,10 @@
 
 #include "options.h"
 #include "tilereg-tab.h"
+#ifdef REVIVAL_IOS
+#include "tilebuf.h"
+#include "tilesdl.h"
+#endif
 
 #include "cio.h"
 #include "english.h"
@@ -265,6 +269,18 @@ void TabbedRegion::render()
 #ifdef DEBUG_TILES_REDRAW
     cprintf("rendering TabbedRegion\n");
 #endif
+#ifdef REVIVAL_IOS
+    // The dungeon is rendered underneath this region. Give each visible
+    // normal-layout bag panel an opaque physical-pixel backing first.
+    if (!m_use_small_layout && !m_is_deactivated && revival_panels_bag_open()
+        && sx < ex && sy < ey)
+    {
+        glmanager->reset_transform();
+        ShapeBuffer backing;
+        backing.add(sx, sy, ex, ey, VColour(24, 24, 24, 255));
+        backing.draw();
+    }
+#endif
     set_transform();
     if (ox > 0)
         m_buf_gui.draw();
@@ -292,6 +308,15 @@ int TabbedRegion::min_height_for_items() const
             return m_tabs[i].max_y;
     }
     return 0;
+}
+
+void TabbedRegion::set_bag_layout(bool enabled)
+{
+    const bool bag_layout = enabled && !m_use_small_layout;
+    // The tab artwork is stored in 32px-native coordinates, but is painted
+    // at the inventory cell scale. Reserve the same scaled width for it.
+    ox = bag_layout ? (_icon_width * dx + 31) / 32 : _icon_width;
+    recalculate();
 }
 
 void TabbedRegion::on_resize()
@@ -337,7 +362,7 @@ int TabbedRegion::get_mouseover_tab(wm_mouse_event &event) const
 
     y = y*32/dy;
 
-    if (x < 0 || x > ox || y < 0 || y > wy)
+    if (x < 0 || (m_use_small_layout ? x > ox : x >= ox) || y < 0 || y > wy)
         return -1;
 
     for (int i = 0; i < (int)m_tabs.size(); ++i)
@@ -429,8 +454,9 @@ void TabbedRegion::set_small_layout(bool use_small_layout, const coord_def &wind
         if (use_small_layout)
         {
             deactivate_tab();
-            if (!_show_tab_icons)
-                ox = 0;
+            // A bag-open normal layout may have a scaled rail margin. Small
+            // layout uses native icon spacing, or no margin without icons.
+            ox = _show_tab_icons ? _icon_width : 0;
         }
         else
             ox = _icon_width;
