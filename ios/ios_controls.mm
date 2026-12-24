@@ -437,6 +437,12 @@ static inline void RevivalMovementOverlayVisibility(
 @property (nonatomic, strong) UIButton *dismissButton; // panel catcher
 @property (nonatomic, strong) UIView *settingsDim;
 @property (nonatomic, strong) UIView *settingsCard;
+@property (nonatomic, strong) UIScrollView *settingsBody;
+@property (nonatomic, strong) UILabel *settingsTitle;
+@property (nonatomic, strong) UILabel *settingsHelp;
+@property (nonatomic, strong) UIButton *settingsDone;
+@property (nonatomic, assign) CGRect settingsSafeBounds;
+@property (nonatomic, assign) CGSize settingsLineHeights;
 @property (nonatomic, strong) NSMutableArray<UIButton *> *schemeButtons;
 @property (nonatomic, assign) NSInteger mode; // 0 TAP, 1 PAD, 2 SWIPE
 @property (nonatomic, assign) BOOL kbOn;
@@ -460,6 +466,7 @@ static inline void RevivalMovementOverlayVisibility(
 - (void)updateKeyboardFrame:(CGRect)screenFrame;
 - (void)publishControlGeometry;
 - (void)relayoutForWindowBounds;
+- (void)layoutSettingsPanel;
 - (void)cancelMovementInput;
 - (void)attachToWindow:(UIWindow *)window;
 - (void)detachFromWindow;
@@ -470,6 +477,28 @@ static inline void RevivalMovementOverlayVisibility(
 - (void)aimUp:(RevivalMoreButton *)button;
 - (void)aimCancel:(RevivalMoreButton *)button;
 @end
+
+// Keep the one-time Swipe migration. After that, only an actual saved
+// movement choice may override Swipe. integerForKey: conflates nil and Tap.
+static NSInteger RevivalReadMovementMode(NSUserDefaults *defaults)
+{
+    if ([defaults objectForKey:@"RevivalSwipeDefaultV1"] == nil)
+    {
+        [defaults setInteger:2 forKey:kModeKey];
+        [defaults setBool:YES forKey:@"RevivalSwipeDefaultV1"];
+        [defaults synchronize];
+        return 2;
+    }
+
+    id stored = [defaults objectForKey:kModeKey];
+    if (![stored isKindOfClass:[NSNumber class]]
+        || CFGetTypeID((__bridge CFTypeRef)stored) == CFBooleanGetTypeID())
+        return 2;
+    for (NSInteger i = 0; i <= 2; ++i)
+        if ([stored isEqualToNumber:@(i)])
+            return i;
+    return 2;
+}
 
 @implementation RevivalControls
 
@@ -688,26 +717,7 @@ static inline void RevivalMovementOverlayVisibility(
     CGFloat W = bounds.size.width;
     CGFloat H = bounds.size.height;
 
-    NSUserDefaults *defaults = [NSUserDefaults standardUserDefaults];
-    // One-time migration (Aydin's ruling, 23 Dec 2026): SWIPE becomes
-    // the default scheme. Existing installs may hold his earlier
-    // TAP/PAD experiments, so the first launch of this build sets
-    // SWIPE outright; after that, whatever the settings panel last
-    // chose persists as before.
-    if ([defaults objectForKey:@"RevivalSwipeDefaultV1"] == nil)
-    {
-        _mode = 2;
-        [defaults setInteger:2 forKey:kModeKey];
-        [defaults setBool:YES forKey:@"RevivalSwipeDefaultV1"];
-        [defaults synchronize];
-        RevivalLogControls(@"mode default migrated to SWIPE (ruling 23 Dec)");
-    }
-    else
-    {
-        _mode = [defaults integerForKey:kModeKey];
-        if (_mode < 0 || _mode > 2)
-            _mode = 2;
-    }
+    _mode = RevivalReadMovementMode([NSUserDefaults standardUserDefaults]);
 
     _phoneUI = (MIN(W, H) <= 500.0);
     _lastWindowSize = bounds.size;
@@ -717,6 +727,8 @@ static inline void RevivalMovementOverlayVisibility(
     // The MOVE: cycling button is gone — scheme lives in settings.
     _gearButton = [RevivalControls clusterButton:@"⚙"];
     _gearButton.frame = CGRectZero;
+    _gearButton.accessibilityLabel = @"Movement and help";
+    _gearButton.accessibilityHint = @"Choose Swipe, Tap or Pad and read playing tips.";
     _gearButton.titleLabel.font = [UIFont systemFontOfSize:17];
     _gearButton.autoresizingMask = UIViewAutoresizingFlexibleLeftMargin
                                  | UIViewAutoresizingFlexibleTopMargin;
@@ -935,9 +947,6 @@ static inline void RevivalMovementOverlayVisibility(
 - (void)buildSettingsPanelInWindow:(UIWindow *)window
 {
     CGRect bounds = window.bounds;
-    CGFloat W = bounds.size.width;
-    CGFloat H = bounds.size.height;
-
     _settingsDim = [[UIView alloc] initWithFrame:bounds];
     _settingsDim.backgroundColor = [[UIColor blackColor]
                                     colorWithAlphaComponent:0.55];
@@ -949,83 +958,141 @@ static inline void RevivalMovementOverlayVisibility(
         forControlEvents:UIControlEventTouchUpInside];
     [_settingsDim addSubview:dimTap];
 
-    const CGFloat cardW = 340, cardH = 224;
-    _settingsCard = [[UIView alloc]
-        initWithFrame:CGRectMake((W - cardW) / 2, (H - cardH) / 2,
-                                 cardW, cardH)];
-    _settingsCard.backgroundColor = [UIColor colorWithWhite:0.10 alpha:0.97];
+    _settingsCard = [[UIView alloc] initWithFrame:CGRectZero];
+    _settingsCard.backgroundColor = [UIColor colorWithWhite:0.10 alpha:0.99];
     _settingsCard.layer.cornerRadius = 14;
-    _settingsCard.layer.borderWidth = 1;
-    _settingsCard.layer.borderColor = [[UIColor whiteColor]
-                                       colorWithAlphaComponent:0.25].CGColor;
+    _settingsCard.accessibilityViewIsModal = YES;
     _settingsCard.hidden = YES;
     [window addSubview:_settingsCard];
 
-    UILabel *title = [[UILabel alloc]
-        initWithFrame:CGRectMake(0, 14, cardW, 22)];
-    title.text = @"Movement controls";
-    title.textColor = [UIColor whiteColor];
-    title.font = [UIFont systemFontOfSize:16 weight:UIFontWeightSemibold];
-    title.textAlignment = NSTextAlignmentCenter;
-    [_settingsCard addSubview:title];
+    _settingsBody = [[UIScrollView alloc] initWithFrame:CGRectZero];
+    _settingsBody.contentInsetAdjustmentBehavior = UIScrollViewContentInsetAdjustmentNever;
+    _settingsBody.indicatorStyle = UIScrollViewIndicatorStyleWhite;
+    [_settingsCard addSubview:_settingsBody];
+    _settingsTitle = [[UILabel alloc] initWithFrame:CGRectZero];
+    _settingsTitle.text = @"Movement and help";
+    _settingsTitle.textColor = [UIColor whiteColor];
+    _settingsTitle.font = [UIFont preferredFontForTextStyle:UIFontTextStyleHeadline];
+    _settingsTitle.adjustsFontForContentSizeCategory = YES;
+    _settingsTitle.numberOfLines = 0;
+    _settingsTitle.accessibilityTraits |= UIAccessibilityTraitHeader;
+    [_settingsBody addSubview:_settingsTitle];
 
-    UILabel *note = [[UILabel alloc]
-        initWithFrame:CGRectMake(16, 38, cardW - 32, 30)];
-    note.text = @"How Spike takes his steps. Swipe is the default — "
-                @"change it here any time.";
-    note.textColor = [[UIColor whiteColor] colorWithAlphaComponent:0.65];
-    note.font = [UIFont systemFontOfSize:11];
-    note.textAlignment = NSTextAlignmentCenter;
-    note.numberOfLines = 2;
-    [_settingsCard addSubview:note];
-
-    static NSString *const kNames[3] = { @"Tap", @"Pad", @"Swipe" };
-    // REVIVAL: direct ivar assignment bypasses the strong property's setter
-    // under MRC, so retain the collection for the controller's lifetime.
     _schemeButtons = [[NSMutableArray alloc] init];
-    const CGFloat bw = 96, bh = 52, gap = 10;
-    CGFloat startX = (cardW - (3 * bw + 2 * gap)) / 2;
-    for (int i = 0; i < 3; i++)
+    static NSString *const names[] = {@"Tap", @"Pad", @"Swipe"};
+    static NSString *const tips[] = {
+        @"Tap a square to move or an adjacent enemy to attack.",
+        @"Use the arrows to move. Hold to repeat. The centre waits one turn.",
+        @"Swipe to step. A longer swipe can move several squares. Taps still work."};
+    // Show the default first, retaining the original persisted identifiers.
+    for (int i : {2, 0, 1})
     {
         UIButton *b = [UIButton buttonWithType:UIButtonTypeCustom];
-        b.frame = CGRectMake(startX + i * (bw + gap), 78, bw, bh);
-        [b setTitle:kNames[i] forState:UIControlStateNormal];
-        [b setTitleColor:[UIColor whiteColor] forState:UIControlStateNormal];
-        b.titleLabel.font = [UIFont systemFontOfSize:15
-                                             weight:UIFontWeightSemibold];
-        b.layer.cornerRadius = 10;
-        b.layer.borderWidth = 1;
         b.tag = i;
+        NSString *name = i == 2 ? @"Swipe (default)" : names[i];
+        UILabel *caption = [[UILabel alloc] initWithFrame:CGRectZero];
+        caption.tag = 100;
+        caption.text = [NSString stringWithFormat:@"%@\n%@", name, tips[i]];
+        caption.numberOfLines = 0;
+        caption.font = [UIFont preferredFontForTextStyle:UIFontTextStyleSubheadline];
+        caption.adjustsFontForContentSizeCategory = YES;
+        caption.textColor = [UIColor whiteColor];
+        caption.isAccessibilityElement = NO;
+        caption.userInteractionEnabled = NO;
+        [b addSubview:caption];
+#if !__has_feature(objc_arc)
+        [caption release];
+#endif
+        b.layer.cornerRadius = 10;
+        b.accessibilityLabel = name;
+        b.accessibilityHint = tips[i];
         [b addTarget:self action:@selector(schemeChosen:)
             forControlEvents:UIControlEventTouchUpInside];
-        [_settingsCard addSubview:b];
+        [_settingsBody addSubview:b];
         [_schemeButtons addObject:b];
     }
 
-    UIButton *done = [UIButton buttonWithType:UIButtonTypeCustom];
-    done.frame = CGRectMake(16, cardH - 56, cardW - 32, 42);
-    done.backgroundColor = [[UIColor whiteColor] colorWithAlphaComponent:0.12];
-    [done setTitle:@"Done" forState:UIControlStateNormal];
-    [done setTitleColor:[UIColor whiteColor] forState:UIControlStateNormal];
-    done.titleLabel.font = [UIFont systemFontOfSize:15
-                                            weight:UIFontWeightSemibold];
-    done.layer.cornerRadius = 10;
-    [done addTarget:self action:@selector(closeSettings)
-        forControlEvents:UIControlEventTouchUpInside];
-    [_settingsCard addSubview:done];
+    _settingsHelp = [[UILabel alloc] initWithFrame:CGRectZero];
+    _settingsHelp.text = @"Tap your character to pick up items or use stairs. On an empty floor tile, this waits one turn.\n\n"
+                          @"Open the bag for commands. Under Navigation, open the map. Move the cursor and choose Look to inspect a square.\n\n"
+                          @"Under System Commands, replay messages or choose Save and Exit. Select your character at startup to resume.";
+    _settingsHelp.numberOfLines = 0;
+    _settingsHelp.textColor = [UIColor colorWithWhite:0.9 alpha:1];
+    _settingsHelp.font = [UIFont preferredFontForTextStyle:UIFontTextStyleSubheadline];
+    _settingsHelp.adjustsFontForContentSizeCategory = YES;
+    [_settingsBody addSubview:_settingsHelp];
 
+    self.settingsDone = [UIButton buttonWithType:UIButtonTypeCustom];
+    _settingsDone.backgroundColor = [UIColor colorWithWhite:0.25 alpha:1];
+    [_settingsDone setTitle:@"Done" forState:UIControlStateNormal];
+    [_settingsDone setTitleColor:[UIColor whiteColor] forState:UIControlStateNormal];
+    _settingsDone.titleLabel.font = [UIFont preferredFontForTextStyle:UIFontTextStyleHeadline];
+    _settingsDone.titleLabel.adjustsFontForContentSizeCategory = YES;
+    _settingsDone.titleLabel.adjustsFontSizeToFitWidth = YES;
+    _settingsDone.layer.cornerRadius = 10;
+    [_settingsDone addTarget:self action:@selector(closeSettings)
+           forControlEvents:UIControlEventTouchUpInside];
+    [_settingsCard addSubview:_settingsDone];
     [self refreshSchemeHighlight];
+    [self layoutSettingsPanel];
+}
+
+- (void)layoutSettingsPanel
+{
+    if (!_hostWindow || !_settingsCard)
+        return;
+    const CGRect safe = UIEdgeInsetsInsetRect(_hostWindow.bounds, _hostWindow.safeAreaInsets);
+    if (CGRectGetWidth(safe) < 120 || CGRectGetHeight(safe) < 180)
+        return;
+    // Safe insets and text size may change without a rotation. Leave scroll
+    // position and accessibility focus alone on ordinary timer ticks.
+    const CGSize lines = CGSizeMake(_settingsTitle.font.lineHeight, _settingsHelp.font.lineHeight);
+    if (CGRectEqualToRect(safe, _settingsSafeBounds) && CGSizeEqualToSize(lines, _settingsLineHeights))
+        return;
+    _settingsSafeBounds = safe;
+    _settingsLineHeights = lines;
+    const CGFloat width = MIN(420, CGRectGetWidth(safe) - 16);
+    const CGFloat inner = width - 24;
+    const CGFloat doneH = MAX(48, MIN(84, ceil(_settingsDone.titleLabel.font.lineHeight) + 16));
+    const CGFloat maxHeight = CGRectGetHeight(safe) - 16;
+    const CGSize limit = CGSizeMake(inner, CGFLOAT_MAX);
+    CGFloat y = 4;
+    CGFloat h = ceil([_settingsTitle sizeThatFits:limit].height);
+    _settingsTitle.frame = CGRectMake(12, y, inner, h);
+    y += h + 12;
+    for (UIButton *button in _schemeButtons)
+    {
+        // Measure wrapped text at its actual width, excluding the insets.
+        UILabel *caption = (UILabel *)[button viewWithTag:100];
+        h = MAX(48, ceil([caption sizeThatFits:CGSizeMake(inner - 24, CGFLOAT_MAX)].height) + 16);
+        button.frame = CGRectMake(12, y, inner, h);
+        caption.frame = CGRectMake(12, 8, inner - 24, h - 16);
+        y += h + 8;
+    }
+    h = ceil([_settingsHelp sizeThatFits:limit].height);
+    _settingsHelp.frame = CGRectMake(12, y + 4, inner, h);
+    const CGFloat content = y + h + 12;
+    const CGFloat height = MIN(maxHeight, content + doneH + 32);
+    _settingsCard.frame = CGRectMake(CGRectGetMidX(safe) - width / 2,
+                                     CGRectGetMidY(safe) - height / 2, width, height);
+    _settingsBody.frame = CGRectMake(0, 12, width, height - doneH - 32);
+    _settingsBody.contentSize = CGSizeMake(width, content);
+    _settingsDone.frame = CGRectMake(12, height - doneH - 12, inner, doneH);
 }
 
 - (void)refreshSchemeHighlight
 {
     for (UIButton *b in _schemeButtons)
     {
-        BOOL selected = (b.tag == _mode);
-        b.backgroundColor = [[UIColor whiteColor]
-            colorWithAlphaComponent:selected ? 0.22 : 0.07];
-        b.layer.borderColor = [[UIColor whiteColor]
-            colorWithAlphaComponent:selected ? 0.95 : 0.30].CGColor;
+        const BOOL active = b.tag == _mode;
+        b.selected = active;
+        b.accessibilityTraits = UIAccessibilityTraitButton | (active ? UIAccessibilityTraitSelected : 0);
+        b.backgroundColor = active ? [UIColor colorWithRed:0.11 green:0.32 blue:0.26 alpha:1]
+                                   : [UIColor colorWithWhite:0.17 alpha:1];
+        b.layer.borderWidth = active ? 2 : 1;
+        b.layer.borderColor = [UIColor colorWithWhite:1 alpha:active ? 0.95 : 0.3].CGColor;
+        if (active)
+            _gearButton.accessibilityValue = b.accessibilityLabel;
     }
 }
 
@@ -1034,6 +1101,13 @@ static inline void RevivalMovementOverlayVisibility(
     [self invalidateMoreGesture];
     [self cancelMovementInput];
     BOOL show = _settingsCard.hidden;
+    if (show)
+    {
+        if (_kbOn)
+            [self toggleKeyboard];
+        [self layoutSettingsPanel];
+        _settingsBody.contentOffset = CGPointZero;
+    }
     _settingsDim.hidden = !show;
     _settingsCard.hidden = !show;
     [self syncMovementVisibility];
@@ -1149,10 +1223,7 @@ static inline void RevivalMovementOverlayVisibility(
     _settingsDim.frame = bounds;
     for (UIView *subview in _settingsDim.subviews)
         subview.frame = bounds;
-    CGSize cardSize = _settingsCard.frame.size;
-    _settingsCard.frame = CGRectMake((W - cardSize.width) / 2,
-                                     (H - cardSize.height) / 2,
-                                     cardSize.width, cardSize.height);
+    [self layoutSettingsPanel];
 
     [self refreshMoreControl];
 
@@ -1167,6 +1238,8 @@ static inline void RevivalMovementOverlayVisibility(
     CGSize size = _hostWindow.bounds.size;
     if (!CGSizeEqualToSize(size, _lastWindowSize))
         [self relayoutForWindowBounds];
+    else if (!_settingsCard.hidden)
+        [self layoutSettingsPanel];
     BOOL bag = revival_panels_bag_open();
     BOOL stats = revival_panels_stats_open();
     if (bag != _bagOpen || stats != _statsOpen)
@@ -1343,6 +1416,13 @@ static inline void RevivalMovementOverlayVisibility(
     [self detachFromWindow];
     [[NSNotificationCenter defaultCenter] removeObserver:self];
 #if !__has_feature(objc_arc)
+    [_settingsDone release];
+    [_settingsHelp release];
+    [_settingsTitle release];
+    [_settingsBody release];
+    [_settingsCard release];
+    [_settingsDim release];
+    [_schemeButtons release];
     [_aimButtons release];
     [_ownedViews release];
     [super dealloc];
