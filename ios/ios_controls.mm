@@ -1447,6 +1447,7 @@ static BOOL RevivalBagOpenOverlay()
 @property (nonatomic, assign) Uint32 sdlWindowID;
 @property (nonatomic, assign) BOOL suspended;
 @property (nonatomic, assign) BOOL ready;
+@property (nonatomic, assign) BOOL exposePending;
 @property (nonatomic, assign) BOOL reconciling;
 @property (nonatomic, assign) CGSize surfaceSize;
 - (void)reconcile;
@@ -1542,27 +1543,39 @@ static BOOL RevivalBagOpenOverlay()
     {
         if (_ready)
             [gControls detachFromWindow];
+        _exposePending = NO;
     }
-    else if (!_ready || changed)
+    else
     {
-        if (!gControls)
-            gControls = [[RevivalControls alloc] initWithWindow:host];
-        else if (!_ready)
-            [gControls attachToWindow:host];
-        else
-            [gControls relayoutForWindowBounds];
-        // Existing WME_EXPOSE path dirties the UI. Never dispatch GL here and
-        // never use a key/mouse/movement event to signal surface readiness.
-        SDL_Event event{};
-        event.type = SDL_WINDOWEVENT;
-        event.window.windowID = _sdlWindowID;
-        event.window.event = SDL_WINDOWEVENT_EXPOSED;
-        event.window.timestamp = SDL_GetTicks();
-        if (SDL_PushEvent(&event) <= 0)
-            fprintf(stderr, "REVIVAL expose rejected for SDL window %u: %s\n",
-                _sdlWindowID, SDL_GetError());
-        REVIVAL_DIAGNOSTIC("REVIVAL owned surface ready/expose t=%u id=%u %.0fx%.0f\n",
-            SDL_GetTicks(), _sdlWindowID, size.width, size.height);
+        if (!_ready || changed)
+        {
+            if (!gControls)
+                gControls = [[RevivalControls alloc] initWithWindow:host];
+            else if (!_ready)
+                [gControls attachToWindow:host];
+            else
+                [gControls relayoutForWindowBounds];
+            _exposePending = YES;
+        }
+        if (_exposePending)
+        {
+            // Existing WME_EXPOSE path dirties the UI. Never dispatch GL here
+            // or use a key/mouse/movement event to signal surface readiness.
+            SDL_Event event{};
+            event.type = SDL_WINDOWEVENT;
+            event.window.windowID = _sdlWindowID;
+            event.window.event = SDL_WINDOWEVENT_EXPOSED;
+            event.window.timestamp = SDL_GetTicks();
+            if (SDL_PushEvent(&event) > 0)
+            {
+                _exposePending = NO;
+                REVIVAL_DIAGNOSTIC("REVIVAL owned surface ready/expose t=%u id=%u %.0fx%.0f\n",
+                    SDL_GetTicks(), _sdlWindowID, size.width, size.height);
+            }
+            else
+                fprintf(stderr, "REVIVAL expose rejected for SDL window %u: %s\n",
+                    _sdlWindowID, SDL_GetError());
+        }
     }
     _ready = ready;
     _surfaceSize = size;
@@ -1574,6 +1587,7 @@ static BOOL RevivalBagOpenOverlay()
 {
     [gControls detachFromWindow];
     _ready = NO;
+    _exposePending = NO;
     _gameWindow = nil;
     self.gameScene = nil;
     self.gameSurface = nil;

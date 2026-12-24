@@ -87,18 +87,21 @@ struct Menu {
     bool is_set(int f) { return (flags & f) != 0; }
     void set_title(MenuEntry*) {}
     void add_entry(MenuEntry* e) { entries.push_back(e); }
-    void set_hovered(int i) { hovered = i; }
+    void set_hovered(int i) {
+        // Menu::set_hovered clamps the requested index to the last row.
+        hovered = std::min(i, static_cast<int>(entries.size()) - 1);
+    }
     void set_more(const string&) {}
     void show() {
         if (++menu_shows > 1 || context != KMC_CONFIRM || entries.size() != 2
             || entries[0]->label != "Yes" || entries[0]->hotkeys.at(0) != 'Y'
             || entries[1]->label != "No" || entries[1]->hotkeys.at(0) != 'N'
-            || hovered != 2)
+            || hovered != 1)
             throw "Invalid confirmation rows, focus or repeated menu";
     }
     vector<MenuEntry*> selected_entries() {
         if (input == ESCAPE) return {};
-        if (input == '\r') return {entries.at(hovered - 1)};
+        if (input == '\r') return {entries.at(hovered)};
         return {entries.at(input == 'Y' ? 0 : 1)};
     }
     int getkey() { return input == ESCAPE ? ESCAPE : UCHAR_MAX + 1; }

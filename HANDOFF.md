@@ -4,7 +4,7 @@
 - Working directory `/Volumes/Mac-Development/MacMini/dcss-revival/src` (Git root)
 - Branch `revival/0.35.0-ios`
 
-## Current revision · 24 Dec 2026, 19:07 AEDT
+## Current revision · 24 Dec 2026, 19:10 AEDT
 
 **Goal.** Deliver a polished, offline, touch-first DCSS 0.35.0 release candidate. Keep the original turns, information, confirmations, difficulty, permadeath and artwork. SWIPE stays the default. Keep TAP and PAD selectable. Every gameplay decision needs a touch path. Typing is optional for a custom name only.
 
@@ -18,12 +18,12 @@
 
 **Approved items reviewed against this build.**
 
-- The iOS self-target question now uses the existing Yes/No menu, defaulting to No. `python3 -B ios/tests/self-target-confirmation.py` reproduced six keyboard-only failures on `c2974e02a1`, then passed all 14 iOS and 14 ordinary host cases with extracted game logic and a simulated menu. The 18 bag cases stayed green. Verify real taps, cancellation and no turn on refusal with the keyboard hidden.
+- The iOS self-target question now uses the existing Yes/No menu, defaulting to No. `python3 -B ios/tests/self-target-confirmation.py` reproduced six keyboard-only failures on `c2974e02a1`, then passed all 14 iOS and 14 ordinary host cases with extracted game logic and a simulated menu. The 18 bag cases stayed green. Independent review confirmed guarded release handling. The test now models the menu’s clamped focus index. Verify real taps, cancellation and no turn on refusal with the keyboard hidden.
 - Save and Exit exists in the bag’s System Commands tab and in Game Menu. Source review traced both to save and close. On an isolated game check both layouts, no startup action from the release, and unchanged turn, location and inventory on reload.
-- The iPad host binds the SDL window and requests repaint when ready. A rejected expose currently loses its retry if geometry stays unchanged. Reproduce this independently. The reported black screen still needs an untouched cold launch.
+- If SDL filters or rejects an expose, the bridge now retries on the next ready reconciliation, without duplicating control attachment. `python3 -B ios/tests/window-redraw-regression.py` reproduced the startup and rotation losses on `df0d6177e0` and passed after the fix, including suspension and rebinding. The host runs actual Objective-C++ methods with simulated UIKit and SDL. Cold iPad launch and successful presentation still need observation.
 - Source review found startup guards for movement and Continue in both queued and direct dispatch. Verify both with a real timer as the control. Retain symbolicated evidence if the crash recurs. The reported cause remains unconfirmed.
 
-**Next.** Build both Apple targets with the self-target change. Check the startup cases above. Continue the interruption fix for terminal saves. A configured message pause in the stock console engine exposed a loadable prior checkpoint after a final death or departure. Resolve the handling of storage errors, spare lives, tutorial and victory before relying on it. Run the 22 journeys including every control scheme, rotation, lifecycle and long play. Compare movement, combat, pickup and discovery feedback with stock during v1 tests. Prototype subtle effects after the touch baseline stabilises.
+**Next.** Build both Apple targets with the self-target and redraw changes. Check the startup cases above. Continue the interruption fix for terminal saves. A configured message pause in the stock console engine exposed a loadable prior checkpoint after a final death or departure. Resolve the handling of storage errors, spare lives, tutorial and victory before relying on it. Run the 22 journeys including every control scheme, rotation, lifecycle and long play. Compare movement, combat, pickup and discovery feedback with stock during v1 tests. Prototype subtle effects after the touch baseline stabilises.
 
 **Evidence.** Run `python3 -B ios/tests/bag-persistence-regression.py` for the real input handlers with stub regions. The compiler logs, prior product backup and stage summaries are under `../proof/canonical-v1/`. The canonical direct Mac Codex session is `01a2a6cc-e04b-77b2-9d17-ea4823cb5d87`. The coordinating thread is listed at the top.
 
