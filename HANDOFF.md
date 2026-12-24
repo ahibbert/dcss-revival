@@ -4,7 +4,7 @@
 - Working directory `/Volumes/Mac-Development/MacMini/dcss-revival/src` (Git root)
 - Branch `revival/0.35.0-ios`
 
-## Current revision · 24 Dec 2026, 18:55 AEDT
+## Current revision · 24 Dec 2026, 18:59 AEDT
 
 **Goal.** Deliver a polished, offline, touch-first DCSS 0.35.0 release candidate. Keep the original turns, information, confirmations, difficulty, permadeath and artwork. SWIPE stays the default. Keep TAP and PAD selectable. Every gameplay decision needs a touch path. Typing is optional for a custom name only.
 
@@ -14,7 +14,16 @@
 
 **Done.** Merged the 24 existing polish commits through `a017191ffc` with Muse's `75db2e7256`. The compact sheet had a separate automatic close after successful item actions. The regression reproduced it, then passed after removal. All 18 host cases passed, including both bag layouts, both mouse buttons in all three modal modes, tab changes and deliberate dismissal. Keyboard geometry and save-row checks passed, including the two Apple SDK syntax checks for startup and UI. Player automation stays disabled. Muse reports the earlier bag build on both devices. This merge has no device acceptance.
 
-**Next.** Build the merged iOS app for devices and Simulator. Verify the four owner-approved items in Muse's note below against the integrated source before changing anything. The integration commit is `3a67f81e41`. Continue the interruption fix for terminal saves. A configured message pause in the stock console engine exposed a loadable prior checkpoint after a final death or departure. Resolve the handling of storage errors, spare lives, tutorial and victory before relying on it. Run the 22 journeys including every control scheme, rotation, lifecycle and long play. Compare movement, combat, pickup and discovery feedback with stock during v1 tests. Prototype subtle effects after the touch baseline stabilises.
+**Build.** Integration `3a67f81e41` and Muse's note were built from `e1695f1eb6` on the canonical Mac. Both unsigned arm64 iOS 17.0 targets passed. [Package receipt](ios/evidence/build-e1695f1eb6.json) includes executable hashes and matching dSYMs. The device app is `../dist/StoneSoupRevival.app`. The separate test app is in `../dist-sim/`. Each package contains 14 verified notices, the privacy manifest and 1,556 files. Only Info.plist and the executable differ. Version 0.35.0 build 1 is a local build identifier, not a delivery number. Neither package was installed or launched.
+
+**Approved items reviewed against this build.**
+
+- Yes/no popups have touch rows. The self-target question in `directn.cc` explicitly disables the popup and reaches keyboard-only `ui::getch(KMC_CONFIRM)`. Test this path with the keyboard hidden, including cancellation.
+- The system command tab and Game Menu already expose Save and Exit. Verify discovery, saving and reloading by touch in both bag layouts before adding duplicate controls.
+- The iPad host now binds the SDL window and requests repaint when ready. The delayed first-frame workaround remains. Verify a cold, untouched iPad launch.
+- Startup filters private overlay events before invoking timer callbacks. Verify real event delivery and retain any symbolicated crash evidence. The reported crash cause remains unconfirmed.
+
+**Next.** Address the self-target prompt, then verify the other approved items above. Continue the interruption fix for terminal saves. A configured message pause in the stock console engine exposed a loadable prior checkpoint after a final death or departure. Resolve the handling of storage errors, spare lives, tutorial and victory before relying on it. Run the 22 journeys including every control scheme, rotation, lifecycle and long play. Compare movement, combat, pickup and discovery feedback with stock during v1 tests. Prototype subtle effects after the touch baseline stabilises.
 
 **Evidence.** Run `python3 -B ios/tests/bag-persistence-regression.py` for the real input handlers with stub regions. The compiler logs, prior product backup and stage summaries are under `../proof/canonical-v1/`. The canonical direct Mac Codex session is `01a2a6cc-e04b-77b2-9d17-ea4823cb5d87`. The coordinating thread is listed at the top.
 
