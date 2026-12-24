@@ -40,6 +40,11 @@
 #include "viewchar.h"
 #include "viewgeom.h"
 
+#if defined(REVIVAL_IOS) && defined(USE_TILE_LOCAL)
+#include "menu.h"
+#include "revival-touch-target.h"
+#endif
+
 #ifndef USE_TILE_LOCAL
 /**
  * Get a console colour for representing the travel possibility at the given
@@ -1159,6 +1164,72 @@ void update_far_viewing(coord_def viewed_location)
 }
 #endif
 
+#if defined(REVIVAL_IOS) && defined(USE_TILE_LOCAL)
+static int _map_radius_touch_choice()
+{
+    class RadiusMenu : public Menu
+    {
+    public:
+        RadiusMenu() : Menu(MF_SINGLESELECT | MF_ALLOW_FORMATTING
+                            | MF_ARROWS_SELECT, "map-exclusion-radius", KMC_CONFIRM) {}
+        void add_touch_footer(shared_ptr<ui::Widget> footer)
+        {
+            m_ui.vbox->add_child(std::move(footer));
+        }
+        void touch_page(command_type cmd) { process_command(cmd); }
+        bool touch_cancel()
+        {
+            const bool keep_open = process_command(CMD_MENU_EXIT);
+            if (!keep_open)
+                alive = false;
+            return keep_open;
+        }
+    };
+
+    const auto parent = ui::top_layout();
+    RadiusMenu menu;
+    menu.set_title("Exclude around this location");
+    menu.set_more("Choose 0 for one square, or a larger radius.");
+    vector<MenuEntry *> choices;
+    auto cancel = new MenuEntry("Cancel", MEL_ITEM, 1, CK_ESCAPE);
+    menu.add_entry(cancel);
+    for (int radius = 0; radius <= 9; ++radius)
+    {
+        const string label = radius == 0 ? "0: One square"
+                                         : make_stringf("%d: Radius %d", radius, radius);
+        auto entry = new MenuEntry(label, MEL_ITEM, 1, '0' + radius);
+        choices.push_back(entry);
+        menu.add_entry(entry);
+    }
+    menu.set_hovered(0);
+
+    bool touch_done = false;
+    auto touch_state = make_shared<revival_touch_target_state>();
+    touch_state->done = &touch_done;
+    auto footer = make_shared<ui::Box>(ui::Widget::HORZ);
+    footer->add_child(touch_state->add("Cancel", [&]() {
+        if (!menu.touch_cancel())
+            touch_done = true;
+    }));
+    footer->add_child(touch_state->add("Up", [&]() {
+        menu.touch_page(CMD_MENU_PAGE_UP);
+    }));
+    footer->add_child(touch_state->add("Down", [&]() {
+        menu.touch_page(CMD_MENU_PAGE_DOWN);
+    }));
+    menu.add_touch_footer(footer);
+
+    const vector<MenuEntry *> selected = menu.show();
+    if (crawl_state.seen_hups || parent != ui::top_layout() || selected.size() != 1
+        || selected.front() == cancel)
+        return -1;
+    for (size_t i = 0; i < choices.size(); ++i)
+        if (selected.front() == choices[i])
+            return static_cast<int>(i);
+    return -1;
+}
+#endif
+
 map_control_state process_map_command(command_type cmd, const map_control_state& prev_state)
 {
     // the map needs a cursor, but we need to hide it here
@@ -1247,7 +1318,16 @@ map_control_state process_map_command(command_type cmd, const map_control_state&
         break;
 
     case CMD_MAP_EXCLUDE_RADIUS:
+#if defined(REVIVAL_IOS) && defined(USE_TILE_LOCAL)
+        {
+        const int radius = _map_radius_touch_choice();
+        if (radius < 0)
+            break;
+        set_exclude(state.lpos.pos, radius);
+        }
+#else
         set_exclude(state.lpos.pos, getchm() - '0');
+#endif
 
         _reset_travel_colours(*state.features, state.on_level);
         state.feats->init();
