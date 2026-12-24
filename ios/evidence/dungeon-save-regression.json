@@ -1,0 +1,40 @@
+{
+  "base": "a6c7357de103b14b28b6a8113bceee4520897f29",
+  "command": "python3 -B ios/tests/terminal-package.py",
+  "test_and_source_sha256": {
+    "ios/tests/terminal-package.py": "e55a76a21525780bcc914627b6a1ff6c0d67e924aea28f1f5716364d9ef13161",
+    "crawl-ref/source/tags.cc": "e2eb5fb7b79867db7f88aa906031e89dc8ebc7cfe82d02e2a6f8608b88e8128f",
+    "crawl-ref/source/main.cc": "bfb583e1dd4c3edd6cfe10a2cdc07a6ff5a9327dc0f94d6aaba8b815f03b26fd",
+    "crawl-ref/source/end.cc": "f2ebb06e114ed642202f7426f10fcf29211d5263132a48692fded1484f50d3c0",
+    "crawl-ref/source/package.cc": "c9625baa4cc96fe07657f4c4715e3691fff89566bc7d2c931717d773f1add742",
+    "crawl-ref/source/player.cc": "69255f56cbb176dd48dc0f88a94010700064ed6d07374033d4d0837e772e1eb8"
+  },
+  "logs_sha256": {
+    "tag-a6c7357de1-10162.log": "16b28082017519d63a101ea8fa3247c8074c6ca135c7b3db3fda23c906ae3a58",
+    "tag-a6c7357de1-14972.log": "c956bac700d49bf8021da89b74efeb26e5d0b12a3d4cd13e54c2bf5331fea24f"
+  },
+  "baseline": "AssertionError: ('unexpected return from dungeon error', 0, 'published records', 'new-one vpre')",
+  "after": [
+    "PASS publication dungeon-ok new-one vnew-two",
+    "PASS publication dungeon-error old-one old-two",
+    "PASS publication abort old-one old-two",
+    "PASS publication kill old-one old-two",
+    "PASS publication ordinary-close new-one pre",
+    "PASS publication later-commit new-one pre",
+    "PASS publication before-header old-one old-two",
+    "PASS publication after-header new-one new-two",
+    "PASS publication explicit new-one new-two",
+    "PASS normal",
+    "PASS cleanup",
+    "PASS double",
+    "PASS interrupt",
+    "PASS unlinked",
+    "PASS late-cleanup",
+    "PASS replaced",
+    "PASS hardlink",
+    "PASS denied",
+    "PASS full"
+  ],
+  "method": "Host package.cc with the production dgn_save_data decision, ext_fail_exception catch and player destructor. The harness supplies a simulated Lua result, simplified tag, fail() and end() shims. Separate processes reopen two synthetic records.",
+  "limits": "Does not run the entire iOS app, signals during publication or actual user gameplay. Failure exits through the fatal error handler and progress since the prior checkpoint can be lost. A first save may have no earlier checkpoint."
+}

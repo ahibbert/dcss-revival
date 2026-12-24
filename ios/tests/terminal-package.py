@@ -11,6 +11,20 @@ game = Path(__file__).resolve().parents[2] / "crawl-ref/source"
 end_source = (game / "end.cc").read_text()
 start = end_source.index("void retire_finished_game()")
 cleanup = end_source[start:end_source.index("NORETURN void screen_end_game(", start)]
+# Exercise the current tag decision and crash destructor against package.cc.
+# The host supplies the failing Lua result and replaces UI/process shutdown.
+def excerpt(name, begin, end):
+    text = (game / name).read_text()
+    assert text.count(begin) == 1, begin
+    at = text.index(begin)
+    return text[at:text.index(end, at)]
+
+decision = excerpt("tags.cc", '    if (!dlua.callfn("dgn_save_data",', '\n    CANARY;')
+dispose = excerpt("player.cc", 'player::~player()', '\nbool player::airborne')
+handler = excerpt("main.cc", '        catch (const ext_fail_exception &fe)',
+                  '        catch (const short_read_exception&)')
+assert "CrawlIsCrashing = true;" in (game / "end.cc").read_text()
+
 driver = r'''
 #undef fsetxattr
 #undef fgetxattr
@@ -52,7 +66,34 @@ void game_ended(game_exit why, const string&) {
     assert(why == game_exit::abort);
     throw Blocked();
 }
-void fail(const char*, ...) { throw std::runtime_error("fail"); }
+struct ext_fail_exception : std::runtime_error {
+    using std::runtime_error::runtime_error;
+};
+void fail(const char *msg, ...) { throw ext_fail_exception(msg); }
+static bool CrawlIsCrashing = false;
+struct player {
+    package *save = nullptr;
+    ~player();
+};
+#define ASSERT assert
+''' + dispose + r'''
+#undef ASSERT
+static void end(int code, bool print_error, const char *, const char *why) {
+    assert(code == 1 && !print_error && strstr(why, "Lua"));
+    CrawlIsCrashing = true;
+}
+struct {
+    bool reject;
+    string error = "simulated dungeon failure";
+    bool callfn(const char *fn, const char *signature, string *out) {
+        assert(!strcmp(fn, "dgn_save_data") && !strcmp(signature, "u"));
+        *out += reject ? "pre" : "new-two";
+        return !reject;
+    }
+} dlua;
+static void save_dungeon(string &th) {
+''' + decision + r'''
+}
 void sysfail(const char*, ...) { throw std::runtime_error("system failure"); }
 void corrupted(const char*, ...) { throw std::runtime_error("corrupted package"); }
 // Two synthetic records, no game serialization or player data.
@@ -122,6 +163,28 @@ static int check_publication(const string &mode) {
         assert(one.find('\0') == string::npos && two.find('\0') == string::npos);
         printf("%s %s\n", one.c_str(), two.c_str());
         return 0;
+    }
+    if (mode == "dungeon-error" || mode == "dungeon-ok") {
+        player owner;
+        owner.save = new package(name, true);
+        dlua.reject = mode == "dungeon-error";
+        try {
+            replace_record(*owner.save, "one", "new-one");
+            // tag_write constructs the tag in memory before writing its body.
+            // The outer writer has already emitted the save version.
+            chunk_writer writer(owner.save, "two");
+            writer.write("v", 1);
+            string th;
+            save_dungeon(th);
+            writer.write(th.data(), th.size());
+        }
+''' + handler + r'''
+        if (!CrawlIsCrashing) {
+            owner.save->commit();
+            delete owner.save;
+            owner.save = nullptr;
+        }
+        return CrawlIsCrashing ? 73 : 0;
     }
     package p(name, true);
     assert(retrieve_record(p, "one") == "old-one");
@@ -277,6 +340,9 @@ with tempfile.TemporaryDirectory(prefix="dcss-terminal-") as td:
     def publication(mode, status=0):
         result = subprocess.run([str(exe), "pub-" + mode], cwd=root, timeout=10,
                                 stdout=subprocess.PIPE, text=True)
+        if result.returncode != status and mode == "dungeon-error":
+            raise AssertionError(("unexpected return from dungeon error", result.returncode,
+                                  "published records", publication("inspect")))
         assert result.returncode == status, (mode, result.returncode, status)
         return result.stdout.strip()
 
@@ -296,6 +362,8 @@ with tempfile.TemporaryDirectory(prefix="dcss-terminal-") as td:
                     child.wait(timeout=5)
 
     for mode, code, expected in (
+        ("dungeon-ok", 0, "new-one vnew-two"),
+        ("dungeon-error", 73, "old-one old-two"),
         ("abort", 0, "old-one old-two"),
         ("kill", 0, "old-one old-two"),
         ("ordinary-close", 0, "new-one pre"),

@@ -2005,7 +2005,15 @@ static void _tag_construct_you(writer &th)
         ASSERT(!_calc_score_exists());
 
     if (!dlua.callfn("dgn_save_data", "u", &th))
+    {
+#ifdef REVIVAL_IOS
+        // A failed serializer can leave a prefix in the tag buffer. Unwind
+        // through the save error handler before the package can commit it.
+        fail("Failed to save Lua data: %s", dlua.error.c_str());
+#else
         mprf(MSGCH_ERROR, "Failed to save Lua data: %s", dlua.error.c_str());
+#endif
+    }
 
     CANARY;
 
