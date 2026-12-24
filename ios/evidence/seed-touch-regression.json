@@ -1,0 +1,66 @@
+{
+  "baseline": "02fee1c15fe43709284df68c4bc4c64758083385",
+  "command": "python3 -B ios/tests/seed-touch.py",
+  "scope": "Production chooser, key filter, SeedTextEntry and touch guards. In-memory controls, editor, fixed local time and clipboard. Checks row direction at widths 274, 439, 440 and 480. No SDL rendering, actual font measurement, system clipboard access, app launch or player files.",
+  "baseline_six_cases": [
+    "PASS daily seed button uses fixed date and Begin",
+    "PASS keyboard typing and Begin remain available",
+    "FAIL Clear plus individual digit touch targets enters arbitrary 64-bit seed",
+    "FAIL toggle pregeneration then touch Begin starts seed",
+    "PASS clear then daily seed still starts",
+    "PASS clipboard paste accepts max uint64"
+  ],
+  "review": "In the first revision a plain checkbox changed on drag-off, changed bounds, outside release, right button and press without release. This was an intermediate working tree, not the original six-case baseline.",
+  "review_failed": [
+    "FAIL reject invalid checkbox gesture 4",
+    "FAIL reject invalid checkbox gesture 6",
+    "FAIL reject invalid checkbox gesture 5",
+    "FAIL reject invalid checkbox gesture 7",
+    "FAIL reject invalid checkbox gesture 2"
+  ],
+  "after": [
+    "PASS daily seed uses fixed local date",
+    "PASS keyboard typing and touch Begin",
+    "PASS touch enters all 64 bits",
+    "PASS touch Begin after checkbox focus",
+    "PASS keyboard Enter still toggles focused checkbox",
+    "PASS reject invalid checkbox gesture 4",
+    "PASS reject invalid checkbox gesture 6",
+    "PASS reject invalid checkbox gesture 5",
+    "PASS reject invalid checkbox gesture 3",
+    "PASS reject invalid checkbox gesture 7",
+    "PASS reject invalid checkbox gesture 2",
+    "PASS Space still toggles focused checkbox",
+    "PASS empty Begin ignored until valid",
+    "PASS leading zeros and Erase",
+    "PASS Random explicitly selects zero",
+    "PASS Help returns to current input",
+    "PASS explicit seed takes precedence",
+    "PASS configuration seed before choice",
+    "PASS Cancel leaves prior choices and options intact",
+    "PASS interruption preserves choice",
+    "PASS Escape while checkbox focused",
+    "PASS reject invalid Begin release type 4",
+    "PASS reject invalid Begin release type 3",
+    "PASS reject invalid Begin release type 6",
+    "PASS reject invalid Begin release type 5",
+    "PASS keyboard edit invalidates held Begin",
+    "PASS no clipboard access without paste",
+    "PASS one explicit paste via key 0",
+    "PASS one explicit paste via key 112",
+    "PASS one explicit paste via key 80",
+    "PASS one explicit paste via key 22",
+    "PASS unparseable paste keeps field",
+    "PASS keyboard commands and Enter"
+  ],
+  "test_and_source_sha256": {
+    "crawl-ref/source/newgame.cc": "91160f238e220e4bdaf7c2d70d10daa0cf34c03d6b5028521164f1a8b35db843",
+    "crawl-ref/source/revival-touch-target.h": "c11c120bb5ac3d20be3ac2c96b4297d081ebde4cd58e773f3b6c80da588c828b",
+    "ios/tests/seed-touch.py": "754c8efc11a1c1f8756ecb544a4dee92222ce4647bbfe8b45a544cc250af697a"
+  },
+  "logs_sha256": {
+    "seed-baseline-02fee1c15f.log": "abcacaf2854aaa7d00ae935d97504b9c4d485669f2d4a9796033637471f8ff6f",
+    "seed-review-baseline-02fee1c15f.log": "8c073bac731085f0e1f5ca0e39d28a850061130075dc351c101b93dfac76d9e5",
+    "seed-current.log": "386a0ac66f61637e7bcdcf32820857c3302c9c5fb1146942bb28223fcc877aba"
+  }
+}

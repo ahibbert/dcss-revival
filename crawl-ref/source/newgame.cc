@@ -43,6 +43,7 @@
 #include "version.h"
 #include "ui.h"
 #include "outer-menu.h"
+#include "revival-touch-target.h"
 
 using namespace ui;
 
@@ -913,10 +914,12 @@ public:
 
     void update_buttons()
     {
-        if (valid_seed())
-            begin_button->set_text(formatted_string("[Enter] Begin!", BROWN));
-        else
-            begin_button->set_text(formatted_string("[Enter] Begin!", DARKGRAY));
+#if defined(REVIVAL_IOS) && defined(USE_TILE_LOCAL)
+        const char *label = "[ Begin ]";
+#else
+        const char *label = "[Enter] Begin!";
+#endif
+        begin_button->set_text(formatted_string(label, valid_seed() ? BROWN : DARKGRAY));
     }
 
     void set_text(const string &s) // why is it `string s` in TextEntry?
@@ -951,11 +954,6 @@ static void _choose_seed(newgame_def& ng, newgame_def& choice,
 {
     UNUSED(ng, defaults);
 
-    if (Options.seed)
-        choice.seed = Options.seed;
-    else if (Options.seed_from_rc)
-        choice.seed = Options.seed_from_rc;
-
     const bool show_pregen_toggle =
 #ifndef DGAMELAUNCH
                         true;
@@ -965,6 +963,198 @@ static void _choose_seed(newgame_def& ng, newgame_def& choice,
 
     bool done = false;
     bool cancel = false;
+
+    const auto daily_seed = []() {
+        time_t now;
+        time(&now);
+        struct tm * timeinfo = localtime(&now);
+        char timebuf[9];
+        strftime(timebuf, sizeof(timebuf), "%Y%m%d", timeinfo);
+        return string(timebuf);
+    };
+
+#if defined(REVIVAL_IOS) && defined(USE_TILE_LOCAL)
+    // Keep edits local until Begin. Touch and hardware keys share the same
+    // editor so cursor movement, filtering and paste use Crawl's own rules.
+    revival_touch_target_state touch{&done};
+    auto box = make_shared<ui::Box>(Widget::VERT);
+    box->set_cross_alignment(Widget::STRETCH);
+    box->max_size().width = 480;
+    auto popup = make_shared<ui::Popup>(box);
+    auto row = [&]() {
+        auto r = make_shared<ui::Box>(Widget::HORZ);
+        r->set_cross_alignment(Widget::CENTER);
+        box->add_child(r);
+        return r;
+    };
+    auto button = [&](const string &id, const string &label,
+                      std::function<void()> activate) {
+        auto t = touch.add(label, activate);
+        t->set_sync_id(id);
+        // Five rows must fit a short landscape popup, including its margins.
+        t->set_margin_for_sdl(0, 0);
+        t->min_size().height = 44;
+        return t;
+    };
+
+    shared_ptr<SeedTextEntry> seed_input;
+    auto begin = [&]() {
+        if (seed_input->valid_seed())
+            done = true;
+    };
+    auto begin_label = button("btn-begin", "Begin", begin);
+    seed_input = make_shared<SeedTextEntry>(begin_label.get());
+    seed_input->set_sync_id("seed");
+    seed_input->set_keyproc(_keyfun_seed_input);
+    const auto initial = Options.seed ? Options.seed
+                       : Options.seed_from_rc ? Options.seed_from_rc : choice.seed;
+    seed_input->set_text(make_stringf("%" PRIu64, initial));
+    auto field = row();
+    field->add_child(make_shared<ui::Text>("Seed: "));
+    field->add_child(seed_input);
+    auto info = make_shared<ui::Text>(formatted_string(
+#ifdef SEEDING_UNRELIABLE
+        "Warning: unstable seeds on this build.",
+#else
+        make_stringf("Seeds depend on version %s.", Version::Short),
+#endif
+        BROWN));
+    info->set_wrap_text(true);
+    box->add_child(info);
+
+    auto focus = [&]() { ui::set_focused_widget(seed_input.get()); };
+    auto edit = [&](int key) {
+        focus();
+        wm_keyboard_event stroke = {};
+        stroke.keysym.sym = key;
+        seed_input->on_event(KeyEvent(Event::Type::KeyDown, stroke));
+    };
+    // On wider screens use one row of ten. Recompute for allocation as
+    // well as measurement because the UI caches size requests on rotation.
+    struct SeedDigits final : ui::Box
+    {
+        SeedDigits() : Box(VERT) { set_cross_alignment(STRETCH); }
+        ui::SizeReq _get_preferred_size(Direction dim, int width) override
+        {
+            horz = dim == VERT && width >= 10 * 44;
+            return Box::_get_preferred_size(dim, width);
+        }
+        void _allocate_region() override
+        {
+            horz = get_region().width >= 10 * 44;
+            Box::_allocate_region();
+        }
+    };
+    auto keypad = make_shared<SeedDigits>();
+    keypad->set_sync_id("seed-digits");
+    box->add_child(keypad);
+    for (const char *digits : {"12345", "67890"})
+    {
+        auto keys = make_shared<ui::Box>(Widget::HORZ);
+        keypad->add_child(keys);
+        for (const char *p = digits; *p; ++p)
+        {
+            const string digit(1, *p);
+            auto key = button("digit-" + digit, digit,
+                              [&, digit]() { edit(digit[0]); });
+            key->set_text(formatted_string("[" + digit + "]", CYAN));
+            keys->add_child(key);
+        }
+    }
+
+    auto clear = [&]() { seed_input->set_text(""); focus(); };
+    auto daily = [&]() { seed_input->set_text(daily_seed()); focus(); };
+    auto paste = [&]() { seed_input->paste(); focus(); };
+    auto actions = row();
+    actions->add_child(button("btn-erase", "Erase", [&]() { edit(CK_BKSP); }));
+    actions->add_child(button("btn-clear", "Clear", clear));
+    actions->add_child(button("btn-daily", "Daily", daily));
+    actions->add_child(button("btn-paste", "Paste", paste));
+
+    auto options = row();
+    options->add_child(button("btn-random", "Random (0)", [&]() {
+        seed_input->set_text("0");
+        focus();
+    }));
+    // Stock Checkbox toggles on any mouse down. Use the same single
+    // armed target as the keypad, leaving focus and keyboard support intact.
+    struct SeedCheckbox final : ui::Checkbox
+    {
+        revival_touch_target_state &targets;
+        const int id;
+        explicit SeedCheckbox(revival_touch_target_state &state)
+            : targets(state), id(state.next_id++) {}
+
+        bool on_event(const Event &event) override
+        {
+            const auto type = event.type();
+            if (type == Event::Type::MouseLeave && targets.armed_id == id)
+                targets.disarm();
+            if (type != Event::Type::MouseDown && type != Event::Type::MouseUp)
+                return Checkbox::on_event(event);
+            const auto &ev = static_cast<const ui::MouseEvent&>(event);
+            if (ev.button() != ui::MouseEvent::Button::Left)
+            {
+                targets.disarm();
+                return false;
+            }
+            if (type == Event::Type::MouseDown)
+            {
+                targets.armed_id = id;
+                targets.armed_region = get_region();
+                return true;
+            }
+            const bool toggle = targets.armed_id == id && !*targets.done
+                && get_region() == targets.armed_region
+                && get_region().contains_point(ev.x(), ev.y());
+            targets.disarm();
+            if (toggle)
+            {
+                set_checked(!checked());
+                ui::set_focused_widget(this);
+            }
+            return true;
+        }
+    };
+    auto pregen_check = make_shared<SeedCheckbox>(touch);
+    pregen_check->set_sync_id("pregenerate");
+    pregen_check->set_checked(Options.pregen_dungeon == level_gen_type::full);
+    pregen_check->set_visible(show_pregen_toggle);
+    pregen_check->min_size().height = 44;
+    pregen_check->set_child(make_shared<ui::Text>("Pregenerate"));
+    options->add_child(pregen_check);
+
+    auto abort_seed = [&]() { done = cancel = true; };
+    auto help = [&]() { show_help('D', "Seeded play"); focus(); };
+    auto footer = row();
+    footer->add_child(button("btn-cancel", "Cancel", abort_seed));
+    footer->add_child(button("btn-help", "Help", help));
+    footer->add_child(begin_label);
+
+    popup->on_hotkey_event([&](const KeyEvent& ev) {
+        touch.disarm();
+        const int key = ev.key();
+        if (ui::key_exits_popup(key, false))
+            abort_seed();
+        else if (key == '?')
+            help();
+        else if (key == '-')
+            clear();
+        else if (key == 'd')
+            daily();
+        else if (key == 'p' || key == 'P' || key == CONTROL('V'))
+            paste();
+        else if (key == CK_ENTER && ui::get_focused_widget() == seed_input.get())
+            begin();
+        else
+            return false; // Tab navigation and Enter on the checkbox.
+        return true;
+    });
+#else
+    if (Options.seed)
+        choice.seed = Options.seed;
+    else if (Options.seed_from_rc)
+        choice.seed = Options.seed_from_rc;
 
     auto begin_label = make_shared<ui::Text>();
     begin_label->set_text(formatted_string("[Enter] Begin!", BROWN));
@@ -1029,13 +1219,8 @@ static void _choose_seed(newgame_def& ng, newgame_def& choice,
     daily_seed_btn->hotkey = 'd';
     daily_seed_btn->set_margin_for_sdl(0,0,0,10);
     daily_seed_btn->set_margin_for_crt(0, 0, 0, 1);
-    daily_seed_btn->on_activate_event([&seed_input](const ActivateEvent&) {
-        time_t now;
-        time(&now);
-        struct tm * timeinfo = localtime(&now);
-        char timebuf[9];
-        strftime(timebuf, sizeof(timebuf), "%Y%m%d", timeinfo);
-        seed_input->set_text(string(timebuf));
+    daily_seed_btn->on_activate_event([&seed_input, &daily_seed](const ActivateEvent&) {
+        seed_input->set_text(daily_seed());
         ui::set_focused_widget(seed_input.get());
         return true;
     });
@@ -1122,6 +1307,7 @@ static void _choose_seed(newgame_def& ng, newgame_def& choice,
     popup->on_layout_pop([](){ tiles.pop_ui_layout(); });
 #endif
 
+#endif
     ui::run_layout(std::move(popup), done, seed_input);
 
     string result = seed_input->get_text();
