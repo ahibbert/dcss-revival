@@ -1,0 +1,65 @@
+{
+  "manifest": {
+    "schema": 1,
+    "run_id": "79fb61f0-13e2-4795-a5f0-599e98105ae5",
+    "fixture_id": "a7c79c32-848b-45de-ad4b-a626daf67ff8",
+    "bundle_id": "com.pebblerocket.dcssrevival.uitests",
+    "files": {
+      "saves/QA-A.sentinel": "daf855dff196d89f160234425dd69437d22d02e894fdc5a7c8979746162edde1",
+      "saves/QA-B.sentinel": "715ee55041b1d8461727d6ab39d59e0f55115cf777d27373030f7bfd4adbd53e",
+      "settings/test-options.txt": "0df5a47aaa9025282cca2b1ec4b04983d9ad361074dd15e357f3b8b4c1ba3036"
+    }
+  },
+  "operations": [
+    {
+      "build": "5c8b37d52cbf08f9c28049c62cff3f565ae1b827",
+      "bundle_id": "com.pebblerocket.dcssrevival.uitests",
+      "executable_sha256": "44a4271f096039417d9f769915a3a6679ce3359193bbfadb052feb75a9f6c137",
+      "file_count": 3,
+      "fixture_id": "a7c79c32-848b-45de-ad4b-a626daf67ff8",
+      "manifest_sha256": "0d35e75f36708e9bcbd82fd6add35ffaa7dd81937cf1e4f9c15286d356b8f729",
+      "operation": "stage",
+      "run_id": "79fb61f0-13e2-4795-a5f0-599e98105ae5",
+      "scope": "offline disposable bytes only",
+      "verified": true
+    },
+    {
+      "build": "5c8b37d52cbf08f9c28049c62cff3f565ae1b827",
+      "bundle_id": "com.pebblerocket.dcssrevival.uitests",
+      "executable_sha256": "44a4271f096039417d9f769915a3a6679ce3359193bbfadb052feb75a9f6c137",
+      "file_count": 3,
+      "fixture_id": "a7c79c32-848b-45de-ad4b-a626daf67ff8",
+      "manifest_sha256": "0d35e75f36708e9bcbd82fd6add35ffaa7dd81937cf1e4f9c15286d356b8f729",
+      "operation": "restore",
+      "run_id": "79fb61f0-13e2-4795-a5f0-599e98105ae5",
+      "scope": "offline disposable bytes only",
+      "verified": true
+    },
+    {
+      "build": "5c8b37d52cbf08f9c28049c62cff3f565ae1b827",
+      "bundle_id": "com.pebblerocket.dcssrevival.uitests",
+      "executable_sha256": "44a4271f096039417d9f769915a3a6679ce3359193bbfadb052feb75a9f6c137",
+      "file_count": 3,
+      "fixture_id": "a7c79c32-848b-45de-ad4b-a626daf67ff8",
+      "manifest_sha256": "0d35e75f36708e9bcbd82fd6add35ffaa7dd81937cf1e4f9c15286d356b8f729",
+      "operation": "verify-start",
+      "run_id": "79fb61f0-13e2-4795-a5f0-599e98105ae5",
+      "scope": "offline disposable bytes only",
+      "verified": true
+    },
+    {
+      "build": "5c8b37d52cbf08f9c28049c62cff3f565ae1b827",
+      "bundle_id": "com.pebblerocket.dcssrevival.uitests",
+      "executable_sha256": "44a4271f096039417d9f769915a3a6679ce3359193bbfadb052feb75a9f6c137",
+      "file_count": 3,
+      "fixture_id": "a7c79c32-848b-45de-ad4b-a626daf67ff8",
+      "manifest_sha256": "0d35e75f36708e9bcbd82fd6add35ffaa7dd81937cf1e4f9c15286d356b8f729",
+      "operation": "verify",
+      "run_id": "79fb61f0-13e2-4795-a5f0-599e98105ae5",
+      "scope": "offline disposable bytes only",
+      "verified": true
+    }
+  ],
+  "after_working_change": "fixture refused: SHA256 mismatch: saves/QA-A.sentinel",
+  "scope": "Three generated inert sentinels. Independent process restore from backup, then working-copy-only change. No installed app or playable save."
+}
