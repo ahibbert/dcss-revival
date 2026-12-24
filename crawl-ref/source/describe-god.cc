@@ -29,6 +29,7 @@
 #include "menu.h"
 #include "message.h"
 #include "religion.h"
+#include "revival-touch-target.h"
 #include "skills.h"
 #include "spl-util.h"
 #include "stringutil.h"
@@ -1054,6 +1055,9 @@ static void build_partial_god_ui(god_type which_god, shared_ptr<ui::Popup>& popu
 #endif
 
     auto title = make_shared<Text>(topline.trim());
+#if defined(REVIVAL_IOS) && defined(USE_TILE_LOCAL)
+    title->set_wrap_text(true);
+#endif
     title->set_margin_for_sdl(0, 0, 0, 16);
     title_hbox->add_child(std::move(title));
 
@@ -1073,6 +1077,10 @@ static void build_partial_god_ui(god_type which_god, shared_ptr<ui::Popup>& popu
         _god_extra_description(which_god)
     };
 
+#if defined(REVIVAL_IOS) && defined(USE_TILE_LOCAL)
+    const char *panes[] = { "Overview", "Powers", "Wrath", "Extra" };
+    const int pane_count = descs[3].empty() ? 3 : 4;
+#else
     int mores_index = descs[3].empty() ? 0 : 1;
     const char* mores[2][4] =
     {
@@ -1090,6 +1098,7 @@ static void build_partial_god_ui(god_type which_god, shared_ptr<ui::Popup>& popu
         }
     };
 
+#endif
     for (int i = 0; i < 4; i++)
     {
         const auto &desc = descs[i];
@@ -1102,11 +1111,22 @@ static void build_partial_god_ui(god_type which_god, shared_ptr<ui::Popup>& popu
         scroller->set_child(text);
         desc_sw->add_child(std::move(scroller));
 
+#if defined(REVIVAL_IOS) && defined(USE_TILE_LOCAL)
+        auto label = make_shared<Text>(formatted_string(
+            make_stringf("%s (%d/%d)", panes[i], i + 1, pane_count), CYAN));
+        label->set_wrap_text(true);
+        more_sw->add_child(label);
+#else
         more_sw->add_child(make_shared<Text>(
                 formatted_string::parse_string(mores[mores_index][i])));
+#endif
     }
 
+#if defined(REVIVAL_IOS) && defined(USE_TILE_LOCAL)
+    desc_sw->set_margin_for_sdl(4, 0);
+#else
     desc_sw->set_margin_for_sdl(20, 0);
+#endif
     desc_sw->set_margin_for_crt(1, 0);
     desc_sw->expand_h = false;
 #ifdef USE_TILE_LOCAL
@@ -1173,6 +1193,51 @@ static void _send_god_ui(god_type god, bool is_altar)
 }
 #endif
 
+#if defined(REVIVAL_IOS) && defined(USE_TILE_LOCAL)
+// Dispatch directly to this popup. No queued key may leak into the next
+// decision, and the stock handlers remain responsible for every transition.
+static void _god_touch_controls(const shared_ptr<ui::Popup>& popup,
+                                revival_touch_target_state& touch,
+                                shared_ptr<Text>& left, shared_ptr<Text>& right,
+                                std::function<bool()> abandoning)
+{
+    auto box = static_pointer_cast<Box>(popup->get_child());
+    std::weak_ptr<ui::Popup> weak = popup;
+    auto send = [weak](int key) {
+        if (auto current = weak.lock())
+        {
+            wm_keyboard_event stroke = {};
+            stroke.keysym.sym = key;
+            current->on_event(KeyEvent(Event::Type::KeyDown, stroke));
+        }
+    };
+    auto nav = make_shared<Box>(Widget::HORZ);
+    auto actions = make_shared<Box>(Widget::HORZ);
+    auto button = [&](const string& label, std::function<void()> activate) {
+        auto t = touch.add(label, activate);
+        t->set_margin_for_sdl(0, 0);
+        return t;
+    };
+    nav->add_child(button("Next", [send]() { send('!'); }));
+    nav->add_child(button("Up", [send]() { send(CK_PGUP); }));
+    nav->add_child(button("Down", [send]() { send(CK_PGDN); }));
+    box->add_child(nav);
+
+    left = button("Close", [send, abandoning]() {
+        send(abandoning && abandoning() ? 'Y' : CK_ESCAPE);
+    });
+    actions->add_child(left);
+    if (abandoning)
+    {
+        right = button("Join", [send, abandoning]() {
+            send(abandoning() ? 'N' : 'J');
+        });
+        actions->add_child(right);
+    }
+    box->add_child(actions);
+}
+#endif
+
 void describe_god(god_type which_god)
 {
     if (which_god == GOD_NO_GOD) //mv: No god -> say it and go away.
@@ -1187,8 +1252,18 @@ void describe_god(god_type which_god)
     build_partial_god_ui(which_god, popup, desc_sw, more_sw);
 
     bool done = false;
+#if defined(REVIVAL_IOS) && defined(USE_TILE_LOCAL)
+    revival_touch_target_state touch{&done};
+    shared_ptr<Text> left, right;
+    _god_touch_controls(popup, touch, left, right, nullptr);
+#endif
     popup->on_keydown_event([&](const KeyEvent& ev) {
         const auto key = ev.key();
+#if defined(REVIVAL_IOS) && defined(USE_TILE_LOCAL)
+        touch.disarm();
+        if (key == CK_MOUSE_CLICK)
+            return true;
+#endif
         if (key == '!' || key == '^')
         {
             int n = (desc_sw->current() + 1) % desc_sw->num_children();
@@ -1226,6 +1301,7 @@ bool describe_god_with_join(god_type which_god)
     {
         Text* label = static_cast<Text*>(child.get());
         formatted_string text = label->get_text();
+#if !defined(REVIVAL_IOS) || !defined(USE_TILE_LOCAL)
         text += formatted_string::parse_string("  [<w>J</w>/<w>Enter</w>]: "
                                                "join");
 
@@ -1234,6 +1310,7 @@ bool describe_god_with_join(god_type which_god)
         // does.
         if (text.width() + service_fee.length() + 9 <= MIN_COLS)
             text += " religion";
+#endif
         if (!service_fee.empty())
             text += service_fee;
         label->set_text(text);
@@ -1254,19 +1331,40 @@ bool describe_god_with_join(god_type which_god)
                 god_name(you.religion).c_str());
     formatted_string prompt_fs(abandon_prompt, channel_to_colour(MSGCH_PROMPT));
 
+#if defined(REVIVAL_IOS) && defined(USE_TILE_LOCAL)
+    auto warning = make_shared<Text>(prompt_fs);
+    warning->set_wrap_text(true);
+    more_sw->add_child(warning);
+    prompt_fs.cprintf(" Choose Keep or Abandon.");
+    auto reminder = make_shared<Text>(prompt_fs);
+    reminder->set_wrap_text(true);
+    more_sw->add_child(reminder);
+#else
     more_sw->add_child(make_shared<Text>(prompt_fs));
 
     prompt_fs.cprintf(" [Y]es or [n]o only, please.");
     more_sw->add_child(make_shared<Text>(prompt_fs));
 
+#endif
     join_step_type step = SHOW;
     bool yesno_only = false;
     bool done = false, join = false;
+
+#if defined(REVIVAL_IOS) && defined(USE_TILE_LOCAL)
+    revival_touch_target_state touch{&done};
+    shared_ptr<Text> left, right;
+    _god_touch_controls(popup, touch, left, right, [&step]() { return step == ABANDON; });
+#endif
 
     // The join-god UI state machine transition function
     popup->on_keydown_event([&](const KeyEvent& ev) {
         const auto keyin = ev.key();
 
+#if defined(REVIVAL_IOS) && defined(USE_TILE_LOCAL)
+        touch.disarm();
+        if (keyin == CK_MOUSE_CLICK)
+            return true;
+#endif
         // Always handle escape and pane-switching keys the same way
         if (ui::key_exits_popup(keyin, false))
             return done = true;
@@ -1316,6 +1414,11 @@ bool describe_god_with_join(god_type which_god)
                 return done = join = true;
 
             step = ABANDON;
+#if defined(REVIVAL_IOS) && defined(USE_TILE_LOCAL)
+            // A second tap where Join was must never confirm abandonment.
+            left->set_text(formatted_string("[ Abandon ]", LIGHTRED));
+            right->set_text(formatted_string("[ Keep ]", CYAN));
+#endif
         }
         else
             return done = true;
