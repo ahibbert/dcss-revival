@@ -68,6 +68,7 @@ command_type describe_item_popup(const item_def &item,
                                  bool do_actions = false, bool *bag_amount = nullptr);
 bool describe_bag_item(item_def &item);
 int revival_choose_staged_amount(int limit, bool pickup);
+int revival_choose_item_amount(item_def &item, bool pickup);
 #else
                                  bool do_actions = false);
 #endif

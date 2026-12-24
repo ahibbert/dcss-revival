@@ -1384,14 +1384,23 @@ bool pickup_single_item(int link, int qty)
         canned_msg(MSG_OK);
         return false;
     }
+#if defined(REVIVAL_IOS) && defined(USE_TILE_LOCAL)
+    // A failed transfer leaves the original pile on the floor. Gear can
+    // be full even when the consumable section still has room.
+    const iflags_t original_flags = item->flags;
+#endif
     if (qty == 0 && item->quantity > 1 && item->base_type != OBJ_GOLD)
     {
+#if defined(REVIVAL_IOS) && defined(USE_TILE_LOCAL)
+        qty = revival_choose_item_amount(*item, true);
+#else
         const string prompt
                 = make_stringf("Pick up how many of %s (; or enter for all)? ",
                                item->name(DESC_THE, false,
                                           false, false).c_str());
 
         qty = prompt_for_quantity(prompt.c_str());
+#endif
         if (qty == -1)
             qty = item->quantity;
         else if (qty == 0)
@@ -1414,7 +1423,13 @@ bool pickup_single_item(int link, int qty)
     clear_item_pickup_flags(*item);
     const bool pickup_succ = move_item_to_inv(link, qty);
     if (item->defined())
+    {
+#if defined(REVIVAL_IOS) && defined(USE_TILE_LOCAL)
+        item->flags = pickup_succ ? oldflags : original_flags;
+#else
         item->flags = oldflags;
+#endif
+    }
 
     if (!pickup_succ)
     {

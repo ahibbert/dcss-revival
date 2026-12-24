@@ -4140,7 +4140,8 @@ static bool _bag_fire_available(const item_def &item)
         && quiver::slot_to_action(item.link)->is_valid();
 }
 
-static int _bag_choose_amount(int limit, bool pickup, bool stage = false)
+static int _bag_choose_amount(int limit, bool pickup, bool stage = false,
+                              const string &context = string())
 {
     if (limit < 2)
         return 0;
@@ -4155,8 +4156,9 @@ static int _bag_choose_amount(int limit, bool pickup, bool stage = false)
     value->set_wrap_text(true);
     value->set_margin_for_sdl(8, 8, 8, 8);
     auto update_value = [&]() {
-        value->set_text(formatted_string(make_stringf("%s %d of %d",
-            pickup ? "Pick up" : "Drop", amount, limit), WHITE));
+        value->set_text(formatted_string(make_stringf("%s%s%d of %d",
+            pickup ? "Pick up " : "Drop ", context.empty() ? "" : (context + ": ").c_str(),
+            amount, limit), WHITE));
     };
     update_value();
     vbox->add_child(value);
@@ -4265,6 +4267,19 @@ static bool _bag_same_stack_except_flags(const item_def &item,
 static bool _bag_same_stack(const item_def &item, const item_def &before)
 {
     return _bag_same_stack_except_flags(item, before) && item.flags == before.flags;
+}
+
+int revival_choose_item_amount(item_def &item, bool pickup)
+{
+    item_def before = item;
+    const int limit = before.quantity;
+    const int amount = _bag_choose_amount(limit, pickup, false,
+                                           before.name(DESC_THE, false,
+                                                       false, false));
+    if (crawl_state.seen_hups || amount < 1 || amount > limit
+        || !_bag_same_stack(item, before))
+        return 0;
+    return amount;
 }
 
 static bool _bag_apply_amount(item_def &item, command_type action,

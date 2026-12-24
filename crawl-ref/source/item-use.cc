@@ -3644,7 +3644,11 @@ void tile_item_pickup(int idx, bool part)
     int quantity = env.item[idx].quantity;
     if (part && quantity > 1)
     {
+#if defined(REVIVAL_IOS) && defined(USE_TILE_LOCAL)
+        quantity = revival_choose_item_amount(env.item[idx], true);
+#else
         quantity = prompt_for_int("Pick up how many? ", true);
+#endif
         if (quantity < 1)
         {
             canned_msg(MSG_OK);
@@ -3666,7 +3670,11 @@ void tile_item_drop(int idx, bool partdrop)
     int quantity = you.inv[idx].quantity;
     if (partdrop && quantity > 1)
     {
+#if defined(REVIVAL_IOS) && defined(USE_TILE_LOCAL)
+        quantity = revival_choose_item_amount(you.inv[idx], false);
+#else
         quantity = prompt_for_int("Drop how many? ", true);
+#endif
         if (quantity < 1)
         {
             canned_msg(MSG_OK);
