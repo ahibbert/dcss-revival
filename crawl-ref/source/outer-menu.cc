@@ -143,10 +143,18 @@ bool MenuButton::on_event(const Event& event)
         active = false;
     }
 
+#ifdef REVIVAL_IOS
+    // The finger may lift over another widget. A later release here must
+    // never complete that abandoned press.
+    if (event.type() == Event::Type::MouseLeave)
+        active = false;
+#endif
+
     if (old_focused != focused || old_active != active || old_hovered != hovered)
         _queue_allocation();
 
-    const bool left_mouse_button = old_active && !active;
+    const bool left_mouse_button = old_active && !active
+                                   && event.type() == Event::Type::MouseUp;
     if (left_mouse_button)
         return activate();
     else if (event.type() == Event::Type::KeyDown)

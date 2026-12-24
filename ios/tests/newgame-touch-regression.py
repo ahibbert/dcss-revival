@@ -54,10 +54,10 @@ struct OuterMenu:Widget { using cb=function<bool(const ActivateEvent&)>; cb acti
  void add_button(shared_ptr<MenuButton>b,int,int){buttons.push_back(b);}
  void on_activate_event(cb f){activate=f;}
 };
-struct Popup:Widget { using key_cb=function<bool(const KeyEvent&)>; key_cb keydown;
+struct Popup:Widget { using key_cb=function<bool(const KeyEvent&)>; key_cb keydown, hotkey; void on_hotkey_event(key_cb f){hotkey=f;}
  shared_ptr<Widget> child; Popup(shared_ptr<Widget> c):child(c){} void on_keydown_event(key_cb f){keydown=f;} };
 namespace ui { using Popup=::Popup; }
-enum class InputKind { key, touch, release, outside };
+enum class InputKind { key, touch, release, outside, focus };
 struct Input { InputKind kind; int value; };
 vector<Input> inputs; int input_at=0, handled=0, menu_ids=0;
 bool abort_seen=false; struct Abort{};
@@ -73,6 +73,7 @@ void _add_menu_sub_item(shared_ptr<OuterMenu>&m,int x,int y,const string&label,
 }
 namespace ui {
  void run_layout(shared_ptr<Widget> w,bool &done){
+  int focus=0;
   while(!done && !crawl_state.seen_hups && input_at<int(inputs.size())){
    Input e=inputs[input_at++];
    auto popup=std::dynamic_pointer_cast<Popup>(w);
@@ -80,6 +81,16 @@ namespace ui {
    shared_ptr<OuterMenu> menu;
    for (auto child:box->children)
        if (auto m=std::dynamic_pointer_cast<OuterMenu>(child)) menu=m;
+   if(e.kind==InputKind::focus){focus=e.value;continue;}
+   if(e.kind==InputKind::key&&popup->hotkey&&popup->hotkey(KeyEvent{e.value})) continue;
+   // UIRoot gives hotkeys priority, then sends Enter/Space to a focused button.
+   if(e.kind==InputKind::key && menu && focus){
+    if(e.value=='\t')continue;
+    if(e.value==CK_ENTER||e.value==' '){
+     for(auto b:menu->buttons) if(b->id==focus){menu->activate(ActivateEvent{b});break;}
+     continue;
+    }
+   }
    if(e.kind==InputKind::release) continue; // UIRoot discards the opening release.
    if(e.kind==InputKind::outside) {
     popup->keydown(KeyEvent{CK_MOUSE_CLICK});
@@ -111,6 +122,12 @@ int main(){
  ios=true;
 #endif
  if(ios){
+  bool enter=run({{InputKind::focus,CK_ESCAPE},{InputKind::key,CK_ENTER}});
+  check(!enter&&!abort_seen,"Enter chooses Play even when Back is focused");
+  bool tab=run({{InputKind::focus,'y'},{InputKind::key,'\t'},{InputKind::key,'q'}});
+  check(tab&&!abort_seen,"Tab rerolls even when Play is focused");
+  bool space=run({{InputKind::focus,'y'},{InputKind::key,' '},{InputKind::touch,'n'}});
+  check(space&&input_at==3,"Space cannot choose by hover");
   bool play=run({{InputKind::touch,'y'}});check(!play&&!abort_seen&&handled==1,"touch Play confirms exactly one combination");
   bool reroll=run({{InputKind::touch,'n'}});check(reroll&&handled==1,"touch Reroll asks for another combination");
   (void)run({{InputKind::touch,CK_ESCAPE}});check(abort_seen,"touch Back aborts");
@@ -145,8 +162,54 @@ int main(){
 
 
 def main():
+    outer = (ROOT / "crawl-ref/source/outer-menu.cc").read_text()
+    event = extract(outer, "bool MenuButton::on_event(const Event& event)")
+    guard = r"""#define REVIVAL_IOS 1
+#define USE_TILE_LOCAL 1
+#include <cstdio>
+#include <initializer_list>
+struct Event {
+ enum class Type {MouseEnter, MouseLeave, MouseDown, MouseUp, FocusIn, FocusOut, KeyDown};
+ Type t;
+ Type type()const{return t;}
+};
+struct MouseEvent:Event {
+ enum class Button {Left,Right};
+ MouseEvent(Type t):Event{t}{}
+ Button button()const{return Button::Left;}
+};
+struct KeyEvent:Event { int key()const{return 0;} };
+struct Bin { bool on_event(const Event&){return false;} };
+enum { CK_ENTER=13, MOUSE_CURSOR_POINTER, MOUSE_CURSOR_ARROW };
+int numpad_to_regular(int k,bool){return k;}
+struct WM { void set_mouse_cursor(int){} } window_manager;
+auto wm=&window_manager;
+struct MenuButton:Bin {
+ bool active=false,focused=false,hovered=false;
+ int activations=0;
+ bool activate(){++activations;return true;}
+ void _queue_allocation(){}
+ bool on_event(const Event&);
+};
+""" + event + r"""
+int main(){
+ using T=Event::Type;
+ MenuButton button;
+ for(auto event : {T::MouseEnter,T::MouseDown,T::MouseLeave,T::MouseEnter,T::MouseUp})
+    button.on_event(MouseEvent(event));
+ if(button.activations) { puts("FAIL stale press activated on return"); return 1; }
+ button.on_event(MouseEvent(T::MouseDown));
+ button.on_event(MouseEvent(T::MouseUp));
+ if(button.activations!=1)return 1;
+ puts("PASS drag off disarms, fresh press and release activate once");
+}
+"""
     with tempfile.TemporaryDirectory(prefix="newgame-touch-") as td:
         cpp = Path(td) / "newgame.cpp"
+        cpp.write_text(guard)
+        button = Path(td) / "button"
+        subprocess.run(["clang++", "-std=c++14", str(cpp), "-o", str(button)], check=True)
+        guard_rc = subprocess.run([str(button)], timeout=10).returncode
         cpp.write_text(HARNESS)
         for name, flags in (("ordinary", []), ("REVIVAL_IOS", ["-DREVIVAL_IOS=1"])):
             exe = Path(td) / name
@@ -159,6 +222,8 @@ def main():
                 print(result.stderr, end="")
             if result.returncode:
                 raise SystemExit(result.returncode)
+        if guard_rc:
+            raise SystemExit(guard_rc)
 
 
 if __name__ == "__main__":

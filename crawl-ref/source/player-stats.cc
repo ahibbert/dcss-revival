@@ -10,8 +10,10 @@
 #include "god-passive.h"
 #include "hints.h"
 #include "libutil.h"
-#include "menu.h"
 #include "macro.h"
+#ifdef REVIVAL_IOS
+#include "menu.h"
+#endif
 #include "message.h"
 #include "monster.h"
 #include "notes.h"
@@ -129,18 +131,17 @@ bool attribute_increase()
             menu.add_entry(new MenuEntry(
                 make_stringf("Dexterity (%d)", innate_stat(STAT_DEX)),
                 MEL_ITEM, 1, 'D'));
+            keyin = CK_ESCAPE;
             menu.f_keyfilter = [&keyin](int key) -> int {
-                const int upper = toupper_safe(key);
-                if (upper == 'S' || upper == 'I' || upper == 'D')
+                // Mouse and window events are negative codes, not characters.
+                if (key == 'S' || key == 'I' || key == 'D'
+                    || key == 's' || key == 'i' || key == 'd')
                 {
                     keyin = key;
                     return CK_ESCAPE;
                 }
                 if (key == CK_MOUSE_B1 || key == CK_ESCAPE)
-                {
-                    keyin = key;
                     return key;
-                }
                 return CK_NO_KEY;
             };
             const vector<MenuEntry*> selected = menu.show();

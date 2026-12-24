@@ -22,8 +22,8 @@ enum { MUT_DIVINE_ATTRS, MSGCH_INTRINSIC_GAIN, HINT_CHOOSE_STAT,
        MOUSE_MODE_PROMPT, MSGCH_PROMPT, KMC_CONFIRM, MEL_ITEM, MEL_TITLE };
 enum { MF_SINGLESELECT = 1, MF_ARROWS_SELECT = 2, MF_ALLOW_FORMATTING = 4,
        MF_ANYPRINTABLE = 8 };
-enum { CK_ESCAPE=27, CK_MOUSE_B1=302, CK_MOUSE_B2, CK_MOUSE_CLICK, CK_MOUSE_CMD,
-       CK_REDRAW, CK_NO_KEY, CK_ENTER, HUP, TOUCH_S, TOUCH_I, TOUCH_D };
+enum { CK_ESCAPE=27, CK_MOUSE_CMD=-9998, CK_MOUSE_B1, CK_MOUSE_B2, CK_MOUSE_CLICK=-9992,
+       CK_REDRAW=-9990, CK_NO_KEY, CK_ENTER=13, HUP=500, TOUCH_S, TOUCH_I, TOUCH_D };
 #define CASE_ESCAPE case CK_ESCAPE:
 enum stat_type { STAT_STR, STAT_INT, STAT_DEX };
 enum class easy_confirm_type { all, safe };
@@ -44,7 +44,10 @@ struct {
     bool callfn(const char*, int, int) { ++hooks; return !lua.empty(); }
     void fnreturns(const char*, string *s) { *s = lua; }
 } clua;
-int toupper_safe(int k) { return k >= 0 && k < 128 ? toupper(k) : k; }
+int toupper_safe(int k) {
+    if (k < 0 || k > 255) throw "non-character passed to C toupper";
+    return toupper(k);
+}
 template<typename... Args> string make_stringf(const char *fmt, Args... args) {
     char buffer[256];
     snprintf(buffer, sizeof(buffer), fmt, args...);

@@ -399,6 +399,16 @@ static bool _reroll_random(newgame_def& ng)
     bool done = false;
     int c = CK_NO_KEY;
 #ifdef REVIVAL_IOS
+    // Hover can focus a button. Resolve the original shortcuts before
+    // that button consumes Enter or the focus manager consumes Tab.
+    popup->on_hotkey_event([&](const KeyEvent& ev) {
+        if (ev.key() == ' ')
+            return true;
+        if (ev.key() != CK_ENTER && ev.key() != '\t')
+            return false;
+        c = ev.key();
+        return done = true;
+    });
     sub_items->on_activate_event([&](const ActivateEvent& event) {
         const auto button = static_pointer_cast<MenuButton>(event.target());
         if (button->id == CK_ESCAPE || button->id == 'n' || button->id == 'y')
