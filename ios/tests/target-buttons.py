@@ -24,7 +24,7 @@ program = r'''
 using revival_aim::action;
 void RevivalRefreshMoreControl() {}
 enum { UIApplicationStateActive=1, UISceneActivationStateForegroundActive=2,
-       SDL_USEREVENT=3, SDLK_UNKNOWN=-1 };
+       UIControlStateNormal=0, SDL_USEREVENT=3, SDLK_UNKNOWN=-1 };
 struct UIEdgeInsets {double top,left,bottom,right;};
 @interface UIApplication : NSObject
 @property(nonatomic) int applicationState;
@@ -46,9 +46,12 @@ struct UIEdgeInsets {double top,left,bottom,right;};
 @property(nonatomic) BOOL hidden,enabled;
 @property(nonatomic) uintptr_t downToken,shownToken;
 @property(nonatomic) NSInteger tag;
+@property(nonatomic,copy) NSString *title,*accessibilityLabel,*accessibilityIdentifier;
+- (void)setTitle:(NSString*)title forState:(int)state;
 @property(nonatomic,assign) Window *window;
 @end
 @implementation UIView
+- (void)setTitle:(NSString*)title forState:(int)state {self.title=title;}
 @end
 @interface Window : UIView
 @property(nonatomic) CGRect bounds;
@@ -139,6 +142,24 @@ int main(){ @autoreleasepool {
             check(c->_bagOpen&&c->_statsOpen&&!c->_clusterViews[0].hidden&&c->_aimButtons[0].hidden,
                   "panel state and ordinary controls restored");
         }
+    }
+    c->_kbOn=NO;
+    NSString *names[]={@"Select",@"Exit",@"More",@"Find",@"Look"};
+    NSString *labels[]={@"Select map destination",@"Exit map",@"More map actions",@"Find on map",@"Examine map square"};
+    for(int mode:{0,1,2}) for(int i=0;i<5;++i) {
+        c->_mode=mode;begin();auto button=c->_aimButtons[i];[c aimDown:button];
+        ch.begin(true);[c publishControlGeometry];[c aimUp:button];
+        check(events.empty()&&!button.hidden&&button.enabled&&ch.for_map(),"old target hold cannot fire on map");
+        check([button.title isEqual:names[i]]&&[button.accessibilityLabel isEqual:labels[i]]
+              &&[button.accessibilityIdentifier isEqual:[@"revival.map." stringByAppendingString:names[i].lowercaseString]],
+              "visible title and accessibility match map role");
+        [c aimDown:button];[c aimUp:button];[c aimUp:button];
+        check(events.size()==1&&ch.receive(reinterpret_cast<uintptr_t>(events[0].user.data2))
+              &&ch.take()==choices[i],"map delivers exactly one ticket");
+        events.clear();ch.begin(true);[c publishControlGeometry];[c aimDown:button];
+        ch.begin();[c publishControlGeometry];[c aimUp:button];
+        check(!ch.for_map()&&events.empty()&&[button.accessibilityIdentifier hasPrefix:@"revival.aim."],
+              "map hold cancelled and targeting restored");
     }
     ch.end();c->_kbOn=NO;ch.set_presented(true);[c publishControlGeometry];
     check(!ch.active()&&ch.presented()&&c->_pad.hidden&&c->_swipe.hidden

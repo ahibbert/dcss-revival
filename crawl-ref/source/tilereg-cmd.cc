@@ -68,7 +68,13 @@ int CommandRegion::handle_mouse(wm_mouse_event &event)
         // this is a really horrid way to preserve the interface in viewmap.cc
         // which expects a keypress rather than a command :(
         if (tiles.get_map_display())
+        {
             process_map_command(cmd);
+#ifdef REVIVAL_IOS
+            // Already dispatched. CK_MOUSE_CMD would describe the cursor too.
+            return CK_NO_KEY;
+#endif
+        }
         else
             process_command(cmd);
 

@@ -334,6 +334,11 @@ protected:
     revival_bag_layout::usable_area m_revival_layout_area;
     revival_bag_layout::bag_layout m_revival_bag_layout;
 #ifdef REVIVAL_IOS
+    int m_revival_map_tab = -1;
+    int m_revival_map_row = 0;
+    bool m_revival_before_map_presented = false;
+#endif
+#ifdef REVIVAL_IOS
     revival_bag_layout::control m_revival_toolbar_press = revival_bag_layout::control::none;
     bool m_revival_sheet_release = false;
     bool revival_sheet_active() const;

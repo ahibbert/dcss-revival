@@ -48,8 +48,17 @@ struct bridge
     {
         return ((old + mask + 1) & ~mask) | token(open);
     }
-    void begin()
+    // Only the game thread changes roles. Invalidate the previous ticket
+    // before publishing a fresh set of button meanings to UIKit.
+    std::atomic<bool> map_controls{false};
+    bool for_map() const { return map_controls.load(); }
+    void begin(bool map = false)
     {
+        if (map != for_map())
+        {
+            end();
+            map_controls.store(map);
+        }
         received = 0;
         token old = snapshot();
         while (!(old & mask))

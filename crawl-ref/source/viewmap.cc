@@ -42,6 +42,7 @@
 
 #if defined(REVIVAL_IOS) && defined(USE_TILE_LOCAL)
 #include "menu.h"
+#include "RevivalAim.h"
 #include "revival-touch-target.h"
 #endif
 
@@ -857,6 +858,11 @@ public:
         {
             auto wm_event = to_wm_event(static_cast<const ui::MouseEvent&>(ev));
             int k = tiles.handle_mouse(wm_event);
+#ifdef REVIVAL_IOS
+            // A command region may already have exited or obscured the map.
+            if (!map_accepts_input())
+                return true;
+#endif
             // XX this really seems like it shouldn't be here, maybe should be
             // in tilereg stuff?
             // in any case, CK_MOUSE_CLICK *should* be what only tilereg-dgn.cc
@@ -887,6 +893,145 @@ public:
 
         return false;
     }
+
+#if defined(REVIVAL_IOS) && defined(USE_TILE_LOCAL)
+    bool map_accepts_input() const
+    {
+        return is_alive() && !crawl_state.seen_hups && ui::top_layout().get() == this;
+    }
+
+    command_type map_options(bool finding)
+    {
+        enum page { home = -1, find = -2, terrain = -3, items = -4,
+                    levels = -5, exclude = -6, tools = -7, memory = -8,
+                    confirm_clear = -9, confirm_forget = -10 };
+        const page root = finding ? find : home;
+        page current = root;
+        while (map_accepts_input())
+        {
+            vector<pair<string, int>> choices;
+            auto add = [&](const string &name, int value) {
+                choices.emplace_back(name, value);
+            };
+            page parent = root;
+            switch (current)
+            {
+            case find:
+                if (m_state.on_level)
+                    add("My position", CMD_MAP_FIND_YOU);
+                add("Stairs and portals", terrain);
+                add("Items and landmarks", items);
+                add("Find exclusion", CMD_MAP_FIND_EXCLUDED);
+                break;
+            case terrain:
+                add("Upstairs", CMD_MAP_FIND_UPSTAIR);
+                add("Downstairs", CMD_MAP_FIND_DOWNSTAIR);
+                add("Portal", CMD_MAP_FIND_PORTAL);
+                add("Trap", CMD_MAP_FIND_TRAP);
+                break;
+            case items:
+                add("Next stash", CMD_MAP_FIND_STASH);
+                add("Previous stash", CMD_MAP_FIND_STASH_REVERSE);
+                add("Waypoint", CMD_MAP_FIND_WAYPOINT);
+                add("Altar", CMD_MAP_FIND_ALTAR);
+                break;
+            case home:
+                if (m_state.allow_offlevel)
+                    add("Change level", levels);
+                add("Set waypoint", CMD_MAP_ADD_WAYPOINT);
+                add("Travel exclusions", exclude);
+                add("Map tools", tools);
+                break;
+            case levels:
+                add("Previous level", CMD_MAP_PREV_LEVEL);
+                add("Next level", CMD_MAP_NEXT_LEVEL);
+                add("Choose level", CMD_MAP_GOTO_LEVEL);
+                break;
+            case exclude:
+                if (is_map_persistent())
+                    add("Cycle exclusion", CMD_MAP_EXCLUDE_AREA);
+                add("Choose radius", CMD_MAP_EXCLUDE_RADIUS);
+                add("Find exclusion", CMD_MAP_FIND_EXCLUDED);
+                add("Clear exclusions...", confirm_clear);
+                break;
+            case confirm_clear:
+                parent = exclude;
+                add("Clear all exclusions", CMD_MAP_CLEAR_EXCLUDES);
+                break;
+            case tools:
+                add("Zoom in", CMD_MAP_ZOOM_IN);
+                add("Zoom out", CMD_MAP_ZOOM_OUT);
+                add("Map memory", memory);
+                add("Map help", CMD_MAP_HELP);
+                break;
+            case memory:
+                parent = tools;
+                if (m_state.on_level)
+                    add("Find unexplored area", CMD_MAP_EXPLORE);
+                add("Clear map or trail", CMD_MAP_CLEAR_MAP);
+                add("Forget map...", confirm_forget);
+                add("Restore remembered map", CMD_MAP_UNFORGET);
+                break;
+            case confirm_forget:
+                parent = memory;
+                add("Forget this map", CMD_MAP_FORGET);
+                break;
+            }
+            Menu menu(MF_SINGLESELECT | MF_ARROWS_SELECT, "map-options", KMC_CONFIRM);
+            menu.set_more(string());
+            auto back = new MenuEntry(current == root ? "Back to map" : "Back",
+                                      MEL_ITEM, 1, 'z');
+            menu.add_entry(back);
+            vector<MenuEntry *> rows;
+            for (const auto &choice : choices)
+            {
+                auto row = new MenuEntry(choice.first, MEL_ITEM, 1, 'a' + int(rows.size()));
+                rows.push_back(row);
+                menu.add_entry(row);
+            }
+            menu.set_hovered(0);
+            const auto selected = menu.show();
+            if (!map_accepts_input() || selected.size() != 1)
+                return CMD_NO_CMD;
+            if (selected.front() == back && current != root)
+            {
+                current = parent;
+                continue;
+            }
+            const auto it = std::find(rows.begin(), rows.end(), selected.front());
+            if (it == rows.end())
+                return CMD_NO_CMD;
+            const int value = choices[it - rows.begin()].second;
+            if (value >= 0)
+                return static_cast<command_type>(value);
+            current = static_cast<page>(value);
+        }
+        return CMD_NO_CMD;
+    }
+
+    void activate_map(revival_aim::action action)
+    {
+        if (!map_accepts_input())
+            return;
+        using button = revival_aim::action;
+        command_type cmd = CMD_NO_CMD;
+        switch (action)
+        {
+        case button::select:   cmd = CMD_MAP_GOTO_TARGET; break;
+        case button::cancel:   cmd = CMD_MAP_EXIT_MAP; break;
+        case button::previous: cmd = CMD_MAP_DESCRIBE; break;
+        case button::next:     cmd = map_options(true); break;
+        case button::more:     cmd = map_options(false); break;
+        case button::none:     return;
+        }
+        if (cmd != CMD_NO_CMD && map_accepts_input())
+        {
+            process_command(cmd);
+            if (map_accepts_input() && m_state.redraw_map)
+                _expose();
+        }
+    }
+#endif
 
     void clamp_lpos()
     {
@@ -1092,7 +1237,27 @@ bool show_map(level_pos &lpos, bool travel_mode, bool allow_offlevel)
 
         ui::push_layout(map_view, KMC_LEVELMAP);
         while (map_view->is_alive() && !crawl_state.seen_hups)
+        {
+#if defined(REVIVAL_IOS) && defined(USE_TILE_LOCAL)
+            auto &controls = revival_aim::context();
+            if (map_view->map_accepts_input())
+            {
+                tiles.revival_apply_panels();
+                controls.begin(true);
+            }
+            else
+                controls.end();
+#endif
             ui::pump_events();
+#if defined(REVIVAL_IOS) && defined(USE_TILE_LOCAL)
+            const auto selected = controls.take();
+            if (selected != revival_aim::action::none)
+                map_view->activate_map(selected);
+#endif
+        }
+#if defined(REVIVAL_IOS) && defined(USE_TILE_LOCAL)
+        revival_aim::context().end();
+#endif
         ui::pop_layout();
 
 #ifdef USE_TILE

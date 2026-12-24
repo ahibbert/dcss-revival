@@ -647,6 +647,23 @@ static inline void RevivalMovementOverlayVisibility(
 }
 
 
+- (void)configureAimButton:(RevivalMoreButton *)button index:(int)i map:(BOOL)map
+{
+    static NSString *const aimLabels[5] = {@"Select", @"Cancel", @"More", @"Next", @"Prev"};
+    static NSString *const aimAccessibility[5] = {
+        @"Select target", @"Cancel targeting", @"More targeting actions",
+        @"Next target", @"Previous target"};
+    static NSString *const mapLabels[5] = {@"Select", @"Exit", @"More", @"Find", @"Look"};
+    static NSString *const mapAccessibility[5] = {
+        @"Select map destination", @"Exit map", @"More map actions",
+        @"Find on map", @"Examine map square"};
+    NSString *title = map ? mapLabels[i] : aimLabels[i];
+    [button setTitle:title forState:UIControlStateNormal];
+    button.accessibilityLabel = map ? mapAccessibility[i] : aimAccessibility[i];
+    NSString *prefix = map ? @"revival.map." : @"revival.aim.";
+    button.accessibilityIdentifier = [prefix stringByAppendingString:title.lowercaseString];
+}
+
 + (UIButton *)clusterButton:(NSString *)title
 {
     UIButton *b = [UIButton buttonWithType:UIButtonTypeCustom];
@@ -880,10 +897,6 @@ static inline void RevivalMovementOverlayVisibility(
     [owned addObjectsFromArray:@[_moreButton, _dismissButton, _pad, _swipe,
                                 _settingsDim, _settingsCard]];
     NSMutableArray<RevivalMoreButton *> *aim = [NSMutableArray arrayWithCapacity:5];
-    static NSString *const aimLabels[5] = {@"Select", @"Cancel", @"More", @"Next", @"Prev"};
-    static NSString *const aimAccessibility[5] = {
-        @"Select target", @"Cancel targeting", @"More targeting actions",
-        @"Next target", @"Previous target"};
     for (int i = 0; i < 5; ++i)
     {
         RevivalMoreButton *button = [RevivalMoreButton buttonWithType:UIButtonTypeCustom];
@@ -892,13 +905,11 @@ static inline void RevivalMovementOverlayVisibility(
             : i == 1 ? [UIColor colorWithRed:0.62 green:0.12 blue:0.14 alpha:1]
             : i == 2 ? [UIColor colorWithRed:0.12 green:0.32 blue:0.62 alpha:1]
                      : [UIColor colorWithRed:0.42 green:0.20 blue:0.62 alpha:1];
-        [button setTitle:aimLabels[i] forState:UIControlStateNormal];
+        [self configureAimButton:button index:i map:NO];
         button.titleLabel.font = [UIFont systemFontOfSize:13 weight:UIFontWeightSemibold];
         button.titleLabel.adjustsFontSizeToFitWidth = YES;
         button.layer.cornerRadius = 8;
         button.isAccessibilityElement = YES;
-        button.accessibilityLabel = aimAccessibility[i];
-        button.accessibilityIdentifier = [@"revival.aim." stringByAppendingString:aimLabels[i].lowercaseString];
         button.hidden = YES;
         button.enabled = NO;
         button.tag = i;
@@ -1428,6 +1439,8 @@ static inline void RevivalMovementOverlayVisibility(
         if (!visible || button.shownToken != aimShown
             || !CGRectEqualToRect(button.frame, frame))
             button.downToken = 0;
+        if (visible && button.shownToken != aimShown)
+            [self configureAimButton:button index:i map:revival_aim::context().for_map()];
         button.shownToken = visible ? aimShown : 0;
         button.hidden = !visible;
         button.enabled = visible;

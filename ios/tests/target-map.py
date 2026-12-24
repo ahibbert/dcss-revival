@@ -40,7 +40,7 @@ struct TilesFramework {
     Tile tile; Tile *m_region_tile=&tile;
     Message msg; Message *m_region_msg=&msg;
     int m_revival_dungeon_top=50,m_revival_content_bottom=250;
-    bool m_revival_message_overlay=true;
+    bool m_revival_message_overlay=true, m_map_mode_enabled=false;
     bool revival_target_mouse(wm_mouse_event&);
     void place(int available, bool aiming=true, bool matched=true) {
         struct {int y=320;} m_windowsz;
@@ -52,6 +52,10 @@ struct TilesFramework {
         check(revival_aim::context().has_room()==(aiming&&matched&&available>=150),"layout permission");
         if(aiming&&matched&&available>=150){
             check(m_revival_content_bottom==available,"reserve row");
+            if(m_map_mode_enabled){
+                check(tile.dx==42&&tile.dy==42,"map keeps its own zoom");
+                return;
+            }
             check(tile.dy>=1&&tile.dy*ENV_SHOW_DIAMETER+min_msg_h<=layout_height,
                   "visible radius fits above action row and outside prompt");
             check(!message_overlay,"prompt is separate from playable tiles");
@@ -76,6 +80,7 @@ int main() {
     t.place(68);check(!hit(0,60),"too little room while keyboard open");
     t.place(250,false);t.place(250,true,false);
     for(int y:{150,172,221,260,310})t.place(y);
+    t.m_map_mode_enabled=true;t.place(250);t.m_map_mode_enabled=false;
     s_revival_aiming=false;check(!hit(50,60),"inactive chooser");
     if(errors)return 1;
     printf("PASS %d target map and geometry checks\n",checks);

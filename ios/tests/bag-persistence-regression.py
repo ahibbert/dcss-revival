@@ -26,11 +26,23 @@ def main():
     source = TILESDL.read_text()
     sheet = block_after(source, "int TilesFramework::revival_sheet_mouse(")
     mouse = block_after(source, "int TilesFramework::handle_mouse(")
+    enter = block_after(source, "void TilesFramework::do_map_display(")
+    leave = block_after(source, "void TilesFramework::set_map_display(")
+    latch = source[source.index("    bool aiming = s_revival_aiming.load()"):
+                   source.index("    m_revival_layout_stats_open = !aiming")]
     harness = r'''#include <algorithm>
 #include <iostream>
 #include <string>
 #include <vector>
 #include "RevivalBagLayout.h"
+#include "RevivalAim.h"
+void RevivalRefreshMoreControl(){}
+namespace revival_movement {
+struct Gate {void interrupt(){}};
+Gate &context(){static Gate value;return value;}
+}
+bool revival_panels_bag_open();
+std::atomic<bool> s_revival_aiming{false};
 #define REVIVAL_IOS 1
 #define REVIVAL_DIAGNOSTIC(...) ((void)0)
 using std::min;
@@ -51,6 +63,8 @@ struct Region {
     std::vector<int> keys;
     bool inside(int x,int y) const { return active && (dungeon ? x>=500 : x<400) && y>=0; }
     int active_tab() const { return tab; }
+    int num_tabs() const {return 2;}
+    void activate_tab(int index){tab=index;}
     int handle_mouse(wm_mouse_event &e) {
         ++calls;
         if (!inside(e.px,e.py)) return 0;
@@ -81,11 +95,24 @@ struct TilesFramework {
     bool revival_extracted_panel_inside(Region*,int,int) const { return false; }
     void revival_close_bag() { closed=true; bag_open=false; m_revival_layout_bag_open=false; }
     void set_need_redraw() { }
+    int m_revival_map_row=0,m_revival_map_tab=-1;
+    bool m_revival_before_map_presented=false;
+    void do_map_display();
+    void set_map_display(bool);
+    void redraw_screen(bool){}
+    void update_screen(){}
+    void do_layout(){
+''' + latch + r'''
+        if(!m_revival_layout_bag_open){
+            m_revival_bag_layout.row_offset=0;
+            m_region_tab->tab=0; // stand in for a layout switch
+        }
+    }
 };
 bool bag_open=false;
 void RevivalDismissBagKeyboard() { }
 bool revival_panels_bag_open(){return bag_open;}
-''' + sheet + "\n" + mouse + r'''
+''' + sheet + "\n" + mouse + "\n" + enter + "\n" + leave + r'''
 int failures=0;
 void result(const std::string &name,bool ok,const std::string &detail) {
     std::cout<<(ok?"PASS ":"FAIL ")<<name<<": "<<detail<<"\n";
@@ -158,8 +185,36 @@ void deliberate_close_paths() {
       wm_mouse_event r{wm_mouse_event::RELEASE,wm_mouse_event::LEFT,270,10}; int key=f.handle_mouse(r);
       result("sheet Close deliberate close",key==0 && f.closed && !bag_open,"key="+std::to_string(key)+" closed="+std::to_string(f.closed)); }
 }
+void map_round_trip(){
+    for(bool sheet:{false,true}) for(bool prior:{false,true}){
+        Region tab,dungeon;
+        auto f=setup(tab,dungeon,sheet);
+        mouse_control::mode=4;
+        tab.tab=TAB_OTHER;tab.keys={811};
+        auto &controls=revival_aim::context();
+        controls.set_presented(prior);
+        int offset=sheet?3:0;
+        f.m_revival_bag_layout.row_offset=offset;
+        f.do_map_display();f.do_layout();
+        const std::string kind=sheet?"map compact":"map ordinary";
+        wm_mouse_event hidden{wm_mouse_event::PRESS,wm_mouse_event::LEFT,10,60};
+        int k=f.handle_mouse(hidden);
+        result(kind+" hides inventory",!k&&tab.calls==0&&!f.m_revival_layout_bag_open
+               &&controls.presented()&&bag_open&&!f.closed,"tab calls="+std::to_string(tab.calls));
+        dungeon.keys={CK_MOUSE_CLICK,CK_MOUSE_CMD};
+        wm_mouse_event square{wm_mouse_event::PRESS,wm_mouse_event::LEFT,510,60};
+        k=f.handle_mouse(square);
+        square.button=wm_mouse_event::RIGHT;
+        int right=f.handle_mouse(square);
+        result(kind+" cursor and describe",k==CK_MOUSE_CLICK&&right==CK_MOUSE_CMD
+               &&!f.closed&&bag_open,"key="+std::to_string(k)+" right="+std::to_string(right));
+        f.set_map_display(false);
+        result(kind+" restore",controls.presented()==prior&&bag_open&&f.m_revival_layout_bag_open
+               &&tab.tab==TAB_OTHER&&f.m_revival_bag_layout.row_offset==offset,"tab="+std::to_string(tab.tab));
+    }
+}
 int main(){ ordinary_two_actions(); compact_sheet_two_actions(); paging_and_tab_switch();
-    modal_preemption(); deliberate_close_paths();
+    modal_preemption(); deliberate_close_paths(); map_round_trip();
     std::cout<<"RESULT failures="<<failures<<"\n"; return failures?1:0; }
 '''
     with tempfile.TemporaryDirectory(prefix="bag-persistence-") as td:

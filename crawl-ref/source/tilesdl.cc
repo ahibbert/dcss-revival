@@ -272,11 +272,25 @@ void TilesFramework::set_map_display(const bool display)
 {
 #ifdef REVIVAL_IOS
     revival_movement::context().interrupt();
-#endif
-    m_map_mode_enabled = display;
+    const bool leaving = m_map_mode_enabled && !display;
+    if (leaving)
+    {
+        m_revival_bag_layout.row_offset = m_revival_map_row;
+        revival_aim::context().set_presented(m_revival_before_map_presented);
+    }
+#else
     if (!display && !tiles.is_using_small_layout() && m_region_tab)
         m_region_tab->activate_tab(TAB_ITEM);
+#endif
+    m_map_mode_enabled = display;
     do_layout(); // recalculate the viewport setup for zoom levels
+#ifdef REVIVAL_IOS
+    // Switching in and out of the small layout can reset the tab to 0.
+    if (leaving && m_revival_layout_bag_open && m_region_tab
+        && m_revival_map_tab >= 0 && m_revival_map_tab < m_region_tab->num_tabs()
+        && m_revival_map_tab != m_region_tab->active_tab())
+        m_region_tab->activate_tab(m_revival_map_tab);
+#endif
     redraw_screen(false);
     update_screen();
 }
@@ -290,13 +304,19 @@ void TilesFramework::do_map_display()
 {
 #ifdef REVIVAL_IOS
     revival_movement::context().interrupt();
+    m_revival_map_row = m_revival_bag_layout.row_offset;
+    m_revival_map_tab = m_region_tab ? m_region_tab->active_tab() : -1;
+    m_revival_before_map_presented = revival_aim::context().presented();
+    revival_aim::context().set_presented(true);
 #endif
     m_map_mode_enabled = true;
     do_layout(); // recalculate the viewport setup for zoom levels
     redraw_screen(false);
     update_screen();
+#ifndef REVIVAL_IOS
     if (!tiles.is_using_small_layout() && m_region_tab)
         m_region_tab->activate_tab(TAB_NAVIGATION);
+#endif
 }
 
 void TilesFramework::calculate_default_options()
@@ -658,7 +678,7 @@ int TilesFramework::revival_sheet_mouse(wm_mouse_event &event)
 
 int TilesFramework::handle_mouse(wm_mouse_event &event)
 {
-    const bool revival_bag_open = revival_panels_bag_open();
+    const bool revival_bag_open = !m_map_mode_enabled && revival_panels_bag_open();
     // REVIVAL: trace real game-side mouse routing while diagnosing bag taps.
     const bool revival_tab_inside = m_region_tab
         && m_region_tab->inside(event.px, event.py);
@@ -725,8 +745,7 @@ int TilesFramework::handle_mouse(wm_mouse_event &event)
         && m_active_layer == LAYER_NORMAL
         && revival_bag_inside(event.px, event.py);
 
-    // REVIVAL: when overlays pass through a pulled-up bag, dungeon-side
-    // taps still fold the panels and are swallowed before map navigation.
+    // A map press belongs to the map. Only dismiss a visible gameplay bag.
     if (revival_bag_open
         && m_active_layer == LAYER_NORMAL
         && event.event == wm_mouse_event::PRESS
@@ -759,7 +778,7 @@ int TilesFramework::handle_mouse(wm_mouse_event &event)
     {
         Region *region = m_layers[m_active_layer].m_regions[i];
 #ifdef REVIVAL_IOS
-        if (region == m_region_tab && revival_sheet_active())
+        if (region == m_region_tab && (m_map_mode_enabled || revival_sheet_active()))
             continue;
 #endif
         const bool bag_panel_press = revival_bag_open
@@ -1260,7 +1279,11 @@ bool revival_publish_control_geometry(double aspect, double safe_bottom,
     s_revival_control_geometry = next;
     // Only the first pending geometry update needs to enqueue a wake. Further
     // updates are covered by the same dirty state and the next layout pass.
-    return changed && (s_revival_bag_open || s_revival_aiming)
+    bool wants_geometry = s_revival_bag_open || s_revival_aiming;
+#ifdef REVIVAL_IOS
+    wants_geometry |= revival_aim::context().presented();
+#endif
+    return changed && wants_geometry
         && !s_revival_panels_dirty.exchange(true);
 }
 
@@ -1398,7 +1421,7 @@ bool TilesFramework::revival_set_aiming(bool aiming)
     const bool old = s_revival_aiming.exchange(aiming);
     // Nested popups invalidate action tickets, but the gameplay buttons
     // must stay out of the way for the lifetime of the outer targeter.
-    revival_aim::context().set_presented(aiming);
+    revival_aim::context().set_presented(aiming || m_map_mode_enabled);
     if (old != aiming)
     {
         do_layout();
@@ -1531,7 +1554,10 @@ void TilesFramework::do_layout()
 #endif
     // Only the presentation changes. Restore both original panel choices
     // as soon as the targeting scope ends.
-    const bool aiming = s_revival_aiming.load();
+    bool aiming = s_revival_aiming.load();
+#ifdef REVIVAL_IOS
+    aiming |= m_map_mode_enabled;
+#endif
     m_revival_layout_bag_open = !aiming && revival_panels_bag_open();
     m_revival_layout_stats_open = !aiming && revival_panels_stats_open();
 
@@ -1659,7 +1685,7 @@ void TilesFramework::do_layout()
     if (aim_fits)
         m_revival_content_bottom = min(m_windowsz.y, bag_geometry.bottom);
     const int layout_height = m_revival_content_bottom - revival_top;
-    if (aim_fits)
+    if (aim_fits && !m_map_mode_enabled)
     {
         // Keep the whole sight radius and its prompt in separate bands,
         // without changing the player's saved zoom or overlay preference.
@@ -1848,6 +1874,12 @@ void TilesFramework::do_layout()
 bool TilesFramework::is_using_small_layout()
 {
     // REVIVAL (iOS portrait): the stacked bands replace this sidebar layout.
+#ifdef REVIVAL_IOS
+    // The map has a native command row. Do not expose a second rail of
+    // gameplay tabs while the ordinary panels are temporarily hidden.
+    if (m_map_mode_enabled)
+        return false;
+#endif
     if (revival_portrait() || m_revival_layout_bag_open)
         return false;
     if (Options.tile_use_small_layout == maybe_bool::maybe
@@ -2499,6 +2531,8 @@ void TilesFramework::render_current_regions()
     for (Region *region : m_layers[m_active_layer].m_regions)
     {
 #ifdef REVIVAL_IOS
+        if (region == m_region_tab && m_map_mode_enabled)
+            continue;
         if (region == m_region_tab && revival_sheet_active())
         {
             revival_render_sheet();
