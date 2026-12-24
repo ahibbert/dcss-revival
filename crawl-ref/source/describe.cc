@@ -68,6 +68,9 @@
 #include "player.h"
 #include "ranged-attack.h" // describe_to_hit
 #include "religion.h"
+#if defined(REVIVAL_IOS) && defined(USE_TILE_LOCAL)
+#include "revival-touch-target.h"
+#endif
 #include "rltiles/tiledef-feat.h"
 #include "shout.h"
 #include "skills.h"
@@ -4137,58 +4140,6 @@ static bool _bag_fire_available(const item_def &item)
         && quiver::slot_to_action(item.link)->is_valid();
 }
 
-struct _touch_target_state
-{
-    bool *done;
-    int next_id = 0;
-    int armed_id = -1;
-    ui::Region armed_region;
-
-    void disarm() { armed_id = -1; }
-
-    shared_ptr<Text> add(const string &label, function<void()> on_activate)
-    {
-        auto target = make_shared<Text>();
-        target->set_text(formatted_string("[ " + label + " ]", CYAN));
-        target->set_wrap_text(true);
-        target->set_margin_for_sdl(4, 8, 4, 8);
-        target->min_size().width = 0;
-        target->min_size().height = max(44,
-            static_cast<int>(tiles.get_crt_font()->char_height()) * 2);
-        target->expand_h = true;
-        const int target_id = next_id++;
-        std::weak_ptr<Text> weak_target = target;
-        target->on_mousedown_event([this, target_id, weak_target](const MouseEvent& ev) {
-            if (ev.button() != MouseEvent::Button::Left)
-                return false;
-            auto target = weak_target.lock();
-            if (!target)
-                return true;
-            armed_id = target_id;
-            armed_region = target->get_region();
-            return true;
-        });
-        target->on_mouseup_event([this, target_id, weak_target, on_activate](const MouseEvent& ev) {
-            if (ev.button() != MouseEvent::Button::Left)
-                return false;
-            auto target = weak_target.lock();
-            const bool activate = armed_id == target_id && !*done && target
-                && target->get_region() == armed_region
-                && target->get_region().contains_point(ev.x(), ev.y());
-            disarm();
-            if (activate)
-                on_activate();
-            return true;
-        });
-        target->on_mouseleave_event([this, target_id](const MouseEvent&) {
-            if (armed_id == target_id)
-                disarm();
-            return true;
-        });
-        return target;
-    }
-};
-
 static int _bag_choose_amount(int limit, bool pickup)
 {
     if (limit < 2)
@@ -4197,7 +4148,7 @@ static int _bag_choose_amount(int limit, bool pickup)
     int amount = 1;
     int confirmed = 0;
     bool done = false;
-    auto state = make_shared<_touch_target_state>();
+    auto state = make_shared<revival_touch_target_state>();
     state->done = &done;
     auto vbox = make_shared<Box>(Widget::VERT);
     auto value = make_shared<Text>();
@@ -4660,7 +4611,7 @@ command_type describe_item_popup(const item_def &item,
     auto scroll_content = make_shared<Box>(Widget::VERT);
     scroll_content->add_child(text);
 
-    auto touch_targets = make_shared<_touch_target_state>();
+    auto touch_targets = make_shared<revival_touch_target_state>();
     touch_targets->done = &done;
     auto add_touch_target = [&](const string& label,
                                 function<void()> on_activate) {

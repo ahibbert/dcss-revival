@@ -32,6 +32,9 @@
  #include "tilepick.h"
  #include "tilereg-crt.h"
 #endif
+#if defined(REVIVAL_IOS) && defined(USE_TILE_LOCAL)
+ #include "revival-touch-target.h"
+#endif
 #include "ui.h"
 #include "unwind.h"
 
@@ -916,6 +919,73 @@ static string _format_skill_target(int target)
                             locale_data->decimal_point, target % 10);
 }
 
+#if defined(REVIVAL_IOS) && defined(USE_TILE_LOCAL)
+static int _touch_skill_target(skill_type sk, int old_target, bool base)
+{
+    int target = max(0, min(270, old_target));
+    int result = -1;
+    bool done = false;
+    auto state = make_shared<revival_touch_target_state>();
+    state->done = &done;
+
+    auto vbox = make_shared<Box>(Widget::VERT);
+    auto value = make_shared<Text>();
+    value->set_wrap_text(true);
+    value->set_margin_for_sdl(8, 8, 8, 8);
+    auto update_value = [&]() {
+        value->set_text(formatted_string(make_stringf("%s%s target: %s",
+            skill_name(sk), base ? " base" : "", _format_skill_target(target).c_str()),
+            WHITE));
+    };
+    update_value();
+    vbox->add_child(value);
+
+    auto add_touch_target = [&](const string &label, function<void()> callback) {
+        return state->add(label, std::move(callback));
+    };
+    auto change = [&](int delta) {
+        target = max(0, min(270, target + delta));
+        update_value();
+    };
+    const string decimal = std::localeconv()->decimal_point;
+    auto adjustments = make_shared<Box>(Widget::HORZ);
+    adjustments->add_child(add_touch_target("-1", [&]() { change(-10); }));
+    adjustments->add_child(add_touch_target("-0" + decimal + "1", [&]() { change(-1); }));
+    adjustments->add_child(add_touch_target("+0" + decimal + "1", [&]() { change(1); }));
+    adjustments->add_child(add_touch_target("+1", [&]() { change(10); }));
+    vbox->add_child(adjustments);
+
+    auto actions = make_shared<Box>(Widget::HORZ);
+    actions->add_child(add_touch_target("Cancel", [&]() { done = true; }));
+    actions->add_child(add_touch_target("Clear", [&]() { result = 0; done = true; }));
+    actions->add_child(add_touch_target("Set", [&]() { result = target; done = true; }));
+    actions->add_child(add_touch_target("Type", [&]() { result = -2; done = true; }));
+    vbox->add_child(actions);
+    vbox->max_size().width = tiles.get_crt_font()->char_width() * 34;
+
+    auto popup = make_shared<ui::Popup>(std::move(vbox));
+    popup->on_mousedown_event([&](const MouseEvent& ev) {
+        return ev.button() == MouseEvent::Button::Left;
+    });
+    popup->on_mouseup_event([&](const MouseEvent& ev) {
+        if (ev.button() != MouseEvent::Button::Left)
+            return false;
+        state->disarm();
+        return true;
+    });
+    popup->on_keydown_event([&](const KeyEvent& ev) {
+        if (ui::key_exits_popup(ev.key(), true))
+        {
+            state->disarm();
+            done = true;
+        }
+        return true;
+    });
+    ui::run_layout(std::move(popup), done);
+    return crawl_state.seen_hups ? -1 : result;
+}
+#endif
+
 static keyfun_action _keyfun_target_input(int &ch)
 {
     if (ch == '-')
@@ -939,50 +1009,67 @@ static keyfun_action _keyfun_target_input(int &ch)
 
 int SkillMenu::read_skill_target(skill_type sk)
 {
-    SkillMenuEntry *entry = find_entry(sk);
-    ASSERT(entry);
-    EditableTextItem *progress = entry->get_progress();
-    ASSERT(progress);
-
     const bool base = _shown_target_is_base(sk);
     const int old_target = you.get_training_target(sk, base);
-    const string prefill = old_target <= 0 ? "0"
-                                           : _format_skill_target(old_target);
-
-    progress->set_editable(true, 5);
-    progress->set_highlight_colour(RED);
-
-    // for webtiles dialog input
-    progress->set_prompt(make_stringf("Enter a %sskill target for %s: ",
-                                            base ? "base " : "",
-                                            skill_name(sk)));
-    progress->set_tag("skill_target");
-
-    edit_result r = progress->edit(&prefill, _keyfun_target_input);
-
-    const char *result_buf = r.text.c_str();
-
-    int input;
-    if (r.reader_result == '-')
-        input = 0;
-    else if (r.reader_result || result_buf[0] == '\0')
+    int input = -2;
+#if defined(REVIVAL_IOS) && defined(USE_TILE_LOCAL)
+    input = _touch_skill_target(sk, old_target, base);
+    if (input == -1)
     {
-        // editing canceled
         cancel_set_target();
         return -1;
     }
-    else
+#endif
+
+    if (input == -2)
     {
-        input = round(atof(result_buf) * 10.0);    // TODO: parse fixed point?
-        if (input > 270)
+        // The touch popup may rotate and rebuild the skill list. Reacquire
+        // these UI pointers only after the player chooses Type.
+        SkillMenuEntry *entry = find_entry(sk);
+        ASSERT(entry);
+        EditableTextItem *progress = entry->get_progress();
+        ASSERT(progress);
+
+        const string prefill = old_target <= 0 ? "0"
+                                               : _format_skill_target(old_target);
+
+        progress->set_editable(true, 5);
+        progress->set_highlight_colour(RED);
+
+        // for webtiles dialog input
+        progress->set_prompt(make_stringf("Enter a %sskill target for %s: ",
+                                                base ? "base " : "",
+                                                skill_name(sk)));
+        progress->set_tag("skill_target");
+
+        edit_result r = progress->edit(&prefill, _keyfun_target_input);
+
+        const char *result_buf = r.text.c_str();
+
+        if (r.reader_result == '-')
+            input = 0;
+        else if (r.reader_result || result_buf[0] == '\0')
         {
-            // 27.0 is the maximum target
-            set_help("<lightred>Your training target must be 27 or below!</lightred>");
+            // editing canceled
+            cancel_set_target();
             return -1;
         }
         else
-            set_help("");
+        {
+            input = round(atof(result_buf) * 10.0);    // TODO: parse fixed point?
+            if (input > 270)
+            {
+                // 27.0 is the maximum target
+                set_help("<lightred>Your training target must be 27 or below!</lightred>");
+                return -1;
+            }
+            else
+                set_help("");
+        }
     }
+    else
+        set_help("");
+
     you.set_training_target(sk, input, false, base);
     cancel_set_target();
     refresh_display();
@@ -1482,7 +1569,11 @@ void SkillMenu::refresh_button_row()
         if (is_set(SKMF_SET_TARGET))
         {
             midlegend = azstring + "set skill target";
+#ifdef REVIVAL_IOS
+            clearlegend = "[<yellow>-</yellow>] clear all targets";
+#else
             clearlegend = "[<yellow>-</yellow>] clear selected target";
+#endif
         }
         else
         {
