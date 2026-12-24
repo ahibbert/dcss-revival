@@ -1377,6 +1377,37 @@ static void _print_status_lights(int y)
         }
         else
         {
+#if defined(REVIVAL_IOS) && defined(USE_TILE_LOCAL)
+            // The last row can fill before we reach a dangerous effect.
+            // Keep stock order, but make the hidden count explicit. Back
+            // up by whole labels and retire their tooltip areas together.
+            if (line_cur + 1 == line_end && i_light < lights.size())
+            {
+                const int width = crawl_view.hudsz.x;
+                int col = wherex() - crawl_view.hudp.x;
+                string more = "+" + std::to_string(lights.size() - i_light);
+                while (col + (int)more.size() > width
+                       && !_status_light_areas.empty()
+                       && _status_light_areas.back().y == wherey() - crawl_view.hudp.y)
+                {
+                    col = _status_light_areas.back().x;
+                    _status_light_areas.pop_back();
+                    --i_light;
+                    more = "+" + std::to_string(lights.size() - i_light);
+                }
+                if (col < width)
+                {
+                    CGOTOXY(col + 1, line_cur, GOTO_STAT);
+                    clear_to_end_of_line();
+                    textcolour(LIGHTGREY);
+                    // The nowrap helper clips to message width, which
+                    // can differ from this panel. Use the measured HUD.
+                    CPRINTF("%s", (int)more.size() <= width - col
+                                  ? more.c_str() : "+");
+                    break;
+                }
+            }
+#endif
             clear_to_end_of_line();
             ++line_cur;
             // Careful not to trip the )#(*$ CGOTOXY ASSERT

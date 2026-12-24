@@ -1918,6 +1918,11 @@ bool TilesFramework::is_using_small_layout()
 {
     // REVIVAL (iOS portrait): the stacked bands replace this sidebar layout.
 #ifdef REVIVAL_IOS
+    // Phone panels use horizontal HP and MP rows in both orientations.
+    // The legacy narrow sidebar remaps those rows to the name and title.
+    if (s_revival_phone_ui)
+        return false;
+
     // The map has a native command row. Do not expose a second rail of
     // gameplay tabs while the ordinary panels are temporarily hidden.
     if (m_map_mode_enabled)
