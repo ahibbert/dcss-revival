@@ -1,0 +1,129 @@
+#!/usr/bin/env python3
+"""Run Swipe callbacks with synthetic touch samples and a recorded SDL queue."""
+from pathlib import Path
+import subprocess
+import tempfile
+
+root = Path(__file__).resolve().parents[2]
+src = (root / "ios/ios_controls.mm").read_text()
+
+
+def part(start, end):
+    pos = src.index(start)
+    return src[pos:src.index(end, pos)]
+
+
+program = r'''
+#import <Foundation/Foundation.h>
+#import <CoreGraphics/CoreGraphics.h>
+#include <cmath>
+#include <cstdio>
+#include <vector>
+#include "RevivalMovement.h"
+#define RevivalLogControls(...) ((void)0)
+@interface UIView : NSObject
+@end
+@implementation UIView
+@end
+@interface UITouch : NSObject
+@property (nonatomic) CGPoint point;
+- (CGPoint)locationInView:(UIView *)view;
+@end
+@implementation UITouch
+- (CGPoint)locationInView:(UIView *)view { return self.point; }
+@end
+@interface UIEvent : NSObject
+@property (nonatomic) NSTimeInterval timestamp;
+@end
+@implementation UIEvent
+@end
+using SDL_Keycode = int;
+enum { SDL_USEREVENT = 100, SDLK_KP_1=31, SDLK_KP_2, SDLK_KP_3, SDLK_KP_4,
+    SDLK_KP_5, SDLK_KP_6, SDLK_KP_7, SDLK_KP_8, SDLK_KP_9 };
+struct SDL_Event { int type; struct { int code; void *data1, *data2; } user; };
+static std::vector<int> directions;
+static int taps, dxTap, dyTap, dismissals, errors, cases;
+static BOOL panel;
+static BOOL RevivalBagOpenOverlay() { return NO; }
+static BOOL RevivalDungeonTap() { ++dismissals; return panel; }
+static void RevivalPushTap(int x, int y) { ++taps; dxTap=x; dyTap=y; }
+static int SDL_PushEvent(SDL_Event *e) {
+    if (e->type != SDL_USEREVENT || e->user.code != revival_movement::event_code
+        || reinterpret_cast<uintptr_t>(e->user.data2) != revival_movement::context().snapshot())
+        ++errors;
+    directions.push_back((int)reinterpret_cast<uintptr_t>(e->user.data1));
+    return 1;
+}
+''' + part("static const double kPi =", ";") + ";\n" + part(
+    "static void RevivalPushMovement(", "// A tap,") + part(
+    "static const SDL_Keycode kDirKeys", "// -----") + part(
+    "@interface RevivalSwipeView", "// Explicit acknowledgement") + r'''
+int main() {
+    @autoreleasepool {
+        auto &context = revival_movement::context();
+        RevivalSwipeView *view = [RevivalSwipeView new];
+        UITouch *touch = [UITouch new];
+        NSSet *set = [NSSet setWithObject:touch];
+        UIEvent *event = [UIEvent new];
+        auto begin = [&](bool ready = true) {
+            directions.clear();
+            taps = dismissals = 0;
+            panel = NO;
+            context.interrupt();
+            context.ready(ready);
+            touch.point = CGPointMake(100,100);
+            event.timestamp = 0;
+            [view touchesBegan:set withEvent:event];
+        };
+        auto move = [&](int dx, int dy) {
+            touch.point = CGPointMake(100+dx,100+dy);
+            event.timestamp += 0.02;
+            [view touchesMoved:set withEvent:event];
+        };
+        auto end = [&](int dx, int dy, double time = 0.15) {
+            touch.point = CGPointMake(100+dx,100+dy);
+            event.timestamp = time;
+            [view touchesEnded:set withEvent:event];
+        };
+        auto expect = [&](const char *label, std::vector<int> want, int clicks=0, int folds=0) {
+            ++cases;
+            if (directions != want || taps != clicks || dismissals != clicks+folds
+                || (clicks && (dxTap != touch.point.x || dyTap != touch.point.y))) {
+                fprintf(stderr,"FAIL %s (steps=%zu taps=%d panel checks=%d)\n",
+                        label, directions.size(), taps, dismissals);
+                ++errors;
+            }
+        };
+        for (int dir : {1,2,3,4,6,7,8,9}) {
+            const int x = ((dir-1)%3 - 1)*30, y = (1-(dir-1)/3)*30;
+            begin(); end(x,y); expect("release-only direction", {dir});
+            begin(); move(x,y); end(x,y); expect("sampled direction", {dir});
+        }
+        begin(); move(20,0); end(35,0); expect("last sample crosses threshold",{6});
+        begin(); end(18,24); expect("diagonal at threshold",{3});
+        begin(); end(29,0); expect("below threshold",{},1);
+        begin(); move(20,0); end(31,0,0.8); expect("slow threshold crossing",{6});
+        begin(); end(0,0,0.35); expect("hold is not a tap",{});
+        begin(); move(33,0); move(0,0); end(0,0); expect("quick reversal",{6,4});
+        begin(); move(32,0); end(93,0); expect("no extra step after sampled swipe",{6});
+        begin(); panel = YES; end(1,0); expect("panel dismissal",{},0,1);
+        begin(false); end(2,2); expect("short menu tap",{},1);
+        begin(false); context.ready(true); end(80,0); expect("ineligible begin",{});
+        begin(); context.ready(false); end(80,0); expect("unready at release",{});
+        begin(); context.interrupt(true); end(50,0); expect("context change",{});
+        begin(); [view touchesCancelled:set withEvent:event]; end(45,0); expect("cancel",{});
+        begin(); [view resetTracking]; end(50,0); expect("relayout reset",{});
+        begin(); end(50,0); end(60,0); expect("duplicate end",{6});
+        if (errors) { fprintf(stderr, "%d failures across %d cases\n", errors, cases); return 1; }
+        printf("PASS %d Swipe cases including eight directions, flicks, taps and interruptions\n", cases);
+    }
+}
+'''
+with tempfile.TemporaryDirectory(prefix="swipe-") as tmp:
+    source = Path(tmp) / "swipe.mm"
+    source.write_text(program)
+    exe = source.with_suffix("")
+    subprocess.run(["clang++", "-std=c++14", "-framework", "Foundation",
+                    "-framework", "CoreGraphics", "-I", str(root / "crawl-ref/source"),
+                    str(source), "-o", str(exe)], check=True)
+    subprocess.run([str(exe)], check=True, timeout=10)

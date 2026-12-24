@@ -155,7 +155,8 @@ static void RevivalPushKey(SDL_Keycode sym, SDL_Keymod mod = KMOD_NONE)
 }
 
 // Tagged native input retains its gesture generation until the engine read.
-static void RevivalPushMovement(SDL_Keycode sym, revival_movement::token token)
+static void RevivalPushMovement(SDL_Keycode sym, revival_movement::token token,
+                                revival_movement::token repeat = 0)
 {
     if (!revival_movement::context().can_emit(token))
         return;
@@ -175,7 +176,7 @@ static void RevivalPushMovement(SDL_Keycode sym, revival_movement::token token)
     SDL_Event event{};
     event.type = SDL_USEREVENT;
     event.user.code = revival_movement::event_code;
-    event.user.data1 = reinterpret_cast<void *>(static_cast<uintptr_t>(direction));
+    event.user.data1 = reinterpret_cast<void *>(static_cast<uintptr_t>(direction) | repeat);
     event.user.data2 = reinterpret_cast<void *>(token);
     SDL_PushEvent(&event);
 }
@@ -348,7 +349,10 @@ static inline void RevivalMovementOverlayVisibility(
         return;
     }
     UITouch *t = [touches anyObject];
-    CGPoint p = [t locationInView:self];
+    [self trackSwipePoint:[t locationInView:self]];
+}
+- (void)trackSwipePoint:(CGPoint)p
+{
     double dx = p.x - _anchor.x;
     double dy = p.y - _anchor.y;
     if (hypot(dx, dy) >= 30.0)
@@ -368,14 +372,21 @@ static inline void RevivalMovementOverlayVisibility(
         return;
     }
     _tracking = NO;
-    if (!_moved && [event timestamp] - _start < 0.35)
+    if (_moved)
+        return;
+    // UIKit can deliver the first threshold-crossing sample at lift.
+    // Classify it before forwarding any tap, even if input just closed.
+    UITouch *t = [touches anyObject];
+    CGPoint p = [t locationInView:self];
+    [self trackSwipePoint:p];
+    if (_moved)
+        return;
+    if ([event timestamp] - _start < 0.35)
     {
         // If a sidebar panel is pulled up, the tap just folds it
         // away instead of reaching the dungeon.
         if (RevivalDungeonTap())
             return;
-        UITouch *t = [touches anyObject];
-        CGPoint p = [t locationInView:self];
         RevivalPushTap((int)lrint(p.x), (int)lrint(p.y));
     }
 }
@@ -1128,6 +1139,7 @@ static inline void RevivalMovementOverlayVisibility(
 // Finger release stops future repeats without invalidating its queued deliberate step.
 - (void)stopMovementInput
 {
+    revival_movement::context().stop_repeats();
     [_swipe resetTracking];
     [_padRepeatTimer invalidate];
     self.padRepeatTimer = nil;
@@ -1363,7 +1375,7 @@ static inline void RevivalMovementOverlayVisibility(
     }
     SDL_Keycode key = (SDL_Keycode)_padOwnerKey;
     // A normal turn may temporarily be unready. Keep the owner and timer.
-    RevivalPushMovement(key, _padMovementToken);
+    RevivalPushMovement(key, _padMovementToken, revival_movement::context().repeat_tag());
     // The first timer is one-shot at 380ms. Replace it with the repeating
     // 130ms timer only after identity and owner have been confirmed.
     if (!timer.userInfo)

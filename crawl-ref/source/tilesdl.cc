@@ -891,7 +891,9 @@ int TilesFramework::getch_ck()
                 && event.custom.code == revival_movement::event_code)
             {
                 const auto token = reinterpret_cast<uintptr_t>(event.custom.data2);
-                const int direction = static_cast<int>(reinterpret_cast<uintptr_t>(event.custom.data1));
+                const auto payload = reinterpret_cast<uintptr_t>(event.custom.data1);
+                const int direction = static_cast<int>(payload & revival_movement::direction_mask);
+                const auto repeat = payload & ~revival_movement::direction_mask;
                 // Keys match SDLWrapper's unmodified SDLK_KP_1..9 translation,
                 // including Pad centre (wait); existing user keymaps still apply.
                 static const int keypad[] = { CK_NO_KEY, CK_NUMPAD_1, CK_NUMPAD_2,
@@ -904,7 +906,7 @@ int TilesFramework::getch_ck()
             && crawl_state.need_save && !crawl_state.saving_game
             && !crawl_state.seen_hups && !crawl_state.title_screen;
                 if (direction >= 1 && direction <= 9
-                    && revival_movement::context().consume(token, eligible_now))
+                    && revival_movement::context().consume(token, eligible_now, repeat))
                     return keypad[direction];
                 continue;
             }

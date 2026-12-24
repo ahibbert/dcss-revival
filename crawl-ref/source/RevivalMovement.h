@@ -6,9 +6,21 @@ namespace revival_movement {
 using token = uintptr_t;
 static_assert(sizeof(token) >= 8, "Native movement requires the iOS 64-bit ABI");
 constexpr int event_code = 0x52564d56; // RVMV, distinct from SDL tooltip timer code 0.
+// Tagged timer repeats share the same event as deliberate input. The low
+// bits of data1 are the keypad direction. Zero in the rest means no timer.
+constexpr token direction_mask = 0xffff;
+constexpr token repeat_step = direction_mask + 1;
 struct bridge {
     // One atomic word: low bit is readiness, upper bits are interruption generation.
     std::atomic<token> state{2};
+    std::atomic<token> repeat_owner{repeat_step};
+    // UIKit alone advances the owner. Releasing a Pad button must not
+    // invalidate a quick press still waiting for its first physical read.
+    void stop_repeats() {
+        const token next = repeat_owner.load(std::memory_order_relaxed) + repeat_step;
+        repeat_owner.store(next ? next : repeat_step, std::memory_order_release);
+    }
+    token repeat_tag() const { return repeat_owner.load(std::memory_order_acquire); }
     // Game thread only; scoped to one physical read, never a buffered macro key.
     bool slot = false;
     bool accepted = false;
@@ -28,8 +40,9 @@ struct bridge {
     }
     bool same(token t) const { return t && (snapshot() >> 1) == (t >> 1); }
     bool can_emit(token t) const { const token now = snapshot(); return t && (now & 1) && (now >> 1) == (t >> 1); }
-    bool consume(token t, bool eligible) {
+    bool consume(token t, bool eligible, token repeat = 0) {
         if (!slot || !eligible || !can_emit(t)) return false;
+        if (repeat && repeat != repeat_tag()) return false;
         accepted = true;
         return true;
     }
