@@ -194,6 +194,18 @@ protected:
 
     bool m_mouse_pressed = false;
     int m_mouse_x = -1, m_mouse_y = -1;
+#ifdef REVIVAL_IOS
+    bool m_confirm_press_armed = false;
+    int m_confirm_press_index = -1;
+    MenuEntry *m_confirm_press_entry = nullptr;
+    MouseEvent::Button m_confirm_press_button = MouseEvent::Button::Left;
+    std::weak_ptr<ui::Popup> m_confirm_press_popup;
+    ui::Region m_confirm_widget_region, m_confirm_viewport_region, m_confirm_row_region;
+    int m_confirm_scroll = 0;
+    void disarm_confirm_press();
+    int confirm_hit(const MouseEvent &event, ui::Region *row_region);
+    bool confirm_press_matches(const MouseEvent &event);
+#endif
     void update_hovered_entry(bool force=false);
 
     void mark_buffers_dirty();
@@ -960,10 +972,97 @@ void UIMenu::update_hovered_entry(bool force)
     }
 }
 
+#ifdef REVIVAL_IOS
+void UIMenu::disarm_confirm_press()
+{
+    m_confirm_press_armed = false;
+    m_confirm_press_index = -1;
+    m_confirm_press_entry = nullptr;
+    m_confirm_press_popup.reset();
+}
+
+int UIMenu::confirm_hit(const MouseEvent &event, ui::Region *row_region)
+{
+    if (m_num_columns <= 0 || !m_menu->m_ui.scroller
+        || !m_region.contains_point(event.x(), event.y()))
+        return -1;
+    const ui::Region viewport = m_menu->m_ui.scroller->get_region();
+    if (!viewport.contains_point(event.x(), event.y()))
+        return -1;
+    const int column_width = m_region.width / m_num_columns;
+    int vis_min, vis_max;
+    is_visible_item_range(&vis_min, &vis_max);
+    for (int i = vis_min; i < vis_max && i < static_cast<int>(item_info.size()); ++i)
+    {
+        const auto &info = item_info[i];
+        MenuEntry *entry = m_menu->items[i];
+        if (info.heading || info.row < 0
+            || info.row + 1 >= static_cast<int>(row_heights.size())
+            || entry->level != MEL_ITEM || !entry->hotkeys_count()
+            || !m_menu->is_selectable(i))
+            continue;
+        const ui::Region row(m_region.x + info.column * column_width,
+            m_region.y + info.y, column_width,
+            row_heights[info.row + 1] - row_heights[info.row]);
+        if (row.contains_point(event.x(), event.y()))
+        {
+            if (row_region)
+                *row_region = row;
+            return i;
+        }
+    }
+    return -1;
+}
+
+bool UIMenu::confirm_press_matches(const MouseEvent &event)
+{
+    if (!m_confirm_press_armed || m_menu->m_kmc != KMC_CONFIRM
+        || m_menu->last_hovered != m_confirm_press_index
+        || m_real_hover_idx != m_confirm_press_index
+        || !m_menu->m_ui.scroller
+        || m_confirm_press_index < 0
+        || m_confirm_press_index >= static_cast<int>(m_menu->items.size()))
+        return false;
+    const auto popup = m_confirm_press_popup.lock();
+    if (!popup || popup != m_menu->m_ui.popup
+        || m_region != m_confirm_widget_region
+        || m_menu->m_ui.scroller->get_region() != m_confirm_viewport_region
+        || m_menu->m_ui.scroller->get_scroll() != m_confirm_scroll)
+        return false;
+    MenuEntry *entry = m_menu->items[m_confirm_press_index];
+    ui::Region row;
+    return entry == m_confirm_press_entry && entry->hotkeys_count()
+        && m_menu->is_selectable(m_confirm_press_index)
+        && confirm_hit(event, &row) == m_confirm_press_index
+        && row == m_confirm_row_region;
+}
+#endif
+
 bool UIMenu::on_event(const Event& ev)
 {
+#ifdef REVIVAL_IOS
+    const bool confirm_menu = m_menu->m_kmc == KMC_CONFIRM;
+    if (confirm_menu && ev.type() == Event::Type::MouseLeave)
+        disarm_confirm_press();
+    if (confirm_menu && m_confirm_press_armed
+        && ev.type() != Event::Type::MouseMove
+        && ev.type() != Event::Type::MouseUp
+        && ev.type() != Event::Type::MouseLeave)
+        disarm_confirm_press();
+#endif
     if (Widget::on_event(ev))
+    {
+#ifdef REVIVAL_IOS
+        if (confirm_menu && m_confirm_press_armed
+            && (ev.type() == Event::Type::MouseMove
+                || ev.type() == Event::Type::MouseUp))
+        {
+            disarm_confirm_press();
+            m_mouse_pressed = false;
+        }
+#endif
         return true;
+    }
 
     if (ev.type() != Event::Type::MouseMove
      && ev.type() != Event::Type::MouseDown
@@ -991,6 +1090,10 @@ bool UIMenu::on_event(const Event& ev)
 
     if (event.type() == Event::Type::MouseLeave)
     {
+#ifdef REVIVAL_IOS
+        if (confirm_menu)
+            disarm_confirm_press();
+#endif
         wm->set_mouse_cursor(MOUSE_CURSOR_ARROW);
         m_mouse_x = -1;
         m_mouse_y = -1;
@@ -1007,7 +1110,16 @@ bool UIMenu::on_event(const Event& ev)
     if (event.type() == Event::Type::MouseMove)
     {
         do_layout(m_region.width, m_num_columns);
+#ifdef REVIVAL_IOS
+        if (confirm_menu)
+            m_real_hover_idx = -1;
+#endif
         update_hovered_entry(true);
+#ifdef REVIVAL_IOS
+        if (confirm_menu && m_confirm_press_armed
+            && !confirm_press_matches(event))
+            disarm_confirm_press();
+#endif
         mark_buffers_dirty();
         _expose();
         return true;
@@ -1020,10 +1132,56 @@ bool UIMenu::on_event(const Event& ev)
     {
         m_mouse_pressed = true;
         do_layout(m_region.width, m_num_columns);
+#ifdef REVIVAL_IOS
+        if (confirm_menu)
+        {
+            disarm_confirm_press();
+            m_real_hover_idx = -1;
+        }
+#endif
         update_hovered_entry(true);
+#ifdef REVIVAL_IOS
+        if (confirm_menu && m_real_hover_idx >= 0
+            && m_real_hover_idx < static_cast<int>(m_menu->items.size()))
+        {
+            ui::Region row;
+            const int index = confirm_hit(event, &row);
+            if (index == m_real_hover_idx && m_menu->last_hovered == index)
+            {
+                m_confirm_press_armed = true;
+                m_confirm_press_index = index;
+                m_confirm_press_entry = m_menu->items[index];
+                m_confirm_press_button = event.button();
+                m_confirm_press_popup = m_menu->m_ui.popup;
+                m_confirm_widget_region = m_region;
+                m_confirm_viewport_region = m_menu->m_ui.scroller->get_region();
+                m_confirm_row_region = row;
+                m_confirm_scroll = m_menu->m_ui.scroller->get_scroll();
+            }
+        }
+#endif
         mark_buffers_dirty();
         _expose();
     }
+#ifdef REVIVAL_IOS
+    else if (event.type() == Event::Type::MouseUp && confirm_menu)
+    {
+        int entry = -1;
+        if (m_mouse_pressed && (event.button() == MouseEvent::Button::Left
+            || event.button() == MouseEvent::Button::Right))
+        {
+            if (event.button() == m_confirm_press_button
+                && confirm_press_matches(event))
+                entry = m_real_hover_idx;
+        }
+        disarm_confirm_press();
+        if (entry >= 0 && entry < static_cast<int>(m_menu->items.size())
+            && m_menu->items[entry]->hotkeys_count() > 0)
+            key = event.button() == MouseEvent::Button::Left ? CK_MOUSE_B1 : CK_MOUSE_B2;
+        m_mouse_pressed = false;
+        _queue_allocation();
+    }
+#endif
     else if (event.type() == Event::Type::MouseUp
             && (event.button() == MouseEvent::Button::Left
                 || event.button() == MouseEvent::Button::Right)
