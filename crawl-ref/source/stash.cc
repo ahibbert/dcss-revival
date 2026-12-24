@@ -50,6 +50,10 @@
 #include "unwind.h"
 #include "viewmap.h"
 
+#if defined(REVIVAL_IOS) && defined(USE_TILE_LOCAL)
+#include "revival-touch-target.h"
+#endif
+
 // Global
 StashTracker StashTrack;
 
@@ -1643,7 +1647,11 @@ public:
           sort_style(sort_style_),
           filtered(filtered_),
           search(nullptr)
-    { }
+    {
+#if defined(REVIVAL_IOS) && defined(USE_TILE_LOCAL)
+        init_touch_controls();
+#endif
+    }
 
 public:
     bool request_toggle_sort_method;
@@ -1651,6 +1659,84 @@ public:
     const char* sort_style;
     const char* filtered;
     base_pattern *search;
+
+#if defined(REVIVAL_IOS) && defined(USE_TILE_LOCAL)
+    void init_touch_controls()
+    {
+        m_kmc = KMC_CONFIRM;
+        set_more(string());
+        touch_controls = make_shared<revival_touch_target_state>();
+        touch_controls->done = &touch_done;
+        auto footer = make_shared<ui::Box>(ui::Widget::HORZ);
+        auto add = [&](const string &label, function<void()> callback) {
+            footer->add_child(touch_controls->add(label, [this, callback]() {
+                if (alive && !crawl_state.seen_hups && m_ui.popup
+                    && ui::top_layout() == m_ui.popup)
+                {
+                    callback();
+                }
+            }));
+        };
+        add("More", [this]() { show_touch_more(); });
+        add("Up", [this]() {
+            if (!items.empty())
+                process_command(CMD_MENU_PAGE_UP);
+        });
+        add("Down", [this]() {
+            if (!items.empty())
+                process_command(CMD_MENU_PAGE_DOWN);
+        });
+        add("Cancel", [this]() {
+            if (!process_command(CMD_MENU_EXIT))
+            {
+                touch_done = true;
+                alive = false;
+            }
+        });
+        m_ui.vbox->add_child(footer);
+    }
+
+    void show_touch_more()
+    {
+        const auto parent = m_ui.popup;
+        Menu menu(MF_SINGLESELECT | MF_ARROWS_SELECT, "stash-actions", KMC_CONFIRM);
+        menu.set_more(string());
+        menu.add_entry(new MenuEntry("Back", MEL_ITEM, 1, CK_ESCAPE));
+        const string mode_label = menu_action == ACT_EXECUTE
+            ? "Switch to Examine" : "Switch to Travel";
+        MenuEntry *mode = new MenuEntry(mode_label, MEL_ITEM, 1, '!');
+        MenuEntry *sort = new MenuEntry("Change sort order", MEL_ITEM, 1, '/');
+        const bool showing_filtered = filtered && string(filtered) == "hide";
+        MenuEntry *filter = new MenuEntry(showing_filtered
+            ? "Show useless and duplicate results"
+            : "Hide useless and duplicate results", MEL_ITEM, 1, '=');
+        menu.add_entry(mode);
+        menu.add_entry(sort);
+        menu.add_entry(filter);
+        menu.set_hovered(0);
+        const vector<MenuEntry *> selected = menu.show();
+        if (selected.size() != 1 || crawl_state.seen_hups || !alive
+            || touch_done || parent != m_ui.popup || parent != ui::top_layout())
+            return;
+        MenuEntry *choice = selected.front();
+        int key = 0;
+        if (choice == mode)
+            key = '!';
+        else if (choice == sort)
+            key = '/';
+        else if (choice == filter)
+            key = '=';
+        if (key && !process_key(key))
+        {
+            touch_done = true;
+            alive = false;
+        }
+    }
+
+private:
+    shared_ptr<revival_touch_target_state> touch_controls;
+    bool touch_done = false;
+#endif
 
 protected:
     bool process_key(int key) override;
@@ -1709,6 +1795,14 @@ formatted_string StashSearchMenu::calc_title()
     };
     const bool f = num_matches != num_alt_matches;
     fs.cprintf(prefixes[f]);
+#if defined(REVIVAL_IOS) && defined(USE_TILE_LOCAL)
+    if (num_matches == 0 && num_alt_matches)
+        fs += formatted_string("   More to show hidden results");
+    else
+        fs += formatted_string(make_stringf("   %s   Sort by %s   %s",
+            menu_action == ACT_EXECUTE ? "Travel" : "Examine", sort_style,
+            string(filtered) == "hide" ? "Filtered" : "All"));
+#else
     if (num_matches == 0 && filtered)
     {
         // TODO: it might be better to just force filtered=false in the
@@ -1730,6 +1824,7 @@ formatted_string StashSearchMenu::calc_title()
             menu_action == ACT_EXECUTE ? "travel" : "view  ",
             sort_style, filtered));
     }
+#endif
     fs.cprintf(string(max(0, strwidth(prefixes[!f])-strwidth(prefixes[f])),
                       ' '));
     return fs;
@@ -1748,6 +1843,12 @@ bool StashSearchMenu::process_key(int key)
         return false;
     }
 
+#if defined(REVIVAL_IOS) && defined(USE_TILE_LOCAL)
+    // Menu::process_key normally exits on an empty list. Keep the choice
+    // of action when the player subsequently reveals filtered results.
+    if (items.empty() && key == '!')
+        return cycle_mode(true);
+#endif
     auto cur_action = menu_action;
     auto ret = Menu::process_key(key);
     if (cur_action != menu_action)
@@ -1865,7 +1966,11 @@ bool StashTracker::display_search_results(
 
         if (need_there_subtitle && !(here || res.in_inventory))
         {
+#if defined(REVIVAL_IOS) && defined(USE_TILE_LOCAL)
+            const string cycle_keyhelp;
+#else
             const string cycle_keyhelp = " <lightgrey>([<w>,</w>] to cycle)</lightgrey>";
+#endif
             stashmenu.add_entry(new StashMenuEntry(
                 "Results elsewhere" + cycle_keyhelp, MEL_SUBTITLE, LIGHTCYAN));
             ASSERT(first_hdr);
