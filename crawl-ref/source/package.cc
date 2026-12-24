@@ -30,6 +30,8 @@ Notes:
 #include <sys/stat.h>
 #ifdef REVIVAL_IOS
 #include <cerrno>
+#include <exception>
+#include <sys/stdio.h>
 #include <sys/xattr.h>
 #endif
 #include <sys/types.h>
@@ -108,6 +110,100 @@ static void _check_finished_save(int fd, const string &file)
         sysfail("cannot check whether this game has ended");
 }
 
+// Keep the old slot locked until the first complete replacement is ready.
+// Only a private, unshared regular file may be published or displaced.
+static bool _owned_save_at(int file, const string &path)
+{
+    struct stat opened, named;
+    return file >= 0 && !fstat(file, &opened) && !lstat(path.c_str(), &named)
+           && S_ISREG(opened.st_mode) && opened.st_uid == geteuid()
+           && opened.st_nlink == 1 && named.st_nlink == 1
+           && opened.st_dev == named.st_dev && opened.st_ino == named.st_ino;
+}
+
+void package::stage_initial_save()
+{
+    fd = -1;
+    try
+    {
+        previous_fd = open_u(filename.c_str(), O_RDWR | O_NOFOLLOW | O_BINARY, 0666);
+        if (previous_fd >= 0)
+        {
+            if (!lock_file(previous_fd, true))
+                sysfail("cannot lock the existing save");
+            if (!_owned_save_at(previous_fd, filename))
+                fail("Existing save identity changed.");
+            _check_finished_save(previous_fd, filename);
+        }
+        else if (errno != ENOENT)
+            sysfail("cannot check the existing save");
+
+        // Same filesystem, private permissions, no .cs suffix. A process
+        // killed before publication cannot leave a selectable partial game.
+        pending_path = filename.substr(0, filename.rfind('/') + 1)
+                       + ".revival-new-XXXXXX";
+        fd = mkstemp(&pending_path[0]);
+        if (fd < 0)
+            sysfail("cannot stage the first save");
+        if (!lock_file(fd, true))
+            sysfail("cannot lock the staged save");
+        _check_finished_save(fd, filename);
+    }
+    catch (...)
+    {
+        discard_initial_save();
+        if (fd >= 0)
+            close(fd);
+        throw;
+    }
+}
+
+void package::discard_initial_save()
+{
+    // Keep pending_path set as a guard against later cleanup of filename.
+    if (_owned_save_at(fd, pending_path))
+        ::unlink(pending_path.c_str());
+    if (previous_fd >= 0)
+    {
+        close(previous_fd);
+        previous_fd = -1;
+    }
+}
+
+void package::publish_initial_save()
+{
+    if (!_owned_save_at(fd, pending_path))
+        fail("Staged save identity changed.");
+    if (previous_fd >= 0)
+    {
+        if (!_owned_save_at(previous_fd, filename))
+            fail("Existing save changed before replacement.");
+        _check_finished_save(previous_fd, filename);
+    }
+
+    // The app owns this directory and serializes writers. Never fall back
+    // to an overwriting rename if exclusive creation or exchange fails.
+    if (renamex_np(pending_path.c_str(), filename.c_str(),
+                   previous_fd < 0 ? RENAME_EXCL : RENAME_SWAP))
+        sysfail("cannot publish the first save");
+
+    string displaced;
+    displaced.swap(pending_path); // never retry a completed exchange
+    if (previous_fd >= 0)
+    {
+        // The old name is now private. Preserve it if either name changed.
+        if (_owned_save_at(fd, filename) && _owned_save_at(previous_fd, displaced))
+        {
+            if (::unlink(displaced.c_str()))
+                fprintf(stderr, "Could not remove replaced save (errno=%d)\n", errno);
+        }
+        else
+            fprintf(stderr, "Save identity changed during publication.\n");
+        close(previous_fd);
+        previous_fd = -1;
+    }
+}
+
 bool package::retire_finished_save()
 {
     if (retirement_started)
@@ -122,6 +218,12 @@ bool package::retire_finished_save()
     {
         retirement_error = errno = EBADF;
         return false;
+    }
+    if (!pending_path.empty())
+    {
+        // Keep this fd readable for postmortem, never retire a prior game.
+        discard_initial_save();
+        return true;
     }
     struct stat opened;
     if (fstat(fd, &opened))
@@ -188,11 +290,9 @@ package::package(const char* file, bool writeable, bool empty)
     if (empty)
     {
 #ifdef REVIVAL_IOS
-        // Lock and check the existing inode before any destructive overwrite.
-        fd = open_u(file, O_RDWR | O_CREAT | O_NOFOLLOW | O_BINARY, 0666);
+        stage_initial_save();
 #else
         fd = open_u(file, O_RDWR | O_CREAT | O_TRUNC | O_BINARY, 0666);
-#endif
         if (fd == -1)
             sysfail("can't create save file (%s)", file);
 
@@ -200,19 +300,6 @@ package::package(const char* file, bool writeable, bool empty)
         {
             close(fd);
             sysfail("failed to lock newly created save (%s)", file);
-        }
-
-#ifdef REVIVAL_IOS
-        try
-        {
-            _check_finished_save(fd, filename);
-            if (ftruncate(fd, 0))
-                sysfail("cannot reset the save file");
-        }
-        catch (...)
-        {
-            close(fd);
-            throw;
         }
 #endif
         dirty = true;
@@ -277,13 +364,13 @@ void package::load()
     ssize_t res = ::read(fd, &head, sizeof(file_header));
     if (res < 0)
         sysfail("error reading the save file (%s)", filename.c_str());
+    if (res && res != sizeof(file_header))
+        corrupted("save file (%s) corrupted -- header truncated", filename.c_str());
     if (!res || !(head.magic || head.version || head.padding[0]
                   || head.padding[1] || head.padding[2] || head.start))
     {
         corrupted("The save file (%s) is empty!", filename.c_str());
     }
-    if (res != sizeof(file_header))
-        corrupted("save file (%s) corrupted -- header truncated", filename.c_str());
 
     if (htole(head.magic) != PACKAGE_MAGIC)
     {
@@ -328,6 +415,10 @@ package::~package()
         // catching missing manual deletes. The C++ exit handler is the
         // only place that can be legitimately call things in wrong order.
 
+#ifdef REVIVAL_IOS
+    if (!pending_path.empty() && (retirement_started || std::uncaught_exception()))
+        abort();
+#endif
     if (rw && !aborted)
     {
         commit();
@@ -351,7 +442,29 @@ void package::commit()
     if (!dirty)
         return;
     ASSERT(!aborted);
+#ifdef REVIVAL_IOS
+    if (!pending_path.empty())
+    {
+        if (retirement_started)
+            return;
+        try
+        {
+            commit_directory();
+            publish_initial_save();
+        }
+        catch (...)
+        {
+            abort(); // Never retry a failed first commit from the destructor.
+            throw;
+        }
+        return;
+    }
+#endif
+    commit_directory();
+}
 
+void package::commit_directory()
+{
 #ifdef COSTLY_ASSERTS
     fsck();
 #endif
@@ -734,18 +847,26 @@ void package::abort()
     // this point are ignored (assuming we already failed). All writes since
     // the last commit() are lost.
     aborted = true;
+#ifdef REVIVAL_IOS
+    if (!pending_path.empty())
+        discard_initial_save();
+#endif
 }
 
 void package::unlink()
 {
     abort();
-    close(fd);
-    fd = -1;
 #ifdef REVIVAL_IOS
-    if (retirement_started)
-        return;
+    // Keep the lock while checking ownership and removing the published file.
+    if (!retirement_started && pending_path.empty() && _owned_save_at(fd, filename))
+        ::unlink_u(filename.c_str());
 #endif
+    if (fd >= 0)
+        close(fd);
+    fd = -1;
+#ifndef REVIVAL_IOS
     ::unlink_u(filename.c_str());
+#endif
 }
 
 // the amount of free space not at the end of file

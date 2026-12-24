@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Exercise real DCSS package I/O only in a new, private temporary directory."""
+import fcntl
 import hashlib
 import select
 import signal
@@ -19,6 +20,11 @@ def excerpt(name, begin, end):
     at = text.index(begin)
     return text[at:text.index(end, at)]
 
+discovery = excerpt("files.cc", "static bool is_save_file_name(const string &name)\n",
+                    "\nvector<string> get_dir_files_sorted")
+suffix = next(line for line in (game / "AppHdr.h").read_text().splitlines()
+              if line.startswith("#define SAVE_SUFFIX "))
+
 decision = excerpt("tags.cc", '    if (!dlua.callfn("dgn_save_data",', '\n    CANARY;')
 dispose = excerpt("player.cc", 'player::~player()', '\nbool player::airborne')
 handler = excerpt("main.cc", '        catch (const ext_fail_exception &fe)',
@@ -26,6 +32,7 @@ handler = excerpt("main.cc", '        catch (const ext_fail_exception &fe)',
 assert "CrawlIsCrashing = true;" in (game / "end.cc").read_text()
 
 driver = r'''
+#undef renamex_np
 #undef fsetxattr
 #undef fgetxattr
 #include <sys/xattr.h>
@@ -35,13 +42,23 @@ driver = r'''
 #include <cerrno>
 #include <cstdio>
 #include <cstring>
+#include <dirent.h>
 #include <fcntl.h>
 #include <stdexcept>
 #include <sys/stat.h>
 #include <unistd.h>
 
+''' + suffix + chr(10) + discovery + r'''
 static const char *const name = "EndFixture.cs";
 static const char data[] = "disposable terminal checkpoint";
+static string rename_mode;
+extern "C" int inject_rename(const char *from, const char *to, unsigned flags) {
+    if (rename_mode == "deny-rename") { errno = EIO; return -1; }
+    int status = renamex_np(from, to, flags);
+    if (!status && rename_mode == "after-rename") _exit(79);
+    if (!status && rename_mode == "deny-cleanup") assert(chmod(".", 0500) == 0);
+    return status;
+}
 static int reject = 0;
 static int attempts = 0, warnings = 0;
 static bool reject_marker = false, reject_read = false;
@@ -95,10 +112,14 @@ static void save_dungeon(string &th) {
 ''' + decision + r'''
 }
 void sysfail(const char*, ...) { throw std::runtime_error("system failure"); }
-void corrupted(const char*, ...) { throw std::runtime_error("corrupted package"); }
+void corrupted(const char *msg, ...) { throw std::runtime_error(msg); }
 // Two synthetic records, no game serialization or player data.
-static int barrier_count, stop_at;
+static int barrier_count, stop_at, fail_at;
 int fdatasync(int fd) {
+    if (fail_at && ++barrier_count == fail_at) {
+        errno = ENOSPC;
+        return -1;
+    }
     const int result = fsync(fd);
     if (result == 0 && stop_at && ++barrier_count == stop_at)
         _exit(70 + stop_at); // controlled process exit, not a power failure
@@ -148,6 +169,122 @@ static string retrieve_record(package &p, const char *key) {
 }
 
 static int check_publication(const string &mode) {
+    if (mode == "published-unlink" || mode == "published-lock"
+        || mode == "after-rename" || mode == "deny-rename"
+        || mode == "deny-cleanup" || mode == "locked") {
+        try {
+            package p(name, true, true);
+            if (mode == "locked") { p.abort(); return 23; }
+            replace_record(p, "one", "new-one");
+            replace_record(p, "two", "new-two");
+            rename_mode = mode;
+            p.commit();
+            if (mode == "deny-rename") return 24;
+            if (mode == "published-lock") {
+                puts("ready"); fflush(stdout);
+                for (;;) pause();
+            }
+            if (mode == "published-unlink") {
+                assert(rename(name, "Detached") == 0);
+                int other = open(name, O_CREAT | O_EXCL | O_WRONLY, 0600);
+                assert(other >= 0 && write(other, "next", 4) == 4);
+                close(other);
+                p.unlink();
+            }
+            return 0;
+        }
+        catch (const std::runtime_error &e) {
+            assert(!strcmp(e.what(), "system failure"));
+            return mode == "locked" ? 77 : mode == "deny-rename" ? 78 : 25;
+        }
+    }
+    if (mode == "discover") {
+        DIR *directory = opendir(".");
+        assert(directory);
+        while (auto entry = readdir(directory))
+            if (is_save_file_name(entry->d_name))
+                puts(entry->d_name);
+        assert(!closedir(directory));
+        return 0;
+    }
+    if (mode == "short-header") {
+        try { package p(name, false); }
+        catch (const std::runtime_error &e) {
+            return strstr(e.what(), "header truncated") ? 0 : 10;
+        }
+        return 11;
+    }
+    if (mode == "new-abort") {
+        assert(access(name, F_OK) != 0 && errno == ENOENT);
+        package p(name, true, true);
+        replace_record(p, "one", "new-one");
+        p.abort();
+        return 0;
+    }
+    if (mode == "new-destructor") {
+        assert(access(name, F_OK) != 0 && errno == ENOENT);
+        package p(name, true, true);
+        replace_record(p, "one", "new-one");
+        replace_record(p, "two", "new-two");
+        return 0;
+    }
+    if (mode == "prior-abort" || mode == "prior-retire" || mode == "prior-unlink") {
+        assert(access(name, F_OK) == 0);
+        package p(name, true, true);
+        replace_record(p, "one", "new-one");
+        if (mode == "prior-abort") p.abort();
+        else if (mode == "prior-retire") assert(p.retire_finished_save());
+        else p.unlink();
+        return 0;
+    }
+    if (mode.compare(0, 6, "first-") == 0) {
+        const string action = mode.substr(6);
+        struct Failure {};
+        try {
+            package p(name, true, true);
+            if (action == "open") _exit(74);
+            replace_record(p, "one", "new-one");
+            if (action == "throw") throw Failure{};
+            replace_record(p, "two", "new-two");
+            if (action == "kill") {
+                puts("ready"); fflush(stdout);
+                for (;;) pause();
+            }
+            if (action == "close") return 0;
+            if (action == "full-data" || action == "full-header") {
+                fail_at = action == "full-data" ? 1 : 2;
+                try { p.commit(); }
+                catch (const std::runtime_error &e) {
+                    assert(!strcmp(e.what(), "system failure"));
+                    assert(barrier_count == fail_at);
+                    return 76;
+                }
+                return 12;
+            }
+            stop_at = action == "data" ? 1 : action == "header" ? 2 : 0;
+            p.commit();
+            if (action == "again") {
+                replace_record(p, "two", "later");
+                p.commit();
+            }
+            _exit(0);
+        }
+        catch (const Failure &) { return 75; }
+    }
+    if (mode == "race-appears" || mode == "race-replaced") {
+        bool existing = mode == "race-replaced";
+        assert((access(name, F_OK) == 0) == existing);
+        package p(name, true, true);
+        if (existing) assert(rename(name, "RaceOriginal.cs") == 0);
+        else if (access(name, F_OK) == 0) return 8;
+        int replacement = open(name, O_CREAT | O_EXCL | O_WRONLY, 0600);
+        assert(replacement >= 0 && write(replacement, "other", 5) == 5);
+        close(replacement);
+        replace_record(p, "one", "new-one");
+        try { p.commit(); }
+        catch (const std::runtime_error &) { return 0; }
+        _exit(9); // publication accepted a pathname replacement
+    }
     if (mode == "seed") {
         assert(access(name, F_OK) != 0 && errno == ENOENT);
         package p(name, true, true);
@@ -327,7 +464,9 @@ with tempfile.TemporaryDirectory(prefix="dcss-terminal-") as td:
     source = root / "check.cpp"
     source.write_text(driver)
     exe = root / "check"
-    subprocess.run(["clang++", "-std=c++14", "-DREVIVAL_IOS=1", "-Dfsetxattr=inject_setattr",
+    # Deterministic stack contents expose checking magic before read length.
+    subprocess.run(["clang++", "-std=c++14", "-ftrivial-auto-var-init=zero", "-DREVIVAL_IOS=1", "-Dfsetxattr=inject_setattr",
+                    "-Drenamex_np=inject_rename",
                     "-Dfgetxattr=inject_getattr", "-I", str(game),
                     "-I", str(game / "contrib/lua/src"), "-I", str(game / "contrib/pcre"),
                     str(source), str(game / "package.cc"), "-lz", "-o", str(exe)], check=True)
@@ -335,7 +474,7 @@ with tempfile.TemporaryDirectory(prefix="dcss-terminal-") as td:
         subprocess.run([str(exe), mode], cwd=root, timeout=10, check=True)
 
     path = root / "EndFixture.cs"
-    # Every check starts with a new committed pair and reads through a
+    # The original publication cases seed a committed pair and read through a
     # different OS process. Unpublished bytes need not vanish from the file.
     def publication(mode, status=0):
         result = subprocess.run([str(exe), "pub-" + mode], cwd=root, timeout=10,
@@ -346,20 +485,33 @@ with tempfile.TemporaryDirectory(prefix="dcss-terminal-") as td:
         assert result.returncode == status, (mode, result.returncode, status)
         return result.stdout.strip()
 
-    def stop_after_failure():
+    def stop_after_failure(mode="kill", check_lock=False):
         # Signal only this fresh child after its writer has unwound and the
         # package is still open. Never select a process by name or external PID.
-        with subprocess.Popen([str(exe), "pub-kill"], cwd=root, stdout=subprocess.PIPE,
+        with subprocess.Popen([str(exe), "pub-" + mode], cwd=root, stdout=subprocess.PIPE,
                               text=True) as child:
             try:
                 assert select.select([child.stdout], [], [], 5)[0], "no child handshake"
                 assert child.stdout.readline() == "ready\n"
+                if check_lock:
+                    with path.open("r+b") as new_file:
+                        try:
+                            fcntl.lockf(new_file, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                        except BlockingIOError:
+                            pass
+                        else:
+                            raise AssertionError("published inode was not locked")
                 child.kill()
                 assert child.wait(timeout=5) == -signal.SIGKILL
             finally:
                 if child.poll() is None:
                     child.kill()
                     child.wait(timeout=5)
+
+    def published(mode):
+        result = subprocess.run([str(exe), "pub-" + mode], cwd=root, timeout=10,
+                                stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+        return result
 
     for mode, code, expected in (
         ("dungeon-ok", 0, "new-one vnew-two"),
@@ -422,3 +574,152 @@ with tempfile.TemporaryDirectory(prefix="dcss-terminal-") as td:
         print("PASS", scenario)
         if path.exists():
             path.unlink()
+
+    # Named unpublished packages must not leak a discoverable file or damage
+    # an existing package. Race cases replace the pathname after open.
+    added = [0]
+    failures = []
+
+    def added_check(label, ok, detail=""):
+        if ok:
+            added[0] += 1
+            print("PASS", label)
+        else:
+            failures.append((label, detail))
+            print("FAIL", label, detail)
+
+    # One through eleven bytes are shorter than the 12-byte file header.
+    for n in range(1, 12):
+        fragment = bytes(n)
+        path.write_bytes(fragment)
+        r = published("short-header")
+        added_check(f"truncated header {n} bytes",
+                    r.returncode == 0 and path.read_bytes() == fragment, r.returncode)
+        path.unlink()
+
+    r = published("new-abort")
+    added_check("new named abort leaves no published filename",
+                r.returncode == 0 and not path.exists(),
+                (r.returncode, path.exists()))
+    if path.exists():
+        path.unlink()
+
+    r = published("new-destructor")
+    got = publication("inspect") if r.returncode == 0 else ""
+    added_check("destructor close publishes complete new pair",
+                r.returncode == 0 and got == "new-one new-two", (r.returncode, got))
+    if path.exists():
+        path.unlink()
+
+    for mode in ("prior-abort", "prior-retire", "prior-unlink"):
+        publication("seed")
+        prior = path.read_bytes()
+        r = published(mode)
+        same = path.exists() and path.read_bytes() == prior
+        added_check("existing package preserved on " + mode,
+                    r.returncode == 0 and same, (r.returncode, same))
+        if path.exists():
+            path.unlink()
+
+    def unrelated_slots():
+        return {f.name: f.read_bytes() for f in root.glob("*.cs") if f != path}
+
+    # Earlier retirement tests deliberately left two readable sentinels.
+    untouched = {"Original.cs": snapshot, "Alias.cs": snapshot}
+    assert unrelated_slots() == untouched
+    for existing in (False, True):
+        for action, status in (("open", 74), ("throw", 75), ("kill", 0),
+                               ("full-data", 76), ("full-header", 76),
+                               ("data", 71), ("header", 72), ("commit", 0),
+                               ("close", 0), ("again", 0)):
+            if existing:
+                publication("seed")
+                old = path.read_bytes()
+            hidden_before = set(root.glob(".revival-new-*"))
+            if action == "kill":
+                stop_after_failure("first-kill")
+            else:
+                publication("first-" + action, status)
+            if action in ("commit", "close", "again"):
+                expected = "new-one later" if action == "again" else "new-one new-two"
+                ok = path.exists() and publication("inspect") == expected
+            elif existing:
+                ok = (path.exists() and path.read_bytes() == old and
+                      publication("inspect") == "old-one old-two")
+            else:
+                ok = not path.exists()
+            # Uncatchable exits may leave a private stage. It must never
+            # appear as a .cs row. A handled exit must retire its own stage.
+            leftovers = set(root.glob(".revival-new-*")) - hidden_before
+            if action in ("open", "kill", "data", "header"):
+                ok = ok and len(leftovers) == 1
+                if leftovers:
+                    staged = next(iter(leftovers))
+                    ok = ok and staged.stat().st_mode & 0o077 == 0
+            else:
+                ok = ok and not leftovers
+            visible = set(publication("discover").splitlines())
+            expected = set(untouched) | ({path.name} if path.exists() else set())
+            ok = ok and unrelated_slots() == untouched and visible == expected
+            added_check(("replacement " if existing else "first save ") + action, ok)
+            if path.exists():
+                path.unlink()
+
+    publication("seed")
+    previous = path.read_bytes()
+    with path.open("r+b") as held:
+        fcntl.lockf(held, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        publication("locked", 77)
+        added_check("busy destination retained", path.read_bytes() == previous)
+    for action, code in (("deny-rename", 78), ("after-rename", 79),
+                         ("deny-cleanup", 0)):
+        previous = path.read_bytes()
+        before = set(root.glob(".revival-new-*"))
+        try:
+            publication(action, code)
+        finally:
+            if action == "deny-cleanup":
+                root.chmod(0o700)
+        left = set(root.glob(".revival-new-*")) - before
+        if action == "deny-rename":
+            ok = not left and path.read_bytes() == previous
+        else:
+            ok = (len(left) == 1 and next(iter(left)).read_bytes() == previous
+                  and publication("inspect") == "new-one new-two")
+        added_check("replacement " + action, ok, sorted(left))
+        path.unlink()
+        publication("seed")
+
+    stop_after_failure("published-lock", check_lock=True)
+    added_check("published inode remains locked until exit",
+                publication("inspect") == "new-one new-two")
+    publication("published-unlink")
+    added_check("late unlink preserves unrelated replacement",
+                path.exists() and path.read_bytes() == b"next")
+    if path.exists():
+        path.unlink()
+
+    r = published("race-appears")
+    intact = path.exists() and path.read_bytes() == b"other"
+    added_check("commit refuses path appearing after open",
+                r.returncode == 0 and intact, (r.returncode, intact, r.stderr))
+    if path.exists():
+        path.unlink()
+
+    publication("seed")
+    prior = path.read_bytes()
+    r = published("race-replaced")
+    intact = path.exists() and path.read_bytes() == b"other"
+    original = root / "RaceOriginal.cs"
+    original_intact = original.exists() and original.read_bytes() == prior
+    added_check("commit refuses replaced path and preserves both files",
+                r.returncode == 0 and intact and original_intact,
+                (r.returncode, intact, original_intact, r.stderr))
+    for candidate in (path, original):
+        if candidate.exists():
+            candidate.unlink()
+
+    assert unrelated_slots() == untouched
+    print(f"Added publication checks: {added[0]} passed, {len(failures)} failed")
+    if failures:
+        raise AssertionError(failures)

@@ -105,6 +105,11 @@ private:
     bool dirty;
     bool aborted;
 #ifdef REVIVAL_IOS
+    string pending_path;
+    int previous_fd = -1;
+    void stage_initial_save();
+    void discard_initial_save();
+    void publish_initial_save();
     bool retirement_started = false;
     int retirement_error = 0;
 #endif
@@ -121,6 +126,7 @@ private:
     plen_t alloc_block(plen_t &size);
     void finish_chunk(const string &name, plen_t at);
     void free_chunk(const string &name);
+    void commit_directory();
     plen_t write_directory();
     void collect_blocks();
     void free_block_chain(plen_t at);
