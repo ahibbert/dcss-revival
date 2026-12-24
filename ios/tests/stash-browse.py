@@ -7,8 +7,24 @@ import tempfile
 tests = Path(__file__).resolve().parent
 game = tests.parents[1] / "crawl-ref" / "source"
 source = (game / "stash.cc").read_text()
+picker_header = (game / "revival-touch-picker.h").read_text()
 touch = (game / "revival-touch-target.h").read_text()
 touch = touch[touch.index("struct revival_touch_target_state"):touch.rindex("#endif\n#endif")]
+def definition(text, signature):
+    start = text.index(signature)
+    opening = text.index("{", start)
+    depth = 0
+    for i in range(opening, len(text)):
+        if text[i] == "{":
+            depth += 1
+        elif text[i] == "}":
+            depth -= 1
+            if depth == 0:
+                return text[start:i + 1]
+    raise AssertionError("unterminated C++ definition: " + signature)
+
+picker = definition(picker_header, "inline int revival_touch_pick(")
+wrapper = definition(source, "static int _stash_pick(")
 loop = source[source.index("static vector<stash_search_result> _stash_filter_duplicates("):
               source.index("void StashTracker::get_matching_stashes(")]
 limit = next(t for t in source.splitlines() if t.startswith("#define SEARCH_SPAM_THRESHOLD"))
@@ -39,15 +55,22 @@ struct MenuEntry {
 deque<string> script;
 vector<string> titles,options;
 int pages,reads,helps,displays,failures,checks,inventory_queries,collection_queries;
+vector<string> menu_tags;
 bool descent,local_only;
+struct PickerTitle : Text {
+    bool wrap=false,long_words=false;
+    void set_wrap_text(bool value){wrap=value;}
+    void set_wrap_long_words(bool value){long_words=value;}
+};
 struct Menu {
     bool alive=true;
     struct {
+        shared_ptr<PickerTitle> title=make_shared<PickerTitle>();
         shared_ptr<Box> vbox=make_shared<Box>(Widget::VERT);
         shared_ptr<Popup> popup=make_shared<Popup>(vbox);
     } m_ui;
     vector<MenuEntry*> entries;
-    Menu(int flags,const string&,int key){assert(flags==(MF_SINGLESELECT|MF_ARROWS_SELECT)&&key==KMC_CONFIRM);}
+    Menu(int flags,const string&tag,int key){assert(flags==(MF_SINGLESELECT|MF_ARROWS_SELECT)&&key==KMC_CONFIRM);menu_tags.push_back(tag);}
     ~Menu(){for(auto e:entries)delete e;}
     void set_title(string s){titles.push_back(s);}
     void set_more(string){}
@@ -78,6 +101,7 @@ struct Menu {
         }
     }
 };
+''' + r'''
 struct input_history {
     list<string> history={"first","second","=wand"};
     list<string>::iterator pos=history.end();
@@ -145,7 +169,7 @@ struct StashTracker {
     }
     void search_stashes(string);
 } tracker;
-''' + limit + "\n" + touch + loop + r'''
+''' + limit + "\n" + touch + "\n" + picker + "\n" + wrapper + "\n" + loop.replace(wrapper, "") + r'''
 void check(bool ok,const char* desc){++checks;if(!ok){fprintf(stderr,"FAIL %s\n",desc);++failures;}}
 void run(deque<string> input,string term=""){
     titles.clear();options.clear();script=input;shown.clear();full.clear();notice.clear();
@@ -159,6 +183,11 @@ stash_search_result result(string name,string loc,int type,int id){
     r.match_type=type?MATCH_ITEM:MATCH_FEATURE;r.token=id;return r;
 }
 int main(){
+    script={"direct"};
+    check(revival_touch_pick("Direct picker",{"one","direct"},"test-picker")==1,
+          "shared helper returns selected label index");
+    check(menu_tags.back()=="test-picker","shared helper forwards menu tag");
+    script.clear();menu_tags.clear();ui::current.reset();
     lastsearch="=wand";
     known={result("=scroll/.*","D:1",1,1),result("axe","Orc:2",2,2),result("altar","D:1",0,3)};
     pack={result("wand","D:1",2,4)};pack.front().in_inventory=true;

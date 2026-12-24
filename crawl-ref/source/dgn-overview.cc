@@ -38,6 +38,10 @@
 #include "unicode.h"
 #include "zot.h"
 
+#if defined(REVIVAL_IOS) && defined(USE_TILE_LOCAL)
+#include "revival-touch-picker.h"
+#endif
+
 enum annotation_menu_commands
 {
     // Annotate one level up
@@ -1180,6 +1184,28 @@ static int _prompt_annotate_branch(level_id lid)
         if (is_known_branch_id(it->id))
             brs.push_back(it->id);
 
+#if defined(REVIVAL_IOS) && defined(USE_TILE_LOCAL)
+    vector<string> levels = { "Here (" + lid.describe(false, true) + ")",
+                              "Level above", "Level below" };
+    for (const auto br : brs)
+        levels.emplace_back(branches[br].longname);
+    levels.push_back("Annotation help");
+    while (!crawl_state.seen_hups)
+    {
+        const int row = revival_touch_pick("Annotate which level?", levels, "note-branch");
+        if (row < 0)
+            return ID_CANCEL;
+        if (row < 3)
+        {
+            const int nearby[] = { ID_HERE, ID_UP, ID_DOWN };
+            return nearby[row];
+        }
+        if (row - 3 < static_cast<int>(brs.size()))
+            return brs[row - 3];
+        show_annotate_help();
+    }
+    return ID_CANCEL;
+#else
     mprf(MSGCH_PROMPT, "Annotate which branch? (. - %s, ? - help, ! - show branch list)",
         lid.describe(false, true).c_str());
 
@@ -1220,6 +1246,7 @@ static int _prompt_annotate_branch(level_id lid)
             return ID_CANCEL;
         }
     }
+#endif
 }
 
 void do_annotate()
@@ -1263,10 +1290,20 @@ void do_annotate()
         depth = 1;
     else
     {
+#if defined(REVIVAL_IOS) && defined(USE_TILE_LOCAL)
+        vector<string> floors;
+        for (int i = 1; i <= max_depth; ++i)
+            floors.push_back(level_id(branch_type(branch), i).describe());
+        const int row = revival_touch_pick("Choose a floor", floors, "note-depth");
+        if (row < 0)
+            return;
+        depth = row + 1;
+#else
         clear_messages();
         const string prompt = make_stringf ("What level of %s? ",
                     branches[branch].longname);
         depth = prompt_for_int(prompt.c_str(), true);
+#endif
     }
     if (depth > 0 && depth <= max_depth)
     {
@@ -1278,9 +1315,100 @@ void do_annotate()
     }
 }
 
+#if defined(REVIVAL_IOS) && defined(USE_TILE_LOCAL)
+// Always start from the full, unformatted annotation. Existing notes can
+// include game-generated text and can exceed the keyboard editor's capacity.
+static bool _touch_annotation(level_id li, const string &old, string &draft)
+{
+    const auto parent = ui::top_layout();
+    const string place = li.describe();
+    const bool warned = old.find('!') != string::npos;
+    char buf[77] = {};
+    const size_t limit = sizeof(buf) - 1;
+    enum edit { warn, unmark, append, custom, clear };
+    vector<string> labels;
+    vector<edit> operations;
+    auto add = [&](edit op, const string &label) {
+        labels.push_back(label);
+        operations.push_back(op);
+    };
+    if (warned)
+        add(unmark, "Remove all ! marks");
+    else if (old.size() < limit)
+        add(warn, "Add warning (!)");
+    const string prefix = old.empty() ? "" : old + ", ";
+    if (prefix.size() + 4 <= limit)
+        add(append, "Add a note");
+    if (old.size() <= limit)
+        add(custom, "Edit text");
+    if (!old.empty())
+        add(clear, "Clear note");
+    const int row = revival_touch_pick(place + (old.empty() ? "" : ": " + old),
+                                       labels, "level-note");
+    if (row < 0)
+        return false;
+
+    draft = old;
+    switch (operations[row])
+    {
+    case warn:
+        draft += '!';
+        break;
+    case unmark:
+        draft.erase(std::remove(draft.begin(), draft.end(), '!'), draft.end());
+        break;
+    case append:
+        {
+            vector<string> phrases;
+            for (const string phrase : { "Danger!", "Return later", "Stash",
+                                         "Shop", "Altar", "Portal", "Explore later" })
+                if (prefix.size() + phrase.size() <= limit)
+                    phrases.push_back(phrase);
+            const int index = revival_touch_pick("Add to " + place, phrases, "note-phrase");
+            if (index < 0)
+                return false;
+            draft = prefix + phrases[index];
+        }
+        break;
+    case custom:
+        {
+            const string prompt = "New annotation for " + place
+                                  + " (include '!' for warning): ";
+            if (msgwin_get_line_autohist(prompt, buf, sizeof(buf), old))
+                return false;
+            draft = buf;
+        }
+        break;
+    case clear:
+        draft.clear();
+        break;
+    }
+
+    if (draft == old || crawl_state.seen_hups || parent != ui::top_layout())
+        return false;
+    // The preview is plain text. An exclamation mark anywhere is meaningful
+    // to the stock stair check, even in the middle of a longer note.
+    const bool loses_warning = warned && draft.find('!') == string::npos;
+    string confirm = draft.empty() ? "Clear note" : "Save note";
+    if (loses_warning)
+        confirm += " and remove warning";
+    const string preview = draft.empty() ? place + ": clear " + old : place + ": " + draft;
+    return revival_touch_pick(preview, {confirm}, "note-confirm") == 0
+           && !crawl_state.seen_hups && parent == ui::top_layout()
+           && get_level_annotation(li, true, true) == old;
+}
+#endif
+
 void annotate_level(level_id li)
 {
     const string old = get_level_annotation(li, true, true);
+#if defined(REVIVAL_IOS) && defined(USE_TILE_LOCAL)
+    string draft;
+    if (!_touch_annotation(li, old, draft))
+        canned_msg(MSG_OK);
+    else if (!draft.empty())
+        level_annotations[li] = draft;
+#else
     if (!old.empty())
     {
         mprf(MSGCH_PROMPT, "Current level annotation: <lightgrey>%s</lightgrey>",
@@ -1297,6 +1425,7 @@ void annotate_level(level_id li)
         canned_msg(MSG_OK);
     else if (*buf)
         level_annotations[li] = string(buf);
+#endif
     else
     {
         mpr("Cleared annotation.");

@@ -155,12 +155,15 @@ int main(){
     test(more,{"Travel exclusions","Cycle exclusion"},CMD_MAP_EXCLUDE_AREA);
     persistent=false;
     test(more,{"Travel exclusions","!Cycle exclusion"},CMD_NO_CMD);
+    test(more,{"Map tools","!Annotate level"},CMD_NO_CMD);
     persistent=true;
+    test(more,{"Map tools","Annotate level"},CMD_MAP_ANNOTATE_LEVEL);
+    test(more,{"Map tools","Zoom","Back","Annotate level"},CMD_MAP_ANNOTATE_LEVEL,false);
     test(more,{"Travel exclusions","Choose radius"},CMD_MAP_EXCLUDE_RADIUS);
     test(more,{"Travel exclusions","Clear exclusions...","Back","Back","Back to map"},CMD_NO_CMD);
     test(more,{"Travel exclusions","Clear exclusions...","Clear all exclusions"},CMD_MAP_CLEAR_EXCLUDES);
-    test(more,{"Map tools","Zoom in"},CMD_MAP_ZOOM_IN);
-    test(more,{"Map tools","Zoom out"},CMD_MAP_ZOOM_OUT);
+    test(more,{"Map tools","Zoom","Zoom in"},CMD_MAP_ZOOM_IN);
+    test(more,{"Map tools","Zoom","Zoom out"},CMD_MAP_ZOOM_OUT);
     test(more,{"Map tools","Map help"},CMD_MAP_HELP);
     test(more,{"Map tools","Map memory","Find unexplored area"},CMD_MAP_EXPLORE);
     test(more,{"Map tools","Map memory","!Find unexplored area"},CMD_NO_CMD,false);

@@ -904,7 +904,7 @@ public:
     {
         enum page { home = -1, find = -2, terrain = -3, items = -4,
                     levels = -5, exclude = -6, tools = -7, memory = -8,
-                    confirm_clear = -9, confirm_forget = -10 };
+                    confirm_clear = -9, confirm_forget = -10, zoom = -11 };
         const page root = finding ? find : home;
         page current = root;
         while (map_accepts_input())
@@ -959,10 +959,16 @@ public:
                 add("Clear all exclusions", CMD_MAP_CLEAR_EXCLUDES);
                 break;
             case tools:
-                add("Zoom in", CMD_MAP_ZOOM_IN);
-                add("Zoom out", CMD_MAP_ZOOM_OUT);
+                add("Zoom", zoom);
+                if (is_map_persistent())
+                    add("Annotate level", CMD_MAP_ANNOTATE_LEVEL);
                 add("Map memory", memory);
                 add("Map help", CMD_MAP_HELP);
+                break;
+            case zoom:
+                parent = tools;
+                add("Zoom in", CMD_MAP_ZOOM_IN);
+                add("Zoom out", CMD_MAP_ZOOM_OUT);
                 break;
             case memory:
                 parent = tools;

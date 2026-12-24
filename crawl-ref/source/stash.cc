@@ -38,6 +38,7 @@
 #include "output.h"
 #include "prompt.h"
 #include "religion.h"
+#include "revival-touch-picker.h"
 #include "spl-book.h"
 #include "state.h"
 #include "stringutil.h"
@@ -1473,60 +1474,7 @@ enum class stash_browse { text, all, type, place, name };
 // Use real menu rows so a drag or a rotation cannot choose a different result.
 static int _stash_pick(const string &title, const vector<string> &labels)
 {
-    class Picker : public Menu
-    {
-    public:
-        Picker() : Menu(MF_SINGLESELECT | MF_ARROWS_SELECT, "stash-picker",
-                        KMC_CONFIRM) {}
-
-        void add_footer(revival_touch_target_state &touch)
-        {
-            auto footer = make_shared<ui::Box>(ui::Widget::HORZ);
-            auto add = [&](const string &label, command_type cmd) {
-                footer->add_child(touch.add(label, [this, &touch, cmd]() {
-                    if (alive && !crawl_state.seen_hups && m_ui.popup
-                        && ui::top_layout() == m_ui.popup && !process_command(cmd))
-                    {
-                        *touch.done = true;
-                        alive = false;
-                    }
-                }));
-            };
-            add("Cancel", CMD_MENU_EXIT);
-            add("Up", CMD_MENU_PAGE_UP);
-            add("Down", CMD_MENU_PAGE_DOWN);
-            m_ui.vbox->add_child(footer);
-        }
-    };
-
-    if (crawl_state.seen_hups || labels.empty())
-        return -1;
-    const auto parent = ui::top_layout();
-    bool done = false;
-    revival_touch_target_state touch;
-    touch.done = &done;
-    Picker menu;
-    menu.set_title(title);
-    menu.set_more(string());
-    menu.add_entry(new MenuEntry("Cancel", MEL_ITEM, 1, CK_ESCAPE));
-    menu_letter key;
-    vector<MenuEntry *> rows;
-    for (const auto &label : labels)
-    {
-        auto row = new MenuEntry(label, MEL_ITEM, 1, int(key++));
-        menu.add_entry(row);
-        rows.push_back(row);
-    }
-    menu.set_hovered(0);
-    menu.add_footer(touch);
-    const auto selected = menu.show();
-    if (done || crawl_state.seen_hups || parent != ui::top_layout()
-        || selected.size() != 1)
-    {
-        return -1;
-    }
-    auto it = find(rows.begin(), rows.end(), selected.front());
-    return it == rows.end() ? -1 : static_cast<int>(it - rows.begin());
+    return revival_touch_pick(title, labels, "stash-picker");
 }
 
 // Keep the text reader and its history for custom patterns. Browse labels
