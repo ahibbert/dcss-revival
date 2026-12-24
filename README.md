@@ -31,8 +31,7 @@ carries their work to a new screen.
 ## Licence
 
 - Game code: GNU General Public License v2 or later, as upstream
-  (see `crawl-ref/source/LICENSE` and `crawl-ref/source/CREDITS.txt`,
-  preserved intact).
+  (see the [licence](LICENSE) and [upstream credits](crawl-ref/CREDITS.txt)).
 - Tiles and artwork: mostly CC0 / public domain, as upstream; per-tile
   provenance lives in the upstream `crawl/tiles` records.
 - This repository is the complete corresponding source for any binary
