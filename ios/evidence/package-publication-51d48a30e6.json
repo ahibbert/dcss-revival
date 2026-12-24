@@ -1,0 +1,36 @@
+{
+  "app_source": "51d48a30e6a7a1efa910ff4222cfb25fba00c5e9",
+  "test_base": "1db1c34ea812bd8820533660275bf8a706ad748d",
+  "platform": "macOS 27.3 arm64",
+  "command": "python3 -B ios/tests/terminal-package.py",
+  "inputs_sha256": {
+    "ios/tests/terminal-package.py": "a43703fc2f1400382536d2f007cb02487564e10db3da14bcb6800d8d436bac53",
+    "crawl-ref/source/package.cc": "c9625baa4cc96fe07657f4c4715e3691fff89566bc7d2c931717d773f1add742",
+    "crawl-ref/source/package.h": "bbcc16a1f01d43efac9c1f4c0a721cc18935a14427101f05e09674811f82cd9f",
+    "crawl-ref/source/end.cc": "f2ebb06e114ed642202f7426f10fcf29211d5263132a48692fded1484f50d3c0"
+  },
+  "log": "package-1db1c34ea8-22152.log",
+  "log_sha256": "1553e8f8c1f424d5cdc635c1707c7e690bd4d2de1c128bd63b4efd24dac9bf34",
+  "checks": [
+    "PASS publication abort old-one old-two",
+    "PASS publication kill old-one old-two",
+    "PASS publication ordinary-close new-one pre",
+    "PASS publication later-commit new-one pre",
+    "PASS publication before-header old-one old-two",
+    "PASS publication after-header new-one new-two",
+    "PASS publication explicit new-one new-two",
+    "PASS normal",
+    "PASS cleanup",
+    "PASS double",
+    "PASS interrupt",
+    "PASS unlinked",
+    "PASS late-cleanup",
+    "PASS replaced",
+    "PASS hardlink",
+    "PASS denied",
+    "PASS full"
+  ],
+  "fixture": "New private temporary directory on external development volume. A fresh process seeds and commits two inert records. The test replaces record one and throws while writing the prefix pre to record two. Independent processes inspect both logical records.",
+  "interpretation": "Abort and verified SIGKILL after unwinding recover the old pair. Normal destruction or an explicit later commit publishes new-one and pre. With complete payloads, exiting after the first fsync recovers the old pair, and after the header fsync the new pair. Positive and negative controls describe observed behavior, not an endorsement of partial commits.",
+  "limits": "Unchanged package.cc compiled with REVIVAL_IOS, zlib and host syscall adapters. The test supplies fsync at the two fdatasync barriers. Synthetic exception only. No interrupted header write, hardware power loss, complete game error handler, player saves, or iOS execution."
+}

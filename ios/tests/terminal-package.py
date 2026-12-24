@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """Exercise real DCSS package I/O only in a new, private temporary directory."""
 import hashlib
+import select
+import signal
 from pathlib import Path
 import subprocess
 import tempfile
@@ -53,7 +55,14 @@ void game_ended(game_exit why, const string&) {
 void fail(const char*, ...) { throw std::runtime_error("fail"); }
 void sysfail(const char*, ...) { throw std::runtime_error("system failure"); }
 void corrupted(const char*, ...) { throw std::runtime_error("corrupted package"); }
-int fdatasync(int fd) { return fsync(fd); }
+// Two synthetic records, no game serialization or player data.
+static int barrier_count, stop_at;
+int fdatasync(int fd) {
+    const int result = fsync(fd);
+    if (result == 0 && stop_at && ++barrier_count == stop_at)
+        _exit(70 + stop_at); // controlled process exit, not a power failure
+    return result;
+}
 int open_u(const char *s, int flags, mode_t mode) {
     assert(!strcmp(s, name));
     return open(s, flags, mode);
@@ -85,9 +94,68 @@ static void blocked(bool rw, bool empty = false) {
     catch (const Blocked&) { return; }
     throw std::runtime_error("finished checkpoint reopened");
 }
+static void replace_record(package &p, const char *key, const string &bytes) {
+    chunk_writer out(&p, key);
+    out.write(bytes.data(), bytes.size());
+}
+
+static string retrieve_record(package &p, const char *key) {
+    vector<char> bytes;
+    chunk_reader in(&p, key);
+    in.read_all(bytes);
+    return string(bytes.begin(), bytes.end());
+}
+
+static int check_publication(const string &mode) {
+    if (mode == "seed") {
+        assert(access(name, F_OK) != 0 && errno == ENOENT);
+        package p(name, true, true);
+        replace_record(p, "one", "old-one");
+        replace_record(p, "two", "old-two");
+        p.commit();
+        return 0;
+    }
+    if (mode == "inspect") {
+        package p(name, false);
+        assert(p.list_chunks().size() == 2);
+        auto one = retrieve_record(p, "one"), two = retrieve_record(p, "two");
+        assert(one.find('\0') == string::npos && two.find('\0') == string::npos);
+        printf("%s %s\n", one.c_str(), two.c_str());
+        return 0;
+    }
+    package p(name, true);
+    assert(retrieve_record(p, "one") == "old-one");
+    assert(retrieve_record(p, "two") == "old-two");
+    replace_record(p, "one", "new-one");
+    if (mode == "explicit" || mode == "before-header" || mode == "after-header") {
+        replace_record(p, "two", "new-two");
+        stop_at = mode == "before-header" ? 1 : mode == "after-header" ? 2 : 0;
+        p.commit();
+        _exit(0); // do not rely on the package destructor for this control
+    }
+    struct FixtureFailure {};
+    try {
+        chunk_writer out(&p, "two");
+        out.write("pre", 3);
+        throw FixtureFailure{};
+    }
+    catch (const FixtureFailure &) {
+        assert(retrieve_record(p, "two") == "pre");
+        if (mode == "abort") p.abort();
+        else if (mode == "kill") {
+            puts("ready");
+            fflush(stdout);
+            for (;;) pause();
+        }
+        else if (mode == "later-commit") p.commit();
+        else assert(mode == "ordinary-close");
+    }
+    return 0;
+}
 int main(int argc, char **argv) {
     assert(argc == 2);
     const string mode = argv[1];
+    if (mode.compare(0, 4, "pub-") == 0) return check_publication(mode.substr(4));
     if (mode == "create") {
         assert(access(name, F_OK) != 0 && errno == ENOENT);
         package p(name, true, true);
@@ -204,6 +272,49 @@ with tempfile.TemporaryDirectory(prefix="dcss-terminal-") as td:
         subprocess.run([str(exe), mode], cwd=root, timeout=10, check=True)
 
     path = root / "EndFixture.cs"
+    # Every check starts with a new committed pair and reads through a
+    # different OS process. Unpublished bytes need not vanish from the file.
+    def publication(mode, status=0):
+        result = subprocess.run([str(exe), "pub-" + mode], cwd=root, timeout=10,
+                                stdout=subprocess.PIPE, text=True)
+        assert result.returncode == status, (mode, result.returncode, status)
+        return result.stdout.strip()
+
+    def stop_after_failure():
+        # Signal only this fresh child after its writer has unwound and the
+        # package is still open. Never select a process by name or external PID.
+        with subprocess.Popen([str(exe), "pub-kill"], cwd=root, stdout=subprocess.PIPE,
+                              text=True) as child:
+            try:
+                assert select.select([child.stdout], [], [], 5)[0], "no child handshake"
+                assert child.stdout.readline() == "ready\n"
+                child.kill()
+                assert child.wait(timeout=5) == -signal.SIGKILL
+            finally:
+                if child.poll() is None:
+                    child.kill()
+                    child.wait(timeout=5)
+
+    for mode, code, expected in (
+        ("abort", 0, "old-one old-two"),
+        ("kill", 0, "old-one old-two"),
+        ("ordinary-close", 0, "new-one pre"),
+        ("later-commit", 0, "new-one pre"),
+        ("before-header", 71, "old-one old-two"),
+        ("after-header", 72, "new-one new-two"),
+        ("explicit", 0, "new-one new-two"),
+    ):
+        publication("seed")
+        assert publication("inspect") == "old-one old-two"
+        if mode == "kill":
+            stop_after_failure()
+        else:
+            publication(mode, code)
+        pair = publication("inspect")
+        assert pair == expected, (mode, expected, pair)
+        print("PASS publication", mode, pair)
+        path.unlink()
+
     run("create")
     run("read")
     snapshot = path.read_bytes()
