@@ -1281,7 +1281,9 @@ bool revival_publish_control_geometry(double aspect, double safe_bottom,
     // updates are covered by the same dirty state and the next layout pass.
     bool wants_geometry = s_revival_bag_open || s_revival_aiming;
 #ifdef REVIVAL_IOS
-    wants_geometry |= revival_aim::context().presented();
+    // A late native inset after rotation can also change the zoom cap
+    // with the bag closed. Coalesce it into the existing layout wake.
+    wants_geometry |= s_revival_bag_ui || revival_aim::context().presented();
 #endif
     return changed && wants_geometry
         && !s_revival_panels_dirty.exchange(true);
@@ -1521,6 +1523,27 @@ static int round_up_to_multiple(int a, int b)
     return m == 0 ? a : a + b-m;
 }
 
+#ifdef REVIVAL_IOS
+// The plane has an odd number of cells with the player in the middle.
+// Count only whole cells between the two screen edges: just dividing the
+// free height by six can leave half a row clipped at each edge.
+static int _revival_zoom_limit(int height, int top, int bottom, int minimum)
+{
+    top = max(0, top);
+    bottom = min(height, bottom);
+    for (int cell = (bottom - top) / 6; cell > minimum; --cell)
+    {
+        const int plane = round_up_to_multiple(height, 2 * cell) + cell;
+        const int offset = (plane - height) / 2;
+        const int first = (top + offset + cell - 1) / cell;
+        const int end = (bottom + offset) / cell;
+        if (end - first >= 6)
+            return cell;
+    }
+    return minimum;
+}
+#endif
+
 /**
  * Calculates and sets the layout of the main game screen, based on the
  * available screen estate (window or screensize) and options.
@@ -1567,6 +1590,9 @@ void TilesFramework::do_layout()
     ASSERT(scale > 0.0);
     m_region_tile->dx = static_cast<int>(Options.tile_cell_pixels * scale);
     m_region_tile->dy = static_cast<int>(Options.tile_cell_pixels * scale);
+#ifdef REVIVAL_IOS
+    m_region_tile->dx = m_region_tile->dy = max(1, m_region_tile->dy);
+#endif
     const revival_bag_layout::usable_area bag_geometry =
         _revival_capture_bag_geometry(m_windowsz.y, m_windowsz.x, m_windowsz.y);
     m_revival_layout_area = bag_geometry;
@@ -1749,6 +1775,20 @@ void TilesFramework::do_layout()
     msg_height = msg_height / m_region_msg->dy * m_region_msg->dy;
     message_y_divider = layout_height - msg_height;
 
+#ifdef REVIVAL_IOS
+    // Derive the drawing limit only after the message band and control
+    // insets are known. Never overwrite either zoom choice on relayout.
+    int visible_bottom = message_y_divider;
+    if (bag_geometry.matched && bag_geometry.bottom > revival_top)
+        visible_bottom = min(visible_bottom, bag_geometry.bottom - revival_top);
+    const int visible_top = message_overlay ? min_msg_h : 0;
+    const int minimum = max(1, Options.tile_cell_pixels / 5);
+    m_revival_zoom_limit = _revival_zoom_limit(message_y_divider, visible_top,
+                                              visible_bottom, minimum);
+    m_region_tile->dx = m_region_tile->dy = max(1, min(m_region_tile->dy,
+                                                       m_revival_zoom_limit));
+#endif
+
     // Expand dungeon region to cover partial tiles, then offset to keep player centred
     int tile_iw = m_stat_x_divider;
     int tile_ih = message_y_divider;
@@ -1904,6 +1944,35 @@ void TilesFramework::zoom_dungeon(bool in)
     fixedp<> &current_scale = m_map_mode_enabled ?  Options.tile_map_scale
                                                  :  Options.tile_viewport_scale;
     fixedp<> orig = current_scale;
+#ifdef REVIVAL_IOS
+    const int base = max(1, Options.tile_cell_pixels);
+    const int limit = m_revival_zoom_limit;
+    if (limit <= 0)
+        return;
+    // Round up to the first hundredth which renders the given cell.
+    const auto scale_for = [base](int pixels) {
+        return fixedp<>::from_scaled((pixels * 100 + base - 1) / base);
+    };
+    const int drawn = m_region_tile->dy;
+    if (in)
+    {
+        if (drawn >= limit)
+            return;
+        // Up to 1.0, stock layout fits the entire sight diameter. Skip
+        // steps that would draw exactly the same size on short screens.
+        const int height = m_revival_content_bottom - m_revival_dungeon_top;
+        if (orig <= 1.0 && drawn >= height / ENV_SHOW_DIAMETER)
+            current_scale = 1.1;
+        else
+            current_scale = min(max(1.1, scale_for(limit)), orig + ZOOM_INC);
+    }
+    else
+    {
+        // After a rotation the saved scale may exceed the visible one.
+        // The first explicit minus should shrink the tile immediately.
+        current_scale = max(0.2, min(orig, scale_for(drawn)) - ZOOM_INC);
+    }
+#else
     // max zoom relative to to tile size that keeps LOS in view
     // REVIVAL (iOS phone): the LOS-fit cap makes zoom-in impossible on
     // short phone screens (a 440pt window caps the scale at ~0.8), so
@@ -1916,10 +1985,18 @@ void TilesFramework::zoom_dungeon(bool in)
                                                       : row_floor_zoom;
     current_scale = min(ceil(max_zoom*10)/10, max(0.2,
                     current_scale + (in ? ZOOM_INC : -ZOOM_INC)));
+#endif
     do_layout(); // recalculate the viewport setup
     redraw_screen(false);
     if (current_scale != orig)
-        mprf(MSGCH_PROMPT, "Zooming to %.2f", (float) current_scale);
+    {
+#ifdef REVIVAL_IOS
+        const float shown = static_cast<float>(m_region_tile->dy) / base;
+#else
+        const float shown = static_cast<float>(current_scale);
+#endif
+        mprf(MSGCH_PROMPT, "Zooming to %.2f", shown);
+    }
     update_screen();
 #endif
 }
