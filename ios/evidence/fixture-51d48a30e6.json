@@ -1,0 +1,71 @@
+{
+  "manifest": {
+    "schema": 1,
+    "run_id": "2d83f8b3-dda2-4eba-a5a4-fa428bc3abba",
+    "fixture_id": "d6be6cda-9716-47e6-914e-87719d4ebce9",
+    "bundle_id": "com.pebblerocket.dcssrevival.uitests",
+    "files": {
+      "saves/QA-A.sentinel": "47e5900322e1df2131e93fd88ff0361d4cf47114d4b468e3d90878ff80611828",
+      "saves/QA-B.sentinel": "6dd4a9a4462f970f927efdfd3973480ce7f000e0be18f21f31ba732d62b5c5b8",
+      "settings/test-options.txt": "b885fe49dbce4a89fc20cfef68b7925fb87cb0ee88b2d33b645d9f180733f08a"
+    }
+  },
+  "operations": [
+    {
+      "build": "51d48a30e6a7a1efa910ff4222cfb25fba00c5e9",
+      "bundle_id": "com.pebblerocket.dcssrevival.uitests",
+      "executable_sha256": "f4bb675377b123be5ba9822376438538682515f58f05d03cfd43843d40c0d682",
+      "file_count": 3,
+      "fixture_id": "d6be6cda-9716-47e6-914e-87719d4ebce9",
+      "manifest_sha256": "ae442e81cf6029d449ada62b5562cd1fd8fba47cc2ea23557b68f2c3b479e4e8",
+      "operation": "stage",
+      "run_id": "2d83f8b3-dda2-4eba-a5a4-fa428bc3abba",
+      "scope": "offline disposable bytes only",
+      "verified": true
+    },
+    {
+      "build": "51d48a30e6a7a1efa910ff4222cfb25fba00c5e9",
+      "bundle_id": "com.pebblerocket.dcssrevival.uitests",
+      "executable_sha256": "f4bb675377b123be5ba9822376438538682515f58f05d03cfd43843d40c0d682",
+      "file_count": 3,
+      "fixture_id": "d6be6cda-9716-47e6-914e-87719d4ebce9",
+      "manifest_sha256": "ae442e81cf6029d449ada62b5562cd1fd8fba47cc2ea23557b68f2c3b479e4e8",
+      "operation": "restore",
+      "run_id": "2d83f8b3-dda2-4eba-a5a4-fa428bc3abba",
+      "scope": "offline disposable bytes only",
+      "verified": true
+    },
+    {
+      "build": "51d48a30e6a7a1efa910ff4222cfb25fba00c5e9",
+      "bundle_id": "com.pebblerocket.dcssrevival.uitests",
+      "executable_sha256": "f4bb675377b123be5ba9822376438538682515f58f05d03cfd43843d40c0d682",
+      "file_count": 3,
+      "fixture_id": "d6be6cda-9716-47e6-914e-87719d4ebce9",
+      "manifest_sha256": "ae442e81cf6029d449ada62b5562cd1fd8fba47cc2ea23557b68f2c3b479e4e8",
+      "operation": "verify-start",
+      "run_id": "2d83f8b3-dda2-4eba-a5a4-fa428bc3abba",
+      "scope": "offline disposable bytes only",
+      "verified": true
+    },
+    {
+      "build": "51d48a30e6a7a1efa910ff4222cfb25fba00c5e9",
+      "bundle_id": "com.pebblerocket.dcssrevival.uitests",
+      "executable_sha256": "f4bb675377b123be5ba9822376438538682515f58f05d03cfd43843d40c0d682",
+      "file_count": 3,
+      "fixture_id": "d6be6cda-9716-47e6-914e-87719d4ebce9",
+      "manifest_sha256": "ae442e81cf6029d449ada62b5562cd1fd8fba47cc2ea23557b68f2c3b479e4e8",
+      "operation": "verify",
+      "run_id": "2d83f8b3-dda2-4eba-a5a4-fa428bc3abba",
+      "scope": "offline disposable bytes only",
+      "verified": true
+    }
+  ],
+  "independent_files": true,
+  "changed_working_copy": true,
+  "scope": "Generated sentinels on the external SSD. No game, live container or playable saves accessed.",
+  "modified_working_copy_refused": true,
+  "helper_sha256": "f6d13237b39a98e0fb669bb01dbaf491f61a523f60bbac29007cd2591c1b7c4e",
+  "test_sha256": "a916379ef21a6c255fc439790e1d66820193c248c1774a343651a04bc7c42b57",
+  "command": "python3 -B ios/tests/fixture-isolation.py",
+  "tests": "PASS 20 offline fixture, bundle identity and independent restore tests"
+}

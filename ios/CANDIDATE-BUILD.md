@@ -22,7 +22,7 @@ DCSS_SDK=iphoneos JOBS=4 bash ios/build-game-ios.sh
 
 Use one build at a time. The scripts verify the iOS 17 deployment target and platform of each archive member. Keep build-sim and dist-sim for simulator packages. Device products are in build-ios and dist. Each build retains its own symbols directory, compiler logs and UUID evidence. Compare the app's executable and matching dSYM UUIDs before any handoff. Preserve previous packages and symbols.
 
-Only the simulator package may use com.pebblerocket.dcssrevival.uitests. Check its full platform array, bundled notices, privacy manifest, fixture backup and byte-verified restore before a disposable test. Never point test drives at an existing player installation. Neither command signs, installs or uploads a build.
+Only the simulator package may use com.pebblerocket.dcssrevival.uitests. Check its full platform array, bundled notices, privacy manifest, fixture backup and byte-verified restore before a disposable test. Never point test drives at an existing player installation. Neither command signs, installs or uploads a build. For offline staging, independent restore and working-copy verification, follow the [disposable fixture instructions](fixtures/README.md). A successful rehearsal leaves live container identity and playable-state checks outstanding.
 
 ## Release checks still required
 
