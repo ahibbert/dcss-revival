@@ -1,0 +1,367 @@
+{
+  "source": "c6101c689705b5d33d23bbe872b4bb7f40bed1a0",
+  "host": "27.3",
+  "architecture": "arm64",
+  "compiler": "Apple clang version 21.0.0 (clang-2100.5.3.3)",
+  "app_launched": false,
+  "hardware_acceptance": false,
+  "scope": "Host tests. Game handlers run with test doubles. Terminal package I/O uses the production package code, a new disposable fixture and injected storage errors. Logs are retained at ../proof/canonical-v1/.",
+  "suites": {
+    "bag-persistence-regression": {
+      "command": "python3 -B ios/tests/bag-persistence-regression.py",
+      "script_sha256": "94306b207e7c33c709c7001d69e4398a4ce7805981d44f2330ab9bcfb6ef4a7c",
+      "log": "c6101c6897-bag-persistence-regression.py.log",
+      "log_sha256": "d5213d66d4fcc039463568b3902205c8253a5a2ca32195254ea0b8ae462f938b",
+      "completed": "2026-12-24T21:27:09+11:00",
+      "passed": true,
+      "results": [
+        "PASS ordinary consecutive item actions: keys=811,812 open=1,1",
+        "PASS compact sheet consecutive item actions: keys=821,822 open=1,1",
+        "PASS ordinary tab switch: key=0",
+        "PASS sheet paging and tab switch: offset=1 tab=1 key=0 open=1",
+        "PASS ordinary modal mode=1 button=1: key=-9992 expected=-9992 region_calls=0",
+        "PASS ordinary modal mode=1 button=3: key=-9998 expected=-9998 region_calls=0",
+        "PASS ordinary modal mode=2 button=1: key=-9992 expected=-9992 region_calls=0",
+        "PASS ordinary modal mode=2 button=3: key=-9998 expected=-9998 region_calls=0",
+        "PASS ordinary modal mode=3 button=1: key=-9992 expected=-9992 region_calls=0",
+        "PASS ordinary modal mode=3 button=3: key=-9998 expected=-9998 region_calls=0",
+        "PASS sheet modal mode=1 button=1: key=-9992 expected=-9992 region_calls=0",
+        "PASS sheet modal mode=1 button=3: key=-9998 expected=-9998 region_calls=0",
+        "PASS sheet modal mode=2 button=1: key=-9992 expected=-9992 region_calls=0",
+        "PASS sheet modal mode=2 button=3: key=-9998 expected=-9998 region_calls=0",
+        "PASS sheet modal mode=3 button=1: key=-9992 expected=-9992 region_calls=0",
+        "PASS sheet modal mode=3 button=3: key=-9998 expected=-9998 region_calls=0",
+        "PASS dungeon deliberate close: key=0 closed=1",
+        "PASS sheet Close deliberate close: key=0 closed=1",
+        "RESULT failures=0",
+        "PASS bag persistence mouse regression"
+      ]
+    },
+    "confirmation-rows": {
+      "command": "python3 -B ios/tests/confirmation-rows.py",
+      "script_sha256": "1501f13148d74d79bd7f69d58467d9b726fc0f3f6eb77cd6672645337d73518e",
+      "log": "c6101c6897-confirmation-rows.py.log",
+      "log_sha256": "92d57342a1b19009277ba921f991269f0f540df23193e15394ae478475d994f4",
+      "completed": "2026-12-24T21:27:10+11:00",
+      "passed": true,
+      "results": [
+        "PASS 44-unit rows, wrapping, every boundary and guarded release"
+      ]
+    },
+    "equipment-swap": {
+      "command": "python3 -B ios/tests/equipment-swap.py",
+      "script_sha256": "7f513609d862e4820a2ac4ffd46df1cf091c6cfb1374a20bc3784fadf1401424",
+      "log": "c6101c6897-equipment-swap.py.log",
+      "log_sha256": "52791d40ba5bde91d85927dd680f9d0cbc01ba85a7b05986dccd8767c225565c",
+      "completed": "2026-12-24T21:27:11+11:00",
+      "passed": true,
+      "results": [
+        "ordinary",
+        "12/12 passed",
+        "ios",
+        "PASS guarded equipment footer cancellation and paging",
+        "12/12 passed"
+      ]
+    },
+    "full-word-confirmation": {
+      "command": "python3 -B ios/tests/full-word-confirmation.py",
+      "script_sha256": "c4ba4d0896b5c446b4cfa34d20bfc572c098149c7c94139b9ea1f7ca746fbd76",
+      "log": "c6101c6897-full-word-confirmation.py.log",
+      "log_sha256": "33bc1e7da14d192ed7fd9a98abab0033fad6f67739cd46aaee14a681d18cec91",
+      "completed": "2026-12-24T21:27:12+11:00",
+      "passed": true,
+      "results": [
+        "ordinary",
+        "12/12 passed",
+        "ios",
+        "116/116 passed"
+      ]
+    },
+    "keyboard-frame-regression": {
+      "command": "python3 -B ios/tests/keyboard-frame-regression.py",
+      "script_sha256": "5d6debe78d53e629d3da74c3ca27f35afe8c3edd4014abe2033fb55e9919d0fa",
+      "log": "c6101c6897-keyboard-frame-regression.py.log",
+      "log_sha256": "9bd26eea5e3309cbfdc9f3c214bb6093ee21d462ec4e26ebd81c102843cca4d5",
+      "completed": "2026-12-24T21:27:12+11:00",
+      "passed": true,
+      "results": [
+        "PASS keyboard frame geometry regression"
+      ]
+    },
+    "level-up-touch": {
+      "command": "python3 -B ios/tests/level-up-touch.py",
+      "script_sha256": "d1c13fa09c93feb5f749c32bc43af4eb1d79ded8c0bf7c044155c0a748b38792",
+      "log": "c6101c6897-level-up-touch.py.log",
+      "log_sha256": "8b1faba3e1495198bfa5cbdd70fda232d61b110939abad1aa9875f5d37116aa5",
+      "completed": "2026-12-24T21:27:13+11:00",
+      "passed": true,
+      "results": [
+        "ordinary",
+        "15/15 passed",
+        "ios",
+        "15/15 passed"
+      ]
+    },
+    "multi-items": {
+      "command": "python3 -B ios/tests/multi-items.py",
+      "script_sha256": "6db84b39283706e95eec1cf2bd2fd0e224427df3471bc9ac40fd6316009377b2",
+      "log": "c6101c6897-multi-items.py.log",
+      "log_sha256": "10af115c385c797e0b1581a57c0549f40d046770e2fcb5d8bccdcb35867eb113",
+      "completed": "2026-12-24T21:27:14+11:00",
+      "passed": true,
+      "results": [
+        "29/29 passed"
+      ]
+    },
+    "newgame-touch-regression": {
+      "command": "python3 -B ios/tests/newgame-touch-regression.py",
+      "script_sha256": "eecfcd63fbaccaf760f71b4160e753636d689aa60a84968efd008bd01187fc0b",
+      "log": "c6101c6897-newgame-touch-regression.py.log",
+      "log_sha256": "3492d88c8680dd10f491bc07867f61359f15a983e9ba63d730752ff8378e1636",
+      "completed": "2026-12-24T21:27:15+11:00",
+      "passed": true,
+      "results": [
+        "PASS drag off disarms, fresh press and release activate once",
+        "== ordinary ==",
+        "PASS keyboard y accepts",
+        "PASS keyboard Enter accepts",
+        "PASS keyboard n rerolls",
+        "PASS keyboard Tab rerolls",
+        "PASS keyboard ! rerolls",
+        "PASS keyboard # rerolls",
+        "PASS keyboard q aborts",
+        "PASS keyboard Escape aborts",
+        "PASS keyboard host hangup aborts",
+        "ordinary failures=0",
+        "== REVIVAL_IOS ==",
+        "PASS Enter chooses Play even when Back is focused",
+        "PASS Tab rerolls even when Play is focused",
+        "PASS Space cannot choose by hover",
+        "PASS touch Play confirms exactly one combination",
+        "PASS touch Reroll asks for another combination",
+        "PASS touch Back aborts",
+        "PASS outside click is unhandled before Reroll",
+        "PASS inherited release is ignored",
+        "PASS invalid mouse key is ignored",
+        "PASS hangup aborts without using an unset key",
+        "PASS three-column Play/Reroll/Back button IDs and labels",
+        "PASS unrelated key cannot accept",
+        "PASS secondary click still backs out",
+        "PASS keyboard y accepts",
+        "PASS keyboard Enter accepts",
+        "PASS keyboard n rerolls",
+        "PASS keyboard Tab rerolls",
+        "PASS keyboard ! rerolls",
+        "PASS keyboard # rerolls",
+        "PASS keyboard q aborts",
+        "PASS keyboard Escape aborts",
+        "PASS keyboard host hangup aborts",
+        "REVIVAL_IOS failures=0"
+      ]
+    },
+    "pad-release": {
+      "command": "python3 -B ios/tests/pad-release.py",
+      "script_sha256": "6128944f83394c714b00a61ebf3a64671902a6e872b50e303b99d523939bb133",
+      "log": "c6101c6897-pad-release.py.log",
+      "log_sha256": "0d539a332a31c395ba179dfc0a95c5b6b36fa1872b3d43281f8c9b4f846b4a54",
+      "completed": "2026-12-24T21:27:16+11:00",
+      "passed": true,
+      "results": [
+        "PASS pad release, timer ownership, cancellation, eligibility and keypad translation"
+      ]
+    },
+    "save-exit-dispatch": {
+      "command": "python3 -B ios/tests/save-exit-dispatch.py",
+      "script_sha256": "191c9fd8b6f0128709718d65b7eeb02e0bf3fe000b0e1a1e3493219bc2daa401",
+      "log": "c6101c6897-save-exit-dispatch.py.log",
+      "log_sha256": "dc21d30ad2cf69b593ee790a6352265aae3fe17e4e71746c63963468a772de69",
+      "completed": "2026-12-24T21:27:16+11:00",
+      "passed": true,
+      "results": [
+        "PASS system Save and Game Menu dispatch, modal guards, cancel and release"
+      ]
+    },
+    "self-target-confirmation": {
+      "command": "python3 -B ios/tests/self-target-confirmation.py",
+      "script_sha256": "ec2604887a082f4bae39d0b889128f1701ae23d2879ed2f66f4a3bbabeaf251a",
+      "log": "c6101c6897-self-target-confirmation.py.log",
+      "log_sha256": "bac93415f1c2080ac01d611ae16699aee2766709c0b321ebaa62e57a9e9e9198",
+      "completed": "2026-12-24T21:27:17+11:00",
+      "passed": true,
+      "results": [
+        "ordinary: 14/14 passed",
+        "REVIVAL_IOS: 14/14 passed"
+      ]
+    },
+    "shop-checkout": {
+      "command": "python3 -B ios/tests/shop-checkout.py",
+      "script_sha256": "432aad6f37c61e01c7109232c423f9c7d9b5272a6fded10b428a609f0a084827",
+      "log": "c6101c6897-shop-checkout.py.log",
+      "log_sha256": "5248998328df14acde7df4d0e871ddda9fee2cfb5399a9a9471842e596054e13",
+      "completed": "2026-12-24T21:27:18+11:00",
+      "passed": true,
+      "results": [
+        "24/24 passed"
+      ]
+    },
+    "single-stack": {
+      "command": "python3 -B ios/tests/single-stack.py",
+      "script_sha256": "5801c90f02375b7dd3306b20cc18ade4d28a7f843d5c49c95c577d5738ba11f9",
+      "log": "c6101c6897-single-stack.py.log",
+      "log_sha256": "02bc46d294e17ac9d1045131216ad022a74c0ed324afefcb7c688c7da9e9d7cf",
+      "completed": "2026-12-24T21:27:19+11:00",
+      "passed": true,
+      "results": [
+        "ordinary",
+        "13/13 passed",
+        "ios",
+        "18/18 passed"
+      ]
+    },
+    "skill-target": {
+      "command": "python3 -B ios/tests/skill-target.py",
+      "script_sha256": "9b1dec2723951d531798bf38f4c1a7d2fad50990dfcddc27aaf46d4c3863ee99",
+      "log": "c6101c6897-skill-target.py.log",
+      "log_sha256": "e424006c94efab64cf966c8baf26a8fa86392a2c4632a01056c5bdf5017a90ce",
+      "completed": "2026-12-24T21:27:20+11:00",
+      "passed": true,
+      "results": [
+        "ordinary",
+        "2/2 passed",
+        "ios",
+        "284/284 passed"
+      ]
+    },
+    "startup-overlay-regression": {
+      "command": "python3 -B ios/tests/startup-overlay-regression.py",
+      "script_sha256": "55d2585bc0ca61ecca3c13b4b00ef85b53ae78e0f271b63ad3c777a7abb387e1",
+      "log": "c6101c6897-startup-overlay-regression.py.log",
+      "log_sha256": "fdec814e47b6776b7d2da014a8d2e7344fb72c658404f83a189bf98868652567",
+      "completed": "2026-12-24T21:27:20+11:00",
+      "passed": true,
+      "results": [
+        "PASS queued and direct overlay guards, SDL translation, normal timers and chooser wake"
+      ]
+    },
+    "startup-save-row-regression": {
+      "command": "python3 -B ios/tests/startup-save-row-regression.py",
+      "script_sha256": "3490cd12bdf419454d19554834ce7b2f6ceb0337ed083989e998469439650867",
+      "log": "c6101c6897-startup-save-row-regression.py.log",
+      "log_sha256": "166da2f7d72317c6a5e45e043a513dbeede09c760d56caca5bb82394a2b46636",
+      "completed": "2026-12-24T21:27:22+11:00",
+      "passed": true,
+      "results": [
+        "PASS production opt-in and FT split preserve full text across widths\\n== iphoneos: ui.cc ==",
+        "PASS startup save-row regression"
+      ]
+    },
+    "swipe-release": {
+      "command": "python3 -B ios/tests/swipe-release.py",
+      "script_sha256": "789aa36c735575b2a26e43258417429fbbf95679e9008513afe08b5bf1e2e5d1",
+      "log": "c6101c6897-swipe-release.py.log",
+      "log_sha256": "e6a0abed57bb3938c1ffbe6883932442dea3e7f52fea3763ed273af35922766b",
+      "completed": "2026-12-24T21:27:23+11:00",
+      "passed": true,
+      "results": [
+        "PASS 31 Swipe cases including eight directions, flicks, taps and interruptions"
+      ]
+    },
+    "target-buttons": {
+      "command": "python3 -B ios/tests/target-buttons.py",
+      "script_sha256": "f1df35e41d12d08c1182958f2dc8c38ad4668846c72f946f011d6dc95c52d971",
+      "log": "c6101c6897-target-buttons.py.log",
+      "log_sha256": "963811e2aa896b0e3c0412c48e4f8fe7d6786bc97c19237a1beaa482d3e8b361",
+      "completed": "2026-12-24T21:27:23+11:00",
+      "passed": true,
+      "results": [
+        "PASS 1483 native targeting checks on simulated windows and event queue"
+      ]
+    },
+    "target-chooser": {
+      "command": "python3 -B ios/tests/target-chooser.py",
+      "script_sha256": "eaa60d59951b16a6dbfb20e8dfdcefd092db36c7fc8a9cd8bb0fcac0b0886148",
+      "log": "c6101c6897-target-chooser.py.log",
+      "log_sha256": "1ffb6c226bd7e5975d7f62b93e0e454ba81caf24d67f07f813cef735f58d8b71",
+      "completed": "2026-12-24T21:27:23+11:00",
+      "passed": true,
+      "results": [
+        "PASS 312 target checks including cycle, cancel, warning refusal, behaviour and map taps"
+      ]
+    },
+    "target-map": {
+      "command": "python3 -B ios/tests/target-map.py",
+      "script_sha256": "11dcd919f62060d1ea5e2260695e2a7f0f437e7c77550824f9e339ca2fca47fd",
+      "log": "c6101c6897-target-map.py.log",
+      "log_sha256": "3f8d95d3f2a4fe65cddb7203644d5ff57a5ed89073f4718f7e50b24bc8183624",
+      "completed": "2026-12-24T21:27:24+11:00",
+      "passed": true,
+      "results": [
+        "PASS 39 target map and geometry checks"
+      ]
+    },
+    "terminal-outcomes": {
+      "command": "python3 -B ios/tests/terminal-outcomes.py",
+      "script_sha256": "7b3aa0d369b21cf78cb39cff13730e8e8d4a904b077df7e75d9f50768cb202c3",
+      "log": "c6101c6897-terminal-outcomes.py.log",
+      "log_sha256": "45614c0493772a1ad8e042c58869307d786e7a1ebb28abae4d59875582a0f781",
+      "completed": "2026-12-24T21:27:25+11:00",
+      "passed": true,
+      "results": [
+        "== ordinary ==",
+        "PASS ordinary final death: retired=0 terminal=2 retire_at=-1 first_terminal=1 checkpoint=0 pending=0",
+        "PASS ordinary winning with orb: retired=0 terminal=3 retire_at=-1 first_terminal=1 checkpoint=0 pending=0",
+        "PASS ordinary leaving without orb: retired=0 terminal=3 retire_at=-1 first_terminal=1 checkpoint=0 pending=0",
+        "PASS ordinary confirmed quit with lives: retired=0 terminal=2 retire_at=-1 first_terminal=1 checkpoint=0 pending=0",
+        "PASS ordinary tutorial death: retired=0 terminal=2 retire_at=-1 first_terminal=1 checkpoint=0 pending=0",
+        "PASS ordinary spare life: retired=0 terminal=1 retire_at=-1 first_terminal=1 checkpoint=1 pending=1",
+        "PASS ordinary Xom rescue: retired=0 terminal=0 retire_at=-1 first_terminal=-1 checkpoint=0 pending=0",
+        "PASS ordinary wizard refusal: retired=0 terminal=1 retire_at=-1 first_terminal=1 checkpoint=0 pending=0",
+        "PASS ordinary death disabled: retired=0 terminal=0 retire_at=-1 first_terminal=-1 checkpoint=0 pending=0",
+        "RESULT failures=0",
+        "== REVIVAL_IOS ==",
+        "PASS iOS final death: retired=1 terminal=2 retire_at=1 first_terminal=2 checkpoint=0 pending=0",
+        "PASS iOS winning with orb: retired=1 terminal=3 retire_at=1 first_terminal=2 checkpoint=0 pending=0",
+        "PASS iOS leaving without orb: retired=1 terminal=3 retire_at=1 first_terminal=2 checkpoint=0 pending=0",
+        "PASS iOS confirmed quit with lives: retired=1 terminal=2 retire_at=1 first_terminal=2 checkpoint=0 pending=0",
+        "PASS iOS tutorial death: retired=1 terminal=2 retire_at=1 first_terminal=2 checkpoint=0 pending=0",
+        "PASS iOS spare life: retired=0 terminal=1 retire_at=-1 first_terminal=1 checkpoint=1 pending=1",
+        "PASS iOS Xom rescue: retired=0 terminal=0 retire_at=-1 first_terminal=-1 checkpoint=0 pending=0",
+        "PASS iOS wizard refusal: retired=0 terminal=1 retire_at=-1 first_terminal=1 checkpoint=0 pending=0",
+        "PASS iOS death disabled: retired=0 terminal=0 retire_at=-1 first_terminal=-1 checkpoint=0 pending=0",
+        "RESULT failures=0"
+      ]
+    },
+    "terminal-package": {
+      "command": "python3 -B ios/tests/terminal-package.py",
+      "script_sha256": "5020e25c7beb3aa876797b4acd19f9ffd92fbe4a06a994384ef8e97e6b5cc21e",
+      "log": "c6101c6897-terminal-package.py.log",
+      "log_sha256": "2b0bef9817945fff258fd4c2765c5471a7385554d883e9f21a377393a622683e",
+      "completed": "2026-12-24T21:27:26+11:00",
+      "passed": true,
+      "results": [
+        "PASS normal",
+        "PASS cleanup",
+        "PASS double",
+        "PASS interrupt",
+        "PASS unlinked",
+        "PASS late-cleanup",
+        "PASS replaced",
+        "PASS hardlink",
+        "PASS denied",
+        "PASS full"
+      ]
+    },
+    "window-redraw-regression": {
+      "command": "python3 -B ios/tests/window-redraw-regression.py",
+      "script_sha256": "4fd542f86ba7f5926cdd303ca569e220bc8fecc3b1244d65364bfa19df59ed78",
+      "log": "c6101c6897-window-redraw-regression.py.log",
+      "log_sha256": "ed7805ab82b2edbb4d5c82fc95951f8ab016a2deb19690dba2f5fb460d3c8637",
+      "completed": "2026-12-24T21:27:26+11:00",
+      "passed": true,
+      "results": [
+        "PASS window readiness, filtered/failed redraws, rotation, suspend and rebind"
+      ]
+    }
+  },
+  "display_double_sha256": "491e4258cf232ac9c46d70d4889bfd8694330f61c88258e6069f270db5528af7"
+}
