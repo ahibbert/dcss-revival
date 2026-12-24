@@ -51,6 +51,7 @@
 #include "viewmap.h"
 
 #if defined(REVIVAL_IOS) && defined(USE_TILE_LOCAL)
+#include <set>
 #include "revival-touch-target.h"
 #endif
 
@@ -1466,6 +1467,165 @@ static vector<stash_search_result> _stash_filter_duplicates(vector<stash_search_
     return out;
 }
 
+#if defined(REVIVAL_IOS) && defined(USE_TILE_LOCAL)
+enum class stash_browse { text, all, type, place, name };
+
+// Use real menu rows so a drag or a rotation cannot choose a different result.
+static int _stash_pick(const string &title, const vector<string> &labels)
+{
+    class Picker : public Menu
+    {
+    public:
+        Picker() : Menu(MF_SINGLESELECT | MF_ARROWS_SELECT, "stash-picker",
+                        KMC_CONFIRM) {}
+
+        void add_footer(revival_touch_target_state &touch)
+        {
+            auto footer = make_shared<ui::Box>(ui::Widget::HORZ);
+            auto add = [&](const string &label, command_type cmd) {
+                footer->add_child(touch.add(label, [this, &touch, cmd]() {
+                    if (alive && !crawl_state.seen_hups && m_ui.popup
+                        && ui::top_layout() == m_ui.popup && !process_command(cmd))
+                    {
+                        *touch.done = true;
+                        alive = false;
+                    }
+                }));
+            };
+            add("Cancel", CMD_MENU_EXIT);
+            add("Up", CMD_MENU_PAGE_UP);
+            add("Down", CMD_MENU_PAGE_DOWN);
+            m_ui.vbox->add_child(footer);
+        }
+    };
+
+    if (crawl_state.seen_hups || labels.empty())
+        return -1;
+    const auto parent = ui::top_layout();
+    bool done = false;
+    revival_touch_target_state touch;
+    touch.done = &done;
+    Picker menu;
+    menu.set_title(title);
+    menu.set_more(string());
+    menu.add_entry(new MenuEntry("Cancel", MEL_ITEM, 1, CK_ESCAPE));
+    menu_letter key;
+    vector<MenuEntry *> rows;
+    for (const auto &label : labels)
+    {
+        auto row = new MenuEntry(label, MEL_ITEM, 1, int(key++));
+        menu.add_entry(row);
+        rows.push_back(row);
+    }
+    menu.set_hovered(0);
+    menu.add_footer(touch);
+    const auto selected = menu.show();
+    if (done || crawl_state.seen_hups || parent != ui::top_layout()
+        || selected.size() != 1)
+    {
+        return -1;
+    }
+    auto it = find(rows.begin(), rows.end(), selected.front());
+    return it == rows.end() ? -1 : static_cast<int>(it - rows.begin());
+}
+
+// Keep the text reader and its history for custom patterns. Browse labels
+// are display strings, never interpreted as regular expressions or commands.
+static bool _stash_touch_request(string &term, stash_browse &browse)
+{
+    vector<string> recent;
+    if (!lastsearch.empty())
+        recent.push_back(lastsearch);
+    search_history.go_end();
+    const string *first = nullptr;
+    while (const string *entry = search_history.prev())
+    {
+        if (first == entry)
+            break;
+        if (!first)
+            first = entry;
+        if (!entry->empty()
+            && find(recent.begin(), recent.end(), *entry) == recent.end())
+        {
+            recent.push_back(*entry);
+        }
+    }
+    search_history.go_end();
+    vector<string> labels = {"By item type", "By location", "This level",
+                             "All known places", "At waypoints"};
+    if (!recent.empty())
+        labels.push_back("Recent searches");
+    const int custom = labels.size();
+    labels.push_back("Text search");
+    labels.push_back("Search help");
+    while (!crawl_state.seen_hups)
+    {
+        const int choice = _stash_pick("Find items", labels);
+        if (choice < 0)
+            return false;
+        if (choice == custom)
+            return true;
+        if (choice == custom + 1)
+        {
+            show_stash_search_help();
+            redraw_screen();
+            update_screen();
+            continue;
+        }
+        if (choice == 5)
+        {
+            const int index = _stash_pick("Recent searches", recent);
+            if (index < 0)
+                return false;
+            term = recent[index];
+            return true;
+        }
+
+        browse = choice == 0 ? stash_browse::type
+               : choice == 1 ? stash_browse::place : stash_browse::all;
+        term = choice == 2 ? "." : choice == 4 ? "*" : "..";
+        return true;
+    }
+    return false;
+}
+
+static string _stash_group(const stash_search_result &res, stash_browse by)
+{
+    if (by == stash_browse::place)
+        return res.in_inventory ? "Inventory" : res.pos.id.describe();
+    if (by == stash_browse::name)
+        return res.match;
+    if (res.item.defined())
+    {
+        const string label = item_class_name(res.item.base_type);
+        return label.empty() ? "Other items" : label;
+    }
+    return res.match_type == MATCH_SHOP ? "Shops" : "Dungeon features";
+}
+
+static bool _stash_narrow(vector<stash_search_result> &results,
+                          stash_browse by, bool explicit_choice)
+{
+    set<string> groups;
+    for (const auto &res : results)
+        groups.insert(_stash_group(res, by));
+    if (!explicit_choice && groups.size() < 2)
+        return true;
+    const vector<string> labels(groups.begin(), groups.end());
+    const string title = by == stash_browse::type ? "Choose a type"
+                       : by == stash_browse::place ? "Choose a location"
+                                                   : "Choose a name";
+    const int index = _stash_pick(title, labels);
+    if (index < 0)
+        return false;
+    results.erase(remove_if(results.begin(), results.end(),
+        [&](const stash_search_result &res) {
+            return _stash_group(res, by) != labels[index];
+        }), results.end());
+    return true;
+}
+#endif
+
 void StashTracker::search_stashes(string search_term)
 {
     char buf[400];
@@ -1473,6 +1633,11 @@ void StashTracker::search_stashes(string search_term)
     update_corpses();
     update_identification();
 
+#if defined(REVIVAL_IOS) && defined(USE_TILE_LOCAL)
+    auto browse = stash_browse::text;
+    if (search_term.empty() && !_stash_touch_request(search_term, browse))
+        return;
+#endif
     if (search_term.empty())
     {
         stash_search_reader reader(buf, sizeof buf);
@@ -1547,7 +1712,10 @@ void StashTracker::search_stashes(string search_term)
         return ;
     }
 
-    lastsearch = csearch_literal;
+#if defined(REVIVAL_IOS) && defined(USE_TILE_LOCAL)
+    if (browse == stash_browse::text)
+#endif
+        lastsearch = csearch_literal;
 
     vector<stash_search_result> results;
     if (!curr_lev)
@@ -1562,9 +1730,72 @@ void StashTracker::search_stashes(string search_term)
         return;
     }
 
+#if defined(REVIVAL_IOS) && defined(USE_TILE_LOCAL)
+    if ((browse == stash_browse::type || browse == stash_browse::place)
+        && !_stash_narrow(results, browse, true))
+    {
+        return;
+    }
+#endif
+
     // The spam threshold works a lot better if we use the deduplicated size.
     vector<stash_search_result> dedup_results = _stash_filter_duplicates(results);
 
+#if defined(REVIVAL_IOS) && defined(USE_TILE_LOCAL)
+    if (browse != stash_browse::text)
+    {
+        // Narrow the same collection instead of running a second search.
+        // Only ask for another choice if the stock deduplicated limit requires it.
+        for (const auto by : {stash_browse::type, stash_browse::place,
+                              stash_browse::name})
+        {
+            if (dedup_results.size() <= SEARCH_SPAM_THRESHOLD)
+                break;
+            if (by == browse)
+                continue;
+            const size_t before = results.size();
+            if (!_stash_narrow(results, by, false))
+                return;
+            if (results.size() != before)
+                dedup_results = _stash_filter_duplicates(results);
+        }
+
+        // Identical visible names can still be distinct results on one floor.
+        // Keep collapsed piles with their representative when choosing a range.
+        if (dedup_results.size() > SEARCH_SPAM_THRESHOLD)
+        {
+            vector<string> ranges;
+            for (size_t i = 0; i < dedup_results.size(); i += SEARCH_SPAM_THRESHOLD)
+            {
+                const size_t end = min(i + SEARCH_SPAM_THRESHOLD, dedup_results.size());
+                ranges.push_back("Matches " + to_string(i + 1) + "-" + to_string(end));
+            }
+            const int selected = _stash_pick("Choose matches", ranges);
+            if (selected < 0)
+                return;
+            const size_t first = size_t(selected) * SEARCH_SPAM_THRESHOLD;
+            const size_t end = min(first + SEARCH_SPAM_THRESHOLD, dedup_results.size());
+            size_t skip = 0;
+            size_t count = 0;
+            for (size_t i = 0; i < end; ++i)
+            {
+                const auto &res = dedup_results[i];
+                const size_t n = 1 + (res.match_type == MATCH_ITEM
+                                     ? res.duplicate_piles : res.duplicates);
+                if (i < first)
+                    skip += n;
+                else
+                    count += n;
+            }
+            if (skip + count > results.size())
+                return;
+            results.erase(results.begin() + skip + count, results.end());
+            results.erase(results.begin(), results.begin() + skip);
+            dedup_results.erase(dedup_results.begin() + end, dedup_results.end());
+            dedup_results.erase(dedup_results.begin(), dedup_results.begin() + first);
+        }
+    }
+#endif
     if (dedup_results.size() > SEARCH_SPAM_THRESHOLD)
     {
         mprf(MSGCH_PLAIN, "Too many matches; use a more specific search.");
@@ -1846,8 +2077,17 @@ bool StashSearchMenu::process_key(int key)
 #if defined(REVIVAL_IOS) && defined(USE_TILE_LOCAL)
     // Menu::process_key normally exits on an empty list. Keep the choice
     // of action when the player subsequently reveals filtered results.
-    if (items.empty() && key == '!')
-        return cycle_mode(true);
+    if (items.empty())
+    {
+        if (key == '!')
+            return cycle_mode(true);
+        const auto cmd = get_command(key);
+        if (cmd == CMD_MENU_UP || cmd == CMD_MENU_DOWN
+            || cmd == CMD_MENU_PAGE_UP || cmd == CMD_MENU_PAGE_DOWN)
+        {
+            return true;
+        }
+    }
 #endif
     auto cur_action = menu_action;
     auto ret = Menu::process_key(key);

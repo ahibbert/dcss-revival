@@ -66,7 +66,7 @@ display = display.replace("string text;", "string text; void cprintf(string s){t
 program = display + r'''
 #include <cstdio>
 namespace ui { shared_ptr<Widget> current; shared_ptr<Widget> top_layout(){return current;} }
-enum { MF_SINGLESELECT=1, MF_ARROWS_SELECT=2, KMC_CONFIRM=3, MEL_ITEM=4,
+enum { CMD_MENU_UP=91,CMD_MENU_DOWN=92, MF_SINGLESELECT=1, MF_ARROWS_SELECT=2, KMC_CONFIRM=3, MEL_ITEM=4,
        CMD_MENU_PAGE_UP=5, CMD_MENU_PAGE_DOWN=6, CMD_MENU_EXIT=7, ACT_EXECUTE=1, ACT_EXAMINE=2 };
 static int selected_index=-1,shows;
 static string interruption;
@@ -115,6 +115,8 @@ struct StashSearchMenu:Menu {
     int refresh=0;
     void update_menu(){++refresh;}
     void set_more(string){}
+    int get_command(int key){return key==111?CMD_MENU_UP:key==112?CMD_MENU_DOWN:
+        key==113?CMD_MENU_PAGE_UP:key==114?CMD_MENU_PAGE_DOWN:CMD_MENU_EXIT;}
     bool cycle_mode(bool){menu_action=menu_action==ACT_EXECUTE?ACT_EXAMINE:ACT_EXECUTE;return true;}
     function<bool(const MenuEntry&)> on_single_selection;
     bool alive=true,touch_done=false,process_result=true;
@@ -166,6 +168,8 @@ int main(){
     check(empty.calc_title().text.find("More to show hidden")!=string::npos,"empty list gives a way out");
     selected_index=1;empty.tap();
     check(empty.alive&&empty.menu_action==ACT_EXAMINE,"empty menu retains mode controls");
+    for(int key:{111,112,113,114})
+        check(empty.process_key(key),"empty keyboard paging keeps the menu open");
     empty.tap("Up");empty.tap("Down");
     check(empty.commands.empty(),"empty menu does not page absent rows");
     selected_index=3;empty.tap();
