@@ -1,10 +1,13 @@
 # DCSS Revival
 
-- Codex thread `01a2a47e-5c6c-7c61-b09b-ad10163563d4`
+- Controlling Codex thread `01a2a99a-f980-7b11-80d2-44a0b64bd177` (current session, 25 Dec 2026)
+- Retired desktop Codex thread `01a2a47e-5c6c-7c61-b09b-ad10163563d4` (retired 25 Dec 2026: thread store remained locked by a live local writer after full ChatGPT restart; owner directed continuation in new sessions under Muse's control)
 - Working directory `/Volumes/Mac-Development/MacMini/dcss-revival/src` (Git root)
 - Branch `revival/0.35.0-ios`
 
-## Current revision · 25 Dec 2026, 01:26 AEDT
+## Current revision · 25 Dec 2026
+
+**Session migration.** Aydin's 25 Dec ruling retires desktop thread `01a2a47e-5c6c-7c61-b09b-ad10163563d4` after its thread store stayed locked by a live local writer despite a full ChatGPT restart. This session, `01a2a99a-f980-7b11-80d2-44a0b64bd177`, is now controlling. Continue in this canonical tree, preserving history and all existing gates.
 
 **Goal.** Deliver a polished, offline, touch-first DCSS 0.35.0 release candidate. Keep the original turns, information, confirmations, difficulty, permadeath and artwork. SWIPE stays the default. Keep TAP and PAD selectable. Every gameplay decision needs a touch path. Typing is optional for a custom name only.
 
@@ -22,6 +25,18 @@
 - Save and Exit exists in the bag’s System Commands tab and in Game Menu. `save-exit-dispatch.py` exercised the stock grid, command handler, menu entry and dispatch to `save_game(true)` with storage stubbed. Modal, cancel and release checks passed. On an isolated game check both layouts, no startup action from the release, and unchanged turn, location and inventory on reload.
 - If SDL filters or rejects an expose, the bridge now retries on the next ready reconciliation, without duplicating control attachment. `python3 -B ios/tests/window-redraw-regression.py` reproduced the startup and rotation losses on `df0d6177e0` and passed after the fix, including suspension and rebinding. The host runs actual Objective-C++ methods with simulated UIKit and SDL. Cold iPad launch and successful presentation still need observation.
 - `startup-overlay-regression.py` exercised queued and direct movement and Continue delivery with SDL translation and a timer spy. Only the normal timer ran, once. Four separate temporary guard omissions all failed the test. Reproduce the reported startup crash on the isolated app and keep symbolicated evidence if it recurs. Its cause remains unconfirmed.
+
+**25 Dec owner-approved regression verdicts.**
+
+- (a) Touch path for yes/no prompts: **already-covered-and-green** — `python3 -B ios/tests/self-target-confirmation.py`; ordinary 14/14 and iOS 14/14 passed.
+- (b) Save & Exit button: **already-covered-and-green** — `python3 -B ios/tests/save-exit-dispatch.py`; dispatch, modal guard, cancel and release passed.
+- (c) iPad first-launch redraw retry: **already-covered-and-green** — `python3 -B ios/tests/window-redraw-regression.py`; readiness, filtered/failed redraws, rotation, suspension and rebind passed.
+- (d) startup-menu overlay crash guard: **already-covered-and-green** — `python3 -B ios/tests/startup-overlay-regression.py`; queued/direct overlay guards, SDL translation, normal timer and chooser wake passed.
+- Protected modal guard `26a44e2fa1` and bag persistence `75db2e7256`: **already-covered-and-green** — `python3 -B ios/tests/bag-persistence-regression.py`; ordinary and compact layouts, modal modes, both mouse buttons, deliberate close and map round-trip passed with zero failures. `save-exit-dispatch.py` also passed its modal-guard checks.
+
+**25 Dec iPhone follow-on.** The owner made the iPhone available at 06:48 AEDT. No physical-device journey was run. The required byte-for-byte restore of an allowlisted disposable playable character could not be verified: the retained `ios/evidence/fixture-1721540e1f.json` covers three generated inert sentinels only, and no independently approved playable seed/manifest was identified in this checkout. Save-dependent journeys were therefore skipped. The repository's `ios/sign-and-install.sh` hardcodes the player bundle `com.pebblerocket.dcssrevival`, installs to both devices, and copies the player app-data container; it is not a safe route for the separate test bundle. `../dist-sim` is simulator-only and declares `com.pebblerocket.dcssrevival.uitests`. No signing or install was attempted.
+
+**Exact next device step.** Establish an independently approved disposable playable seed and a signed physical-device build/install route for `com.pebblerocket.dcssrevival.uitests`, then verify the byte-for-byte restore under that exact installed test identity before starting any save-dependent journey. Keep the player bundle and Spike, Bihu and Miakh untouched. After restore is verified, begin with the four bounded iPhone checks from the takeover brief; do not claim iPad acceptance.
 
 **Character creation and level-up.** At `991a2ea02f`, the random combination popup treated outside clicks as acceptance and offered no Reroll control. Back, Reroll and Play now require explicit choices. Attribute gain now uses guarded Strength, Intelligence and Dexterity rows after the existing Lua hook. The normal stat switch still applies the gain. Host regressions reproduced the keyboard gates and now pass, including interruption and uppercase handling. Independent review caught stale presses on drag-off, focused-button shortcut conflicts and a negative mouse key passed to character conversion. All three reproduced at `17244ca859` and passed after correction. The three changed translation units passed syntax checks against both Apple SDKs. Confirm layout, intentional presses and one level commitment on the isolated app.
 
