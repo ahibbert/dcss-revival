@@ -10,6 +10,7 @@
 #include "god-passive.h"
 #include "hints.h"
 #include "libutil.h"
+#include "menu.h"
 #include "macro.h"
 #include "message.h"
 #include "monster.h"
@@ -99,7 +100,7 @@ bool attribute_increase()
     mouse_control mc(MOUSE_MODE_PROMPT);
 
     bool tried_lua = false;
-    int keyin;
+    int keyin = CK_NO_KEY;
     while (true)
     {
         // Calling a user-defined lua function here to let players reply to
@@ -113,11 +114,47 @@ bool attribute_increase()
         }
         else
         {
+#ifdef REVIVAL_IOS
+            if (crawl_state.seen_hups)
+                return false;
+
+            Menu menu(MF_SINGLESELECT | MF_ARROWS_SELECT, "prompt", KMC_CONFIRM);
+            menu.set_title(make_stringf("Choose a stat to increase by %d", statgain));
+            menu.add_entry(new MenuEntry(
+                make_stringf("Strength (%d)", innate_stat(STAT_STR)),
+                MEL_ITEM, 1, 'S'));
+            menu.add_entry(new MenuEntry(
+                make_stringf("Intelligence (%d)", innate_stat(STAT_INT)),
+                MEL_ITEM, 1, 'I'));
+            menu.add_entry(new MenuEntry(
+                make_stringf("Dexterity (%d)", innate_stat(STAT_DEX)),
+                MEL_ITEM, 1, 'D'));
+            menu.f_keyfilter = [&keyin](int key) -> int {
+                const int upper = toupper_safe(key);
+                if (upper == 'S' || upper == 'I' || upper == 'D')
+                {
+                    keyin = key;
+                    return CK_ESCAPE;
+                }
+                if (key == CK_MOUSE_B1 || key == CK_ESCAPE)
+                {
+                    keyin = key;
+                    return key;
+                }
+                return CK_NO_KEY;
+            };
+            const vector<MenuEntry*> selected = menu.show();
+            if (crawl_state.seen_hups)
+                return false;
+            if (selected.size() == 1 && !selected.front()->hotkeys.empty())
+                keyin = selected.front()->hotkeys.front();
+#else
             while ((keyin = getchm()) == CK_REDRAW)
             {
                 redraw_screen();
                 update_screen();
             }
+#endif
         }
         tried_lua = true;
 

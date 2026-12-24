@@ -353,6 +353,11 @@ static void _choose_species_job(newgame_def& ng, newgame_def& ng_choice,
 
 // For completely random combinations (!, #, or Options.game.fully_random)
 // reroll characters until the player accepts one of them or quits.
+#ifdef REVIVAL_IOS
+static void _add_menu_sub_item(shared_ptr<OuterMenu>& menu, int x, int y,
+    const string& text, const string& description, char letter, int id);
+#endif
+
 static bool _reroll_random(newgame_def& ng)
 {
     string specs = chop_string(species::name(ng.species), 79, false);
@@ -379,13 +384,43 @@ static bool _reroll_random(newgame_def& ng)
 
     auto vbox = make_shared<Box>(Box::VERT);
     vbox->add_child(std::move(title_hbox));
+#ifdef REVIVAL_IOS
+    vbox->add_child(make_shared<Text>("Do you want to play this combination?"));
+    auto sub_items = make_shared<OuterMenu>(false, 3, 1);
+    vbox->add_child(sub_items);
+    _add_menu_sub_item(sub_items, 0, 0, "Back", "", CK_ESCAPE, CK_ESCAPE);
+    _add_menu_sub_item(sub_items, 1, 0, "Reroll", "", 'n', 'n');
+    _add_menu_sub_item(sub_items, 2, 0, "Play", "", 'y', 'y');
+#else
     vbox->add_child(make_shared<Text>("Do you want to play this combination? [Y/n/q]"));
+#endif
     auto popup = make_shared<ui::Popup>(std::move(vbox));
 
     bool done = false;
-    int c;
+    int c = CK_NO_KEY;
+#ifdef REVIVAL_IOS
+    sub_items->on_activate_event([&](const ActivateEvent& event) {
+        const auto button = static_pointer_cast<MenuButton>(event.target());
+        if (button->id == CK_ESCAPE || button->id == 'n' || button->id == 'y')
+        {
+            c = button->id;
+            done = true;
+        }
+        return true;
+    });
+#endif
     popup->on_keydown_event([&](const KeyEvent& ev) {
-        c = ev.key();
+        const int key = ev.key();
+#ifdef REVIVAL_IOS
+        if (key == CK_MOUSE_CLICK)
+            return false; // Ignore outside taps and inherited mouse releases.
+        if (key != 'y' && key != 'Y' && key != CK_ENTER
+            && key != 'n' && key != 'N' && key != '\t' && key != '!'
+            && key != '#' && key != 'q' && key != 'Q'
+            && key != CK_ESCAPE && key != CK_MOUSE_CMD)
+            return false;
+#endif
+        c = key;
         return done = true;
     });
 
@@ -400,7 +435,7 @@ static bool _reroll_random(newgame_def& ng)
 
     // XX mouse interface in local tiles for `y` -- right now right click does
     // `q` only
-    if (key_is_escape(c) || c == CK_MOUSE_CMD || toalower(c) == 'q' || crawl_state.seen_hups)
+    if (crawl_state.seen_hups || key_is_escape(c) || c == CK_MOUSE_CMD || toalower(c) == 'q')
         game_ended(game_exit::abort);
     return toalower(c) == 'n' || c == '\t' || c == '!' || c == '#';
 }
