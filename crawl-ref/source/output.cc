@@ -961,6 +961,20 @@ static void _print_stats_mp(int x, int y)
         else
             MP_Bar.vdraw(6, 26, you.magic_points, you.max_magic_points);
     }
+#ifdef REVIVAL_IOS
+    else if (you.max_magic_points == 0)
+    {
+        // A change such as Low Magic can remove the last point of MP
+        // without clearing the HUD. draw() skips a zero maximum.
+        MP_Bar.reset();
+        if (crawl_view.hudsz.x >= 19)
+        {
+            CGOTOXY(19, y, GOTO_STAT);
+            textcolour(HUD_VALUE_COLOUR);
+            clear_to_end_of_line();
+        }
+    }
+#endif
     else
 #endif
         MP_Bar.draw(19, y, you.magic_points, you.max_magic_points);
