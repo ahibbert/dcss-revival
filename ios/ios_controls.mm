@@ -58,6 +58,7 @@
 
 #import <Foundation/Foundation.h>
 #import <UIKit/UIKit.h>
+#include "RevivalControlsLayout.h"
 
 #include <SDL.h>
 #include "../crawl-ref/source/RevivalMore.h"
@@ -431,8 +432,6 @@ static inline void RevivalMovementOverlayVisibility(
 // REVIVAL (iOS portrait): bounds last observed by the sync timer.
 @property (nonatomic, assign) CGSize lastWindowSize;
 @property (nonatomic, strong) NSArray<UIView *> *clusterViews;
-@property (nonatomic, assign) CGFloat clusterBaseBottom;
-@property (nonatomic, assign) CGFloat clusterShift;
 @property (nonatomic, assign) UIWindow *hostWindow;
 @property (nonatomic, retain) NSArray<UIView *> *ownedViews;
 @property (nonatomic, retain) NSTimer *syncTimer;
@@ -445,13 +444,11 @@ static inline void RevivalMovementOverlayVisibility(
 - (void)invalidateMoreGesture;
 - (CGRect)visibleKeyboardRectForScreenFrame:(CGRect)screenFrame;
 - (void)updateKeyboardFrame:(CGRect)screenFrame;
-- (void)applyKeyboardAvoidance;
 - (void)publishControlGeometry;
 - (void)relayoutForWindowBounds;
 - (void)cancelMovementInput;
 - (void)attachToWindow:(UIWindow *)window;
 - (void)detachFromWindow;
-- (void)shiftClusterForKeyboardTop:(CGFloat)kbTop;
 - (void)toggleBag;
 - (void)toggleStats;
 - (BOOL)dungeonTapped; // folds any open panel; YES if one was open
@@ -461,6 +458,8 @@ static inline void RevivalMovementOverlayVisibility(
 
 - (void)refreshMoreControl
 {
+    const CGRect oldFrame = _moreButton.frame;
+    const BOOL oldHidden = _moreButton.hidden;
     const auto current = revival_more::context().snapshot();
     const CGRect bounds = _hostWindow.bounds;
     const UIEdgeInsets safe = _hostWindow.safeAreaInsets;
@@ -497,10 +496,18 @@ static inline void RevivalMovementOverlayVisibility(
     // Actual engine geometry excludes the full portrait stats band, side stats,
     // and messages even in overlay mode. No fixed-screen placement guesses.
     if (fits)
-        _moreButton.frame = CGRectMake(CGRectGetMinX(bounds) + frame.x,
+    {
+        const CGRect next = CGRectMake(CGRectGetMinX(bounds) + frame.x,
             CGRectGetMinY(bounds) + frame.y, frame.width, frame.height);
+        if (!CGRectEqualToRect(_moreButton.frame, next))
+            _moreButton.frame = next;
+    }
+    if (!CGRectEqualToRect(oldFrame, _moreButton.frame)
+        || oldHidden != _moreButton.hidden)
+        _moreButton.downToken = 0;
     if (visible)
         [_hostWindow bringSubviewToFront:_moreButton];
+    [self publishControlGeometry];
 }
 
 - (void)invalidateMoreGesture
@@ -514,8 +521,11 @@ static inline void RevivalMovementOverlayVisibility(
 {
     button.downToken = 0; // Interrupted/repeated downs cannot inherit an old token.
     const auto shown = button.shownToken;
+    const CGRect frame = button.frame;
+    const BOOL hidden = button.hidden;
     [self refreshMoreControl];
-    if (!button.hidden && button.enabled && button.window == _hostWindow
+    if (hidden == button.hidden && CGRectEqualToRect(frame, button.frame)
+        && !button.hidden && button.enabled && button.window == _hostWindow
         && shown == button.shownToken
         && revival_more::context().can_emit(button.shownToken))
         button.downToken = button.shownToken;
@@ -528,10 +538,10 @@ static inline void RevivalMovementOverlayVisibility(
 
 - (void)moreUp:(RevivalMoreButton *)button
 {
+    [self refreshMoreControl];
     const auto down = button.downToken;
     button.downToken = 0; // At most one event per deliberate activation.
     const auto shown = button.shownToken;
-    [self refreshMoreControl];
     if (!down || down != shown || button.hidden || !button.enabled
         || !revival_more::context().can_emit(down))
         return;
@@ -596,12 +606,8 @@ static inline void RevivalMovementOverlayVisibility(
 
     // Bottom-right cluster, right to left: [⚙] [🎒] [KB] [-] [+].
     // The MOVE: cycling button is gone — scheme lives in settings.
-    CGFloat y = H - 34 - 10;
-    CGFloat x = W - 10;
-
-    x -= 44;
     _gearButton = [RevivalControls clusterButton:@"⚙"];
-    _gearButton.frame = CGRectMake(x, y, 44, 34);
+    _gearButton.frame = CGRectZero;
     _gearButton.titleLabel.font = [UIFont systemFontOfSize:17];
     _gearButton.autoresizingMask = UIViewAutoresizingFlexibleLeftMargin
                                  | UIViewAutoresizingFlexibleTopMargin;
@@ -609,9 +615,8 @@ static inline void RevivalMovementOverlayVisibility(
           forControlEvents:UIControlEventTouchUpInside];
     [window addSubview:_gearButton];
 
-    x -= 6 + 44;
     _bagButton = [RevivalControls clusterButton:@"🎒"];
-    _bagButton.frame = CGRectMake(x, y, 44, 34);
+    _bagButton.frame = CGRectZero;
     _bagButton.titleLabel.font = [UIFont systemFontOfSize:17];
     _bagButton.autoresizingMask = UIViewAutoresizingFlexibleLeftMargin
                                 | UIViewAutoresizingFlexibleTopMargin;
@@ -619,27 +624,24 @@ static inline void RevivalMovementOverlayVisibility(
         forControlEvents:UIControlEventTouchUpInside];
     [window addSubview:_bagButton];
 
-    x -= 6 + 40;
     _kbButton = [RevivalControls clusterButton:@"KB"];
-    _kbButton.frame = CGRectMake(x, y, 40, 34);
+    _kbButton.frame = CGRectZero;
     _kbButton.autoresizingMask = UIViewAutoresizingFlexibleLeftMargin
                                | UIViewAutoresizingFlexibleTopMargin;
     [_kbButton addTarget:self action:@selector(toggleKeyboard)
         forControlEvents:UIControlEventTouchUpInside];
     [window addSubview:_kbButton];
 
-    x -= 6 + 34;
     UIButton *zoomOut = [RevivalControls clusterButton:@"-"];
-    zoomOut.frame = CGRectMake(x, y, 34, 34);
+    zoomOut.frame = CGRectZero;
     zoomOut.autoresizingMask = UIViewAutoresizingFlexibleLeftMargin
                              | UIViewAutoresizingFlexibleTopMargin;
     [zoomOut addTarget:self action:@selector(zoomOut)
         forControlEvents:UIControlEventTouchUpInside];
     [window addSubview:zoomOut];
 
-    x -= 6 + 34;
     UIButton *zoomIn = [RevivalControls clusterButton:@"+"];
-    zoomIn.frame = CGRectMake(x, y, 34, 34);
+    zoomIn.frame = CGRectZero;
     zoomIn.autoresizingMask = UIViewAutoresizingFlexibleLeftMargin
                             | UIViewAutoresizingFlexibleTopMargin;
     [zoomIn addTarget:self action:@selector(zoomIn)
@@ -657,7 +659,6 @@ static inline void RevivalMovementOverlayVisibility(
     // REVIVAL: this file is compiled without ARC; own the array explicitly.
     _clusterViews = [[NSArray alloc] initWithObjects:_gearButton,
                      _bagButton, _kbButton, zoomOut, zoomIn, nil];
-    _clusterBaseBottom = CGRectGetMaxY(zoomIn.frame);
     _hostWindow = window;
     [[NSNotificationCenter defaultCenter]
         addObserver:self
@@ -697,7 +698,7 @@ static inline void RevivalMovementOverlayVisibility(
     // D-pad: 3x3 grid, bottom-left, gaps pass touches through.
     const CGFloat cell = 56, gap = 5, padSize = 3 * cell + 2 * gap;
     _pad = [[RevivalPassthroughView alloc]
-        initWithFrame:CGRectMake(12, H - padSize - 12, padSize, padSize)];
+        initWithFrame:CGRectMake(12, 0, padSize, padSize)];
     _pad.autoresizingMask = UIViewAutoresizingFlexibleRightMargin
                           | UIViewAutoresizingFlexibleTopMargin;
     // Grid order: NW N NE / W wait E / SW S SE, as numpad keys.
@@ -1009,20 +1010,7 @@ static inline void RevivalMovementOverlayVisibility(
                                      (H - cardSize.height) / 2,
                                      cardSize.width, cardSize.height);
 
-    // REVIVAL (iOS portrait): reset keyboard avoidance before using
-    // the resized cluster's current zoom-in button as its new baseline.
-    if (fabs(_clusterShift) >= 0.5)
-        for (UIView *view in _clusterViews)
-        {
-            CGRect frame = view.frame;
-            frame.origin.y -= _clusterShift;
-            view.frame = frame;
-        }
-    _clusterShift = 0;
-    UIView *zoomIn = _clusterViews.lastObject;
-    _clusterBaseBottom = CGRectGetMaxY(zoomIn.frame);
-    [self applyKeyboardAvoidance];
-    [self publishControlGeometry];
+    [self refreshMoreControl];
 
     RevivalLogControls([NSString stringWithFormat:
         @"relayout window %.0fx%.0f phone_ui=%s",
@@ -1039,6 +1027,7 @@ static inline void RevivalMovementOverlayVisibility(
     BOOL stats = revival_panels_stats_open();
     if (bag != _bagOpen || stats != _statsOpen)
     {
+        _moreButton.downToken = 0;
         [self cancelMovementInput];
         _bagOpen = bag;
         _statsOpen = stats;
@@ -1051,6 +1040,7 @@ static inline void RevivalMovementOverlayVisibility(
 
 - (void)toggleBag
 {
+    _moreButton.downToken = 0;
     [self cancelMovementInput];
     _bagOpen = !_bagOpen;
     [self pushPanelState];
@@ -1060,6 +1050,7 @@ static inline void RevivalMovementOverlayVisibility(
 
 - (void)toggleStats
 {
+    _moreButton.downToken = 0;
     [self cancelMovementInput];
     _statsOpen = !_statsOpen;
     [self pushPanelState];
@@ -1085,6 +1076,7 @@ static inline void RevivalMovementOverlayVisibility(
     }
     if (!_bagOpen && !_statsOpen)
         return NO;
+    _moreButton.downToken = 0;
     [self cancelMovementInput];
     _bagOpen = NO;
     _statsOpen = NO;
@@ -1101,11 +1093,6 @@ static inline void RevivalMovementOverlayVisibility(
 
 - (void)syncMovementVisibility
 {
-    bool padVisible = false, swipeVisible = false;
-    RevivalMovementOverlayVisibility((int)_mode, _bagOpen,
-        !_settingsCard.hidden, padVisible, swipeVisible);
-    _pad.hidden = !padVisible;
-    _swipe.hidden = !swipeVisible;
     [self refreshMoreControl];
 }
 
@@ -1175,24 +1162,6 @@ static inline void RevivalMovementOverlayVisibility(
     if (_hostWindow != window)
     {
         [self detachFromWindow];
-        // Anchor from current bounds, never a delta from the last sync size:
-        // UIKit may already have resized these views immediately before detach.
-        // Preserve the original 10pt cluster margin, 6pt gaps and view sizes.
-        CGFloat right = CGRectGetMaxX(window.bounds) - 10;
-        CGFloat bottom = CGRectGetMaxY(window.bounds) - 10;
-        for (UIView *view in _clusterViews)
-        {
-            right -= view.bounds.size.width;
-            view.frame = CGRectMake(right, bottom - view.bounds.size.height,
-                                    view.bounds.size.width, view.bounds.size.height);
-            right -= 6;
-        }
-        _pad.frame = CGRectMake(CGRectGetMinX(window.bounds) + 12,
-            CGRectGetMaxY(window.bounds) - _pad.bounds.size.height - 12,
-            _pad.bounds.size.width, _pad.bounds.size.height);
-        // Anchors are unshifted; shared relayout reapplies the retained keyboard
-        // frame exactly once. Do not subtract an old shift from the new anchors.
-        _clusterShift = 0;
     }
     _hostWindow = window;
     for (UIView *view in _ownedViews)
@@ -1233,27 +1202,6 @@ static inline void RevivalMovementOverlayVisibility(
     RevivalLogControls(@"zoom out");
 }
 
-// Move the whole cluster so its bottom edge rests 8pt above
-// kbTop (window coordinates), or back to its base position when
-// kbTop is 0. Only the delta from the last applied shift moves, so
-// repeated notifications stay exact.
-- (void)shiftClusterForKeyboardTop:(CGFloat)kbTop
-{
-    CGFloat want = 0;
-    if (kbTop > 0 && kbTop - 8 < _clusterBaseBottom)
-        want = (kbTop - 8) - _clusterBaseBottom;
-    CGFloat dy = want - _clusterShift;
-    if (fabs(dy) < 0.5)
-        return;
-    for (UIView *v in _clusterViews)
-    {
-        CGRect f = v.frame;
-        f.origin.y += dy;
-        v.frame = f;
-    }
-    _clusterShift = want;
-}
-
 - (void)publishControlGeometry
 {
     CGRect bounds = _hostWindow.bounds;
@@ -1264,30 +1212,60 @@ static inline void RevivalMovementOverlayVisibility(
             RevivalWakePanelGeometry(_hostWindow);
         return;
     }
-    CGFloat top = CGRectGetMaxY(bounds);
-    for (UIView *view in _clusterViews)
-        top = MIN(top, CGRectGetMinY(view.frame));
     const UIEdgeInsets safe = _hostWindow.safeAreaInsets;
+    const CGRect keyboard = [self visibleKeyboardRectForScreenFrame:_keyboardScreenFrame];
+    revival_controls::layout_input input{};
+    input.bounds = {bounds.origin.x, bounds.origin.y,
+        bounds.size.width, bounds.size.height};
+    input.safe = {safe.top, safe.left, safe.bottom, safe.right};
+    input.keyboard = {keyboard.origin.x, keyboard.origin.y,
+        keyboard.size.width, keyboard.size.height};
+    input.more = {_moreButton.frame.origin.x, _moreButton.frame.origin.y,
+        _moreButton.frame.size.width, _moreButton.frame.size.height};
+    input.more_visible = !_moreButton.hidden && _moreButton.enabled;
+    bool padRequested = false, swipeRequested = false;
+    RevivalMovementOverlayVisibility((int)_mode, _bagOpen,
+        !_settingsCard.hidden, padRequested, swipeRequested);
+    _swipe.hidden = !swipeRequested;
+    input.pad_requested = padRequested;
+    const revival_controls::layout_result result = revival_controls::layout(input);
+    for (int i = 0; i < 5; ++i)
+    {
+        UIView *view = _clusterViews[i];
+        if (result.cluster_visible[i])
+        {
+            const auto &frame = result.cluster[i];
+            const CGRect next = CGRectMake(frame.x, frame.y, frame.width, frame.height);
+            if (!CGRectEqualToRect(view.frame, next))
+                view.frame = next;
+        }
+        view.hidden = !result.cluster_visible[i];
+    }
+    const auto &padFrame = result.pad;
+    const CGRect nextPad = CGRectMake(padFrame.x, padFrame.y,
+                                      padFrame.width, padFrame.height);
+    const BOOL padChanged = (result.pad_visible
+        && !CGRectEqualToRect(_pad.frame, nextPad))
+        || _pad.hidden == result.pad_visible;
+    if (padChanged && _padOwnerKey != SDLK_UNKNOWN)
+        [self cancelMovementInput];
+    if (result.pad_visible && !CGRectEqualToRect(_pad.frame, nextPad))
+        _pad.frame = nextPad;
+    _pad.hidden = !result.pad_visible;
+
     const double safeBottom = (CGRectGetMaxY(bounds) - safe.bottom
         - CGRectGetMinY(bounds)) / bounds.size.height;
-    const double clusterTop = (top - CGRectGetMinY(bounds)) / bounds.size.height;
-    const CGRect keyboard = [self visibleKeyboardRectForScreenFrame:_keyboardScreenFrame];
+    const double clusterTop = (result.obstruction_top - CGRectGetMinY(bounds))
+        / bounds.size.height;
     const bool keyboardVisible = !CGRectIsEmpty(keyboard);
-    const double safeLeft = safe.left / bounds.size.width;
-    const double safeRight = safe.right / bounds.size.width;
-    const double keyboardX = keyboardVisible
-        ? (CGRectGetMinX(keyboard) - CGRectGetMinX(bounds)) / bounds.size.width : 0;
-    const double keyboardY = keyboardVisible
-        ? (CGRectGetMinY(keyboard) - CGRectGetMinY(bounds)) / bounds.size.height : 0;
-    const double keyboardWidth = keyboardVisible
-        ? keyboard.size.width / bounds.size.width : 0;
-    const double keyboardHeight = keyboardVisible
-        ? keyboard.size.height / bounds.size.height : 0;
     if (revival_publish_control_geometry(bounds.size.width / bounds.size.height,
-                                         safeBottom, clusterTop, safeLeft,
-                                         safeRight, keyboardX, keyboardY,
-                                         keyboardWidth, keyboardHeight,
-                                         keyboardVisible))
+            safeBottom, clusterTop, safe.left / bounds.size.width,
+            safe.right / bounds.size.width,
+            keyboardVisible ? (keyboard.origin.x - bounds.origin.x) / bounds.size.width : 0,
+            keyboardVisible ? (keyboard.origin.y - bounds.origin.y) / bounds.size.height : 0,
+            keyboardVisible ? keyboard.size.width / bounds.size.width : 0,
+            keyboardVisible ? keyboard.size.height / bounds.size.height : 0,
+            keyboardVisible))
         RevivalWakePanelGeometry(_hostWindow);
 }
 
@@ -1310,38 +1288,6 @@ static inline void RevivalMovementOverlayVisibility(
     return CGRectMake(visible.x,visible.y,visible.width,visible.height);
 }
 
-- (void)applyKeyboardAvoidance
-{
-    CGRect keyboard = [self visibleKeyboardRectForScreenFrame:_keyboardScreenFrame];
-    if (!CGRectIsEmpty(keyboard) && _clusterViews.count)
-    {
-        const UIEdgeInsets safe = _hostWindow.safeAreaInsets;
-        const CGRect bounds = _hostWindow.bounds;
-        const revival_more::rectangle safeArea{CGRectGetMinX(bounds)+safe.left,
-            CGRectGetMinY(bounds)+safe.top,
-            bounds.size.width-safe.left-safe.right,
-            bounds.size.height-safe.top-safe.bottom};
-        const revival_more::rectangle keyboardRect{keyboard.origin.x,keyboard.origin.y,
-            keyboard.size.width,keyboard.size.height};
-        std::vector<revival_more::rectangle> anchors;
-        anchors.reserve(_clusterViews.count);
-        for (UIView *view in _clusterViews)
-        {
-            CGRect frame = view.frame;
-            frame.origin.y -= _clusterShift;
-            anchors.push_back({frame.origin.x,frame.origin.y,frame.size.width,frame.size.height});
-        }
-        revival_more::rectangle clipped{};
-        if (revival_more::keyboard_occludes_cluster(keyboardRect,safeArea,
-                anchors.data(),anchors.size(),clipped))
-        {
-            [self shiftClusterForKeyboardTop:clipped.y];
-            return;
-        }
-    }
-    [self shiftClusterForKeyboardTop:0];
-}
-
 - (void)updateKeyboardFrame:(CGRect)screenFrame
 {
     const CGRect oldVisible = [self visibleKeyboardRectForScreenFrame:_keyboardScreenFrame];
@@ -1356,8 +1302,6 @@ static inline void RevivalMovementOverlayVisibility(
     }
     _kbButton.layer.borderColor = [[UIColor whiteColor]
         colorWithAlphaComponent:_kbOn ? 0.9 : 0.35].CGColor;
-    [self applyKeyboardAvoidance];
-    [self publishControlGeometry];
     [self refreshMoreControl];
 }
 
@@ -1517,8 +1461,6 @@ static BOOL RevivalBagOpenOverlay()
     if (!host || self.window != host || !_sdlWindowID || !gControls
         || gControls.hostWindow != host)
         return;
-    [gControls applyKeyboardAvoidance];
-    [gControls publishControlGeometry];
     [gControls refreshMoreControl];
 }
 
