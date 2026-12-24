@@ -1,0 +1,29 @@
+{
+  "app_source": "51d48a30e6a7a1efa910ff4222cfb25fba00c5e9",
+  "base_before_probe": "4252be6b50d92c3d4e5c14ef112eb4b17a014c4d",
+  "machine": "macOS 27.3 arm64",
+  "build_receipt": "build-51d48a30e6.json",
+  "matched_executables_sha256": {
+    "iphoneos": "bd1b585f7a7763ed51e9ee9573091730a9c7d8d03b87badb63804e18059dfdf0",
+    "iphonesimulator": "f4bb675377b123be5ba9822376438538682515f58f05d03cfd43843d40c0d682"
+  },
+  "scripts_matched_in_both_apps_sha256": {
+    "dat/dlua/userbase.lua": "d55edb7da427afe575d4ad78b3a676bb17addd5d63c8e95977694ef0c4f0c303",
+    "dat/dlua/persist.lua": "e7825a41757ec28b71f6a24409bb92f39ab30bc39b2c51de09a588e5df2418fc",
+    "dat/clua/stash.lua": "59e5e4fefc7b92ac4227940c98764c54bbf85e00599573a74a395bb78aee06ec",
+    "dat/clua/delays.lua": "1b08b7748f9b39ad38efa64a7d434e6d24778b8944dfb9a26957e8e458fc1308",
+    "dat/clua/autofight.lua": "eefdc3eb9f65fd60028b00a89978cfc5bf02df37a309470f910605ac6a855897",
+    "dat/clua/automagic.lua": "e872573b6408ac95b99a70e09a129bddb1f8f1c310ef3481dc5cd5857b3195ee",
+    "dat/clua/kills.lua": "5e098ce5709e0eafb94e86896db4bbf6ef065df96287235fc7837f71d1774faf"
+  },
+  "vendored_lua_c_units": 32,
+  "vendored_lua_c_and_headers_sha256": "1d214da383fab7be7c1f480cde470c2e7591e382f48f27ddc19cbe6e97d9b448",
+  "host_probe_sha256": {
+    "ios/tests/foreground-lua.cc": "262c618cabf7fdb00c018105265c29985f01336d47531c51dd8112b93b221012",
+    "ios/tests/foreground-lua.py": "409e021cb37121624f2aec1b9b44a966faab3ba553d91cfe4da035a3411e49f2"
+  },
+  "command": "python3 -B ios/tests/foreground-lua.py",
+  "result": "PASS 1523 checks, 109 stock payload comparisons, 42 refusals, zero prepare callbacks or input, one manual input probe",
+  "exercise": "Fresh host VMs compare c_save() bytes with a literal encoder. All 52 ASCII slots are set via the stock options function and restored before script loading with a conflicting option. Native code counts callbacks and simulated input. A separate manual control reaches the input probe.",
+  "limits": "Synthetic Lua states only. Script order and custom-code history are supplied by the test. No live provenance, dungeon or level serialization, filesystem commit, interruption, iOS execution or player data. No production save change."
+}
