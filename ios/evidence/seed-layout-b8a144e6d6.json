@@ -1,0 +1,38 @@
+{
+  "source": "b8a144e6d69d219207b03887e865931e610ab170",
+  "scope": "Supplemental host layout check using the real seed widget tree, Widget size negotiation and Box allocation. 23 units of padding on each side, simulated fixed font cells, wrapped text estimated from length. The final portrait case repeats after wider allocations. This does not measure real font metrics, insets, labels or SDL hit testing.",
+  "command": "python3 -B ios/evidence/seed-layout-b8a144e6d6.py",
+  "proof_sha256": {
+    "seed-layout-b8a144e6d6.py": "677b742d03cd351ae7eadd2ccd4005229417444cbcc7ca512baab90630d9be44",
+    "seed-layout-b8a144e6d6.log": "8fdb369978cd99aa7997c30794c4666c41c26235db7f34fe453c39e7ac0a6d02",
+    "ui.cc": "82e0ee66751c6b84dd839bc4c74392383ac7e3b7fe82e3118dc9305e7052d6f7",
+    "seed-touch.py": "754c8efc11a1c1f8756ecb544a4dee92222ce4647bbfe8b45a544cc250af697a"
+  },
+  "results": [
+    "320x568 8x16 content=274x256 digits=88 controls=19",
+    "568x320 8x16 content=480x212 digits=44 controls=19",
+    "375x667 8x16 content=329x256 digits=88 controls=19",
+    "667x375 8x16 content=480x212 digits=44 controls=19",
+    "390x844 8x16 content=344x256 digits=88 controls=19",
+    "844x390 8x16 content=480x212 digits=44 controls=19",
+    "1024x768 8x16 content=480x212 digits=44 controls=19",
+    "320x568 8x16 content=274x256 digits=88 controls=19",
+    "320x568 10x20 content=274x284 digits=88 controls=19",
+    "568x320 10x20 content=480x220 digits=44 controls=19",
+    "375x667 10x20 content=329x264 digits=88 controls=19",
+    "667x375 10x20 content=480x220 digits=44 controls=19",
+    "390x844 10x20 content=344x264 digits=88 controls=19",
+    "844x390 10x20 content=480x220 digits=44 controls=19",
+    "1024x768 10x20 content=480x220 digits=44 controls=19",
+    "320x568 10x20 content=274x284 digits=88 controls=19",
+    "320x568 12x24 content=274x308 digits=88 controls=19",
+    "568x320 12x24 content=480x228 digits=44 controls=19",
+    "375x667 12x24 content=329x308 digits=88 controls=19",
+    "667x375 12x24 content=480x228 digits=44 controls=19",
+    "390x844 12x24 content=344x304 digits=88 controls=19",
+    "844x390 12x24 content=480x228 digits=44 controls=19",
+    "1024x768 12x24 content=480x228 digits=44 controls=19",
+    "320x568 12x24 content=274x308 digits=88 controls=19",
+    "PASS 24 layout checks using production box measurement and allocation"
+  ]
+}
