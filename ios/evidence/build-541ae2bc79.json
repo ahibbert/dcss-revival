@@ -1,0 +1,155 @@
+{
+  "host_tests": "host-541ae2bc79.json",
+  "head": "541ae2bc79ccb755b0f90b3b111a465c37f41cbc",
+  "version": "0.35.0-67-g541ae2bc79",
+  "targets": {
+    "iphoneos": {
+      "bundle_checks": {
+        "credits_sha256": "a16ef7fadf955094f330a61a7b63265e029ff21f5557262f03b4480e55c7d9e1",
+        "notices_match_source": true,
+        "privacy_manifest_sha256": "58a4f9888a0817c109bebef0b820990ea5c7abe5158523db507fc70c5cf85089",
+        "phone": [
+          "UIInterfaceOrientationPortrait",
+          "UIInterfaceOrientationLandscapeLeft",
+          "UIInterfaceOrientationLandscapeRight"
+        ],
+        "tablet": [
+          "UIInterfaceOrientationLandscapeLeft",
+          "UIInterfaceOrientationLandscapeRight"
+        ],
+        "loose_icons": {
+          "AppIcon83.5x83.5@2x.png": [
+            167,
+            167
+          ],
+          "AppIcon60x60@2x.png": [
+            120,
+            120
+          ],
+          "AppIcon76x76@2x.png": [
+            152,
+            152
+          ],
+          "AppIcon1024.png": [
+            1024,
+            1024
+          ]
+        },
+        "compiled_assets": false,
+        "signed_archive_checked": false
+      },
+      "touch_strings": [
+        "Choose a stat to increase by %d",
+        "Reroll",
+        "Confirm ",
+        "Choose ",
+        "Typed ",
+        "Mark listed items",
+        "Buy shopping list",
+        "Purchase %s for %d gold?%s",
+        "%s%s target: %s",
+        "clear all targets",
+        "Set amount",
+        "Prev tab",
+        "Tap a stack. Part cancels."
+      ],
+      "touch_symbols": [
+        "revival_choose_item_amount",
+        "revival_choose_staged_amount"
+      ],
+      "terminal_symbols": [
+        "retire_finished_game",
+        "retire_finished_save",
+        "_fgetxattr",
+        "_fsetxattr"
+      ],
+      "id": "com.pebblerocket.dcssrevival",
+      "uuid": "9E35C8D8-5B5F-3A89-93A7-6D14E5A9EF7A",
+      "dsym": [
+        "build-ios/symbols.GnDonCRY/StoneSoupRevival.dSYM"
+      ],
+      "sha256": "f8f85bd42d61c3ddbefe478c35f55a31d8e252782cfd5a343c59ae86a0f8b042",
+      "files": 1556,
+      "notices": 14,
+      "version": "0.35.0",
+      "number": "1"
+    },
+    "iphonesimulator": {
+      "bundle_checks": {
+        "credits_sha256": "a16ef7fadf955094f330a61a7b63265e029ff21f5557262f03b4480e55c7d9e1",
+        "notices_match_source": true,
+        "privacy_manifest_sha256": "58a4f9888a0817c109bebef0b820990ea5c7abe5158523db507fc70c5cf85089",
+        "phone": [
+          "UIInterfaceOrientationPortrait",
+          "UIInterfaceOrientationLandscapeLeft",
+          "UIInterfaceOrientationLandscapeRight"
+        ],
+        "tablet": [
+          "UIInterfaceOrientationLandscapeLeft",
+          "UIInterfaceOrientationLandscapeRight"
+        ],
+        "loose_icons": {
+          "AppIcon83.5x83.5@2x.png": [
+            167,
+            167
+          ],
+          "AppIcon60x60@2x.png": [
+            120,
+            120
+          ],
+          "AppIcon76x76@2x.png": [
+            152,
+            152
+          ],
+          "AppIcon1024.png": [
+            1024,
+            1024
+          ]
+        },
+        "compiled_assets": false,
+        "signed_archive_checked": false
+      },
+      "touch_strings": [
+        "Choose a stat to increase by %d",
+        "Reroll",
+        "Confirm ",
+        "Choose ",
+        "Typed ",
+        "Mark listed items",
+        "Buy shopping list",
+        "Purchase %s for %d gold?%s",
+        "%s%s target: %s",
+        "clear all targets",
+        "Set amount",
+        "Prev tab",
+        "Tap a stack. Part cancels."
+      ],
+      "touch_symbols": [
+        "revival_choose_item_amount",
+        "revival_choose_staged_amount"
+      ],
+      "terminal_symbols": [
+        "retire_finished_game",
+        "retire_finished_save",
+        "_fgetxattr",
+        "_fsetxattr"
+      ],
+      "id": "com.pebblerocket.dcssrevival.uitests",
+      "uuid": "36C78B64-C7E5-3140-AA88-BDF95F9C2F17",
+      "dsym": [
+        "build-sim/symbols.YsXCniF0/StoneSoupRevival.dSYM"
+      ],
+      "sha256": "bdb7824e1d49fe068027e190acbd83f473cb36c20669af541b41f30e2d7fb019",
+      "files": 1556,
+      "notices": 14,
+      "version": "0.35.0",
+      "number": "1"
+    }
+  },
+  "differences": [
+    "Info.plist",
+    "StoneSoupRevival"
+  ],
+  "launched": false,
+  "signed_for_device": false
+}
