@@ -20,6 +20,7 @@ program = r'''
 #include <cstdio>
 #include <vector>
 #include "RevivalMovement.h"
+#include "RevivalPanelGeometry.h"
 #define RevivalLogControls(...) ((void)0)
 @interface UIView : NSObject
 @end

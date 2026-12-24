@@ -73,6 +73,7 @@
 
 #import "ios_controls.h"
 #include "../crawl-ref/source/RevivalMovement.h"
+#include "../crawl-ref/source/RevivalPanelGeometry.h"
 #include "../crawl-ref/source/RevivalAim.h"
 
 #if defined(REVIVAL_VERBOSE_DIAGNOSTICS)
@@ -310,6 +311,7 @@ static inline void RevivalMovementOverlayVisibility(
 // Sits at the window origin, so its local coordinates are window
 // coordinates, which is what forwarded taps need.
 @interface RevivalSwipeView : UIView
+@property (nonatomic, assign) uint64_t panelRevision;
 - (void)resetTracking;
 @end
 @implementation RevivalSwipeView
@@ -321,15 +323,21 @@ static inline void RevivalMovementOverlayVisibility(
     BOOL _moved;
     revival_movement::token _movementToken;
     revival_movement::token _gestureToken;
+    uint64_t _gestureRevision;
 }
 - (void)touchesBegan:(NSSet<UITouch *> *)touches withEvent:(UIEvent *)event
 {
     if (_tracking)
         return;
+    _gestureRevision = self.panelRevision;
     UITouch *t = [touches anyObject];
     _anchor = [t locationInView:self];
     _start = [event timestamp];
     const auto snapshot = revival_movement::context().snapshot();
+    // Check after obtaining the movement token. A new layout can arrive
+    // during the initial sample, before UIKit has updated the hit region.
+    if (_gestureRevision != revival_panel::context().snapshot().revision)
+        return;
     _movementToken = (snapshot & 1) ? snapshot : 0;
     _gestureToken = snapshot;
     // Keep short taps working in menus; travel requires an eligible begin.
@@ -344,13 +352,15 @@ static inline void RevivalMovementOverlayVisibility(
 {
     if (!_tracking)
         return;
-    if (!revival_movement::context().same(_gestureToken))
+    UITouch *t = [touches anyObject];
+    CGPoint p = [t locationInView:self];
+    if (_gestureRevision != revival_panel::context().snapshot().revision
+        || !revival_movement::context().same(_gestureToken))
     {
         [self resetTracking];
         return;
     }
-    UITouch *t = [touches anyObject];
-    [self trackSwipePoint:[t locationInView:self]];
+    [self trackSwipePoint:p];
 }
 - (void)trackSwipePoint:(CGPoint)p
 {
@@ -367,7 +377,10 @@ static inline void RevivalMovementOverlayVisibility(
 {
     if (!_tracking)
         return;
-    if (!revival_movement::context().same(_gestureToken))
+    UITouch *t = [touches anyObject];
+    CGPoint p = [t locationInView:self];
+    if (_gestureRevision != revival_panel::context().snapshot().revision
+        || !revival_movement::context().same(_gestureToken))
     {
         [self resetTracking];
         return;
@@ -377,8 +390,6 @@ static inline void RevivalMovementOverlayVisibility(
         return;
     // UIKit can deliver the first threshold-crossing sample at lift.
     // Classify it before forwarding any tap, even if input just closed.
-    UITouch *t = [touches anyObject];
-    CGPoint p = [t locationInView:self];
     [self trackSwipePoint:p];
     if (_moved)
         return;
@@ -502,8 +513,42 @@ static NSInteger RevivalReadMovementMode(NSUserDefaults *defaults)
 
 @implementation RevivalControls
 
+- (void)layoutPanelTargets
+{
+    const auto panel = revival_panel::context().snapshot();
+    const CGSize size = _hostWindow.bounds.size;
+    CGRect dungeon = CGRectZero;
+    CGRect stats = CGRectZero;
+    // Until the game has applied this rotation or panel request, the
+    // previous hit regions cannot safely accept a new gesture.
+    if (panel.width > 0 && panel.height > 0 && size.width > 0 && size.height > 0
+        && panel.dungeon_right > 0 && panel.dungeon_right <= panel.width
+        && panel.stats_left >= 0 && panel.stats_left < panel.width
+        && panel.stats_bottom > 0 && panel.stats_bottom <= panel.height
+        && panel.expanded == bool(_statsOpen) && panel.bag == bool(_bagOpen)
+        && !_bagOpen
+        && std::abs(size.width * panel.height / (size.height * panel.width) - 1) <= 0.01)
+    {
+        const CGFloat sx = size.width / panel.width;
+        const CGFloat sy = size.height / panel.height;
+        // Keep Swipe at the window origin for direct SDL tap coordinates.
+        // In portrait the full-width strip is above Swipe in hit-test order.
+        dungeon = CGRectMake(0, 0, panel.dungeon_right * sx, size.height);
+        const CGFloat left = panel.stats_left * sx;
+        stats = CGRectMake(left, 0, size.width - left, panel.stats_bottom * sy);
+    }
+    if (!CGRectEqualToRect(_swipe.frame, dungeon)
+        || _swipe.panelRevision != panel.revision)
+        [_swipe resetTracking];
+    _swipe.frame = dungeon;
+    _swipe.panelRevision = panel.revision;
+    _dismissButton.frame = dungeon;
+    _stripButton.frame = stats;
+}
+
 - (void)refreshMoreControl
 {
+    [self layoutPanelTargets];
     const CGRect oldFrame = _moreButton.frame;
     const BOOL oldHidden = _moreButton.hidden;
     const auto current = revival_more::context().snapshot();
@@ -809,7 +854,7 @@ static NSInteger RevivalReadMovementMode(NSUserDefaults *defaults)
     // (In SWIPE mode the swipe layer above it handles taps itself —
     // see RevivalDungeonTap.)
     _dismissButton = [UIButton buttonWithType:UIButtonTypeCustom];
-    _dismissButton.frame = CGRectMake(0, 0, H > W ? W : W * 0.64, H);
+    _dismissButton.frame = CGRectZero;
     _dismissButton.backgroundColor = [UIColor clearColor];
     _dismissButton.hidden = YES;
     [_dismissButton addTarget:self action:@selector(dismissPressed)
@@ -864,19 +909,17 @@ static NSInteger RevivalReadMovementMode(NSUserDefaults *defaults)
     // Swipe layer over the dungeon side of the screen (the stats /
     // inventory sidebar on the right keeps receiving real touches).
     _swipe = [[RevivalSwipeView alloc]
-        initWithFrame:CGRectMake(0, 0, H > W ? W : W * 0.64, H)];
+        initWithFrame:CGRectZero];
     _swipe.backgroundColor = [UIColor clearColor];
     _swipe.autoresizingMask = UIViewAutoresizingFlexibleHeight;
     [window addSubview:_swipe];
 
-    // Stat strip tap target (phone only): a transparent button over
-    // the top-right sidebar. It toggles the compact strip <-> full
-    // panel; its height follows the state (strip vs full panel) in
-    // syncPanelUI. Sits above the game's own sidebar touches.
+    // The transparent phone stats button sits above Swipe. Its bounds
+    // follow the SDL strip or expanded panel, including portrait.
     if (_phoneUI)
     {
         _stripButton = [UIButton buttonWithType:UIButtonTypeCustom];
-        _stripButton.frame = CGRectMake(W * 0.64, 0, W * 0.36, H * 0.30);
+        _stripButton.frame = CGRectZero;
         _stripButton.backgroundColor = [UIColor clearColor];
         [_stripButton addTarget:self action:@selector(toggleStats)
             forControlEvents:UIControlEventTouchUpInside];
@@ -1175,17 +1218,6 @@ static NSInteger RevivalReadMovementMode(NSUserDefaults *defaults)
     CGFloat H = bounds.size.height;
     if (_stripButton)
     {
-        CGRect f = _stripButton.frame;
-        if (H > W)
-        {
-            f = CGRectMake(0, 0, W, _statsOpen ? 228 : 88);
-        }
-        else
-        {
-            f = CGRectMake(W * 0.64, 0, W * 0.36,
-                           H * (_statsOpen ? 0.52 : 0.30));
-        }
-        _stripButton.frame = f;
         _stripButton.hidden = revival_aim::context().active()
             || revival_aim::context().presented() || _bagOpen;
     }
@@ -1210,14 +1242,9 @@ static NSInteger RevivalReadMovementMode(NSUserDefaults *defaults)
     CGRect bounds = _hostWindow.bounds;
     CGFloat W = bounds.size.width;
     CGFloat H = bounds.size.height;
-    BOOL portrait = H > W;
     _phoneUI = (MIN(W, H) <= 500.0);
     _lastWindowSize = bounds.size;
 
-    // REVIVAL (iOS portrait): the game owns the full-width portrait
-    // dungeon band; the strip button is above this layer in z-order.
-    _swipe.frame = CGRectMake(0, 0, portrait ? W : W * 0.64, H);
-    _dismissButton.frame = CGRectMake(0, 0, portrait ? W : W * 0.64, H);
     [self syncPanelUI];
 
     _settingsDim.frame = bounds;

@@ -4,6 +4,7 @@
 #endif
 #ifdef REVIVAL_IOS
 #include "RevivalMovement.h"
+#include "RevivalPanelGeometry.h"
 #include "RevivalAim.h"
 #endif
 
@@ -1858,6 +1859,18 @@ void TilesFramework::do_layout()
 
     m_revival_message_overlay = message_overlay;
     layout_statcol();
+#ifdef REVIVAL_IOS
+    // The final stat grid depends on font metrics, orientation and bag
+    // layout. Publish it only after layout_statcol has placed all regions.
+    if (revival_panel::context().publish({
+            m_windowsz.x, m_windowsz.y, m_stat_x_divider,
+            m_region_stat->sx, m_region_stat->ey,
+            m_revival_layout_bag_open, m_revival_layout_stats_open}))
+    {
+        revival_movement::context().interrupt(true);
+        RevivalRefreshMoreControl();
+    }
+#endif
 
     m_region_crt->place(0, 0, 0);
     m_region_crt->resize_to_fit(m_windowsz.x, m_windowsz.y);
