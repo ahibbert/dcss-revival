@@ -4,7 +4,7 @@
 - Working directory `/Volumes/Mac-Development/MacMini/dcss-revival/src` (Git root)
 - Branch `revival/0.35.0-ios`
 
-## Current revision · 24 Dec 2026, 19:28 AEDT
+## Current revision · 24 Dec 2026, 19:32 AEDT
 
 **Goal.** Deliver a polished, offline, touch-first DCSS 0.35.0 release candidate. Keep the original turns, information, confirmations, difficulty, permadeath and artwork. SWIPE stays the default. Keep TAP and PAD selectable. Every gameplay decision needs a touch path. Typing is optional for a custom name only.
 
@@ -14,7 +14,7 @@
 
 **Done.** Merged the 24 existing polish commits through `a017191ffc` with Muse's `75db2e7256`. The compact sheet had a separate automatic close after successful item actions. The regression reproduced it, then passed after removal. All 18 host cases passed, including both bag layouts, both mouse buttons in all three modal modes, tab changes and deliberate dismissal. Keyboard geometry and save-row checks passed, including the two Apple SDK syntax checks for startup and UI. Player automation stays disabled. Muse reports the earlier bag build on both devices. This merge has no device acceptance.
 
-**Build.** The canonical Mac built `c1265327f7` including the merged bag fixes, `df0d6177e0` self-target change and window redraw retry. Both unsigned arm64 iOS 17.0 targets passed. [Package receipt](ios/evidence/build-c1265327f7.json) includes executable hashes and matching dSYMs. The device app is `../dist/StoneSoupRevival.app`. The separate test app is in `../dist-sim/`. Each package contains 14 verified notices, the privacy manifest and 1,556 files. Only Info.plist and the executable differ. Version 0.35.0 build 1 is a local build identifier, not a delivery number. Neither package was installed or launched.
+**Build.** The canonical Mac built `929308c94a`. Its application and test inputs match `b3ee59e692`, including the terminal-save change. Both binaries contain the retirement functions and fallback marker. Both unsigned arm64 iOS 17.0 targets passed. [Package receipt](ios/evidence/build-929308c94a.json) includes executable hashes and matching dSYMs. The device app is `../dist/StoneSoupRevival.app`. The separate test app is in `../dist-sim/`. Each package contains 14 verified notices, the privacy manifest and 1,556 files. Only Info.plist and the executable differ. Version 0.35.0 build 1 is a local build identifier, not a delivery number. Neither package was installed or launched.
 
 **Approved items reviewed against this build.**
 
@@ -23,7 +23,7 @@
 - If SDL filters or rejects an expose, the bridge now retries on the next ready reconciliation, without duplicating control attachment. `python3 -B ios/tests/window-redraw-regression.py` reproduced the startup and rotation losses on `df0d6177e0` and passed after the fix, including suspension and rebinding. The host runs actual Objective-C++ methods with simulated UIKit and SDL. Cold iPad launch and successful presentation still need observation.
 - `startup-overlay-regression.py` exercised queued and direct movement and Continue delivery with SDL translation and a timer spy. Only the normal timer ran, once. Four separate temporary guard omissions all failed the test. Reproduce the reported startup crash on the isolated app and keep symbolicated evidence if it recurs. Its cause remains unconfirmed.
 
-**Next.** Check the four approved cases above with isolated runtime evidence. Do not add a duplicate Save button. Rebuild both Apple packages with the terminal-save change and run isolated game journeys through forced message pauses, rescue, postmortem and restart. Run the 22 journeys including every control scheme, rotation, lifecycle and long play. Compare movement, combat, pickup and discovery feedback with stock during v1 tests. Prototype subtle effects after the touch baseline stabilises.
+**Next.** Check the four approved cases above with isolated runtime evidence. Do not add a duplicate Save button. Run isolated games through forced message pauses, rescue, postmortem and restart. Include a heavy hit before the survival decision and verify the difference from a final death pause. Run the 22 journeys including every control scheme, rotation, lifecycle and long play. Capture stock comparison scenes for the [eight game-feel checks](ios/evidence/Game-feel-ledger.csv) during v1 play. In v2, compare a restrained step, attack and damage reaction with stock at real size and with Reduce Motion. Keep the destination immediately tappable and distinguish a successful pickup from a discovery. No cues may reveal unseen information or delay the next input.
 
 **Finished games.** On iOS the game retires a final checkpoint before its death, tutorial or escape message can wait for input. The open package stays available for the postmortem. Survival decisions, including spare lives, still precede retirement. `terminal-outcomes.py` reproduced five wrong orderings at `ce0eddc77b` and passed nine scenarios each for ordinary and iOS logic after the change. `terminal-package.py` verified a disposable snapshot and restore, real package reads after detachment, a fresh-process restart, same-name reuse after normal removal, metadata errors, replacement protection, delayed cleanup, and double failure. No player files used.
 
@@ -31,7 +31,7 @@
 
 **Evidence.** The [22-journey ledger](ios/evidence/DCSS-test-ledger.csv) carries the original IDs, exercises and expected results into this tree. Keep this copy current. Earlier round paths refer to the original assessment. Use the last two columns for the latest canonical evidence where available. [All nine host tests](ios/evidence/host-b3ee59e692.json) passed on `b3ee59e692`, including both Apple SDK startup checks. Run each script under `ios/tests/` with `python3 -B`. No journey has final device acceptance. The compiler logs, prior product backup and stage summaries are under `../proof/canonical-v1/`. The canonical direct Mac Codex session is `01a2a6cc-e04b-77b2-9d17-ea4823cb5d87`. The coordinating thread is listed at the top.
 
-**Open.** At this checkpoint Wesnoth was compiling dependencies on the mini. Serialize the next heavy build after checking live compiler activity. The shared Simulator service stalled. An existing simctl process was still waiting after 31 hours at the latest check. Do not interrupt other owners. Physical iPhone and iPad acceptance, the signed release rehearsal and two independent final reviews remain open. No upload, release, device takeover or settings changes from this thread.
+**Open.** The shared Simulator service stalled. An existing simctl process was still waiting after more than 31 hours at the latest check. Do not interrupt other owners. Physical iPhone and iPad acceptance, the signed release rehearsal and two independent final reviews remain open. No upload, release, device takeover or settings changes from this thread.
 
 ## Notes from Claude
 
