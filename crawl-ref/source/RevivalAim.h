@@ -9,16 +9,26 @@ namespace revival_aim
 using token = uintptr_t;
 static_assert(sizeof(token) >= 8, "Aiming requires the iOS 64-bit ABI");
 constexpr int event_code = 0x52564149; // RVAI. Never a timer, key or mouse event.
-enum class action : token { none = 0, previous = 2, next, cancel, select };
+enum class action : token { none = 0, previous = 2, next, cancel, select, more };
 
 // The low bits identify a closed chooser (0), an open one (1), or its
-// single pending action (2..5). Never pass a widget pointer across threads.
+// single pending action (2..6). Never pass a widget pointer across threads.
 struct bridge
 {
     static constexpr token mask = 7;
     std::atomic<token> state{0};
     std::atomic<bool> room{false};
+    std::atomic<bool> presentation{false};
     bool has_room() const { return room.load(std::memory_order_acquire); }
+    bool presented() const { return presentation.load(std::memory_order_acquire); }
+    void set_presented(bool value)
+    {
+        if (presentation.exchange(value, std::memory_order_acq_rel) != value)
+        {
+            interrupt();
+            RevivalRefreshMoreControl();
+        }
+    }
     void publish_room(bool fits)
     {
         if (room.exchange(fits) != fits)
@@ -67,7 +77,7 @@ struct bridge
     }
     token reserve(token shown, action which)
     {
-        if (!has_room() || (shown & mask) != 1 || which < action::previous || which > action::select)
+        if (!has_room() || (shown & mask) != 1 || which < action::previous || which > action::more)
             return 0;
         const token ticket = (shown & ~mask) | token(which);
         return state.compare_exchange_strong(shown, ticket) ? ticket : 0;
@@ -79,7 +89,7 @@ struct bridge
     }
     bool receive(token ticket)
     {
-        if ((ticket & mask) < 2 || (ticket & mask) > token(action::select)
+        if ((ticket & mask) < 2 || (ticket & mask) > token(action::more)
             || snapshot() != ticket)
             return false;
         received = ticket;

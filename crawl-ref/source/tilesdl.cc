@@ -1396,6 +1396,9 @@ static int _revival_stat_lines()
 bool TilesFramework::revival_set_aiming(bool aiming)
 {
     const bool old = s_revival_aiming.exchange(aiming);
+    // Nested popups invalidate action tickets, but the gameplay buttons
+    // must stay out of the way for the lifetime of the outer targeter.
+    revival_aim::context().set_presented(aiming);
     if (old != aiming)
     {
         do_layout();

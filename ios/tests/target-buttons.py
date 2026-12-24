@@ -75,7 +75,7 @@ static void RevivalWakePanelGeometry(Window*){}
     Window *_hostWindow;
     NSArray<UIView *> *_clusterViews,*_aimButtons;
     UIView *_settingsCard,*_moreButton,*_swipe,*_pad,*_stripButton,*_dismissButton;
-    BOOL _bagOpen,_statsOpen;
+    BOOL _bagOpen,_statsOpen,_kbOn;
     int _mode,_padOwnerKey;
     CGRect _keyboardScreenFrame;
 }
@@ -92,6 +92,8 @@ static void RevivalWakePanelGeometry(Window*){}
 static int cases,errors;
 void check(bool ok,const char* msg){++cases;if(!ok){++errors;fprintf(stderr,"FAIL %s\n",msg);}}
 int main(){ @autoreleasepool {
+    check(int(action::previous)==2&&int(action::next)==3&&int(action::cancel)==4
+          &&int(action::select)==5&&int(action::more)==6,"stable action ids plus More");
     Controls *c=[Controls new];Window *w=c->_hostWindow=[Window new];
     w.alpha=1;w.windowScene=[Scene new];w.windowScene.activationState=UISceneActivationStateForegroundActive;
     UIApplication.sharedApplication.applicationState=UIApplicationStateActive;
@@ -100,27 +102,30 @@ int main(){ @autoreleasepool {
     c->_swipe=[UIView new];c->_pad=[UIView new];c->_padOwnerKey=SDLK_UNKNOWN;
     c->_stripButton=[UIView new];c->_dismissButton=[UIView new];
     c->_clusterViews=@[[UIView new],[UIView new],[UIView new],[UIView new],[UIView new]];
-    c->_aimButtons=@[[UIView new],[UIView new],[UIView new],[UIView new]];
-    for(int i=0;i<4;++i){ c->_aimButtons[i].tag=i;c->_aimButtons[i].window=w; }
+    c->_aimButtons=@[[UIView new],[UIView new],[UIView new],[UIView new],[UIView new]];
+    for(int i=0;i<5;++i){ c->_aimButtons[i].tag=i;c->_aimButtons[i].window=w; }
     auto &ch=revival_aim::context();
     ch.publish_room(true);
-    auto begin=[&](){ch.end();ch.begin();events.clear();[c publishControlGeometry];};
-    const action choices[]={action::select,action::cancel,action::next,action::previous};
+    auto begin=[&](){ch.end();ch.begin();ch.set_presented(true);events.clear();[c publishControlGeometry];};
+    const action choices[]={action::select,action::cancel,action::more,action::next,action::previous};
     for(auto screen:{CGSizeMake(320,568),CGSizeMake(568,320),CGSizeMake(390,844),
                      CGSizeMake(844,390),CGSizeMake(1024,768),CGSizeMake(1366,1024)}) {
         w.bounds=CGRectMake(0,0,screen.width,screen.height);
         w.safeAreaInsets=screen.width==844?UIEdgeInsets{0,47,21,47}:UIEdgeInsets{20,0,20,0};
-        for(int mode:{0,1,2}) {
-            c->_mode=mode;c->_bagOpen=c->_statsOpen=YES;begin();
+        for(int mode:{0,1,2}) for(BOOL keyboard:{NO,YES}) {
+            c->_mode=mode;c->_bagOpen=c->_statsOpen=YES;c->_kbOn=keyboard;begin();
             check(c->_pad.hidden&&c->_swipe.hidden&&c->_stripButton.hidden&&c->_dismissButton.hidden,
                   "targeting interceptors suspended");
-            for(int i=0;i<5;++i)check(c->_clusterViews[i].hidden==(i!=2),"KB only");
-            for(int i=0;i<4;++i) {
+            for(int i=0;i<5;++i)check(c->_clusterViews[i].hidden==(i!=2||!keyboard),"ordinary cluster suppressed");
+            for(int i=0;i<5;++i) {
                 begin();auto b=c->_aimButtons[i];
-                check(!b.hidden&&b.enabled&&b.frame.size.width>=44&&b.frame.size.height>=44
+                const bool shouldShow = i!=2 || !keyboard;
+                check(b.hidden==!shouldShow&&b.enabled==shouldShow&&b.frame.size.width>=44&&b.frame.size.height>=44
                     &&CGRectContainsRect(w.bounds,b.frame)
                     &&CGRectGetMinY(b.frame)+0.01>=bottom*screen.height,"aim slot geometry");
+                check(CGRectEqualToRect(b.frame,c->_clusterViews[i].frame),"target slot reuses cluster geometry");
                 for(int j=0;j<i;++j)check(!CGRectIntersectsRect(b.frame,c->_aimButtons[j].frame),"slots disjoint");
+                if(!shouldShow)continue;
                 [c aimDown:b];[c aimUp:b];[c aimUp:b];
                 check(events.size()==1,"only one event");
                 if(events.size()!=1)continue;
@@ -129,13 +134,26 @@ int main(){ @autoreleasepool {
                       "private event, not mouse or key");
                 check(ch.receive(reinterpret_cast<uintptr_t>(e.user.data2))&&ch.take()==choices[i],"correct command");
             }
+            ch.end();ch.set_presented(false);
             [c publishControlGeometry];
             check(c->_bagOpen&&c->_statsOpen&&!c->_clusterViews[0].hidden&&c->_aimButtons[0].hidden,
                   "panel state and ordinary controls restored");
         }
     }
+    ch.end();c->_kbOn=NO;ch.set_presented(true);[c publishControlGeometry];
+    check(!ch.active()&&ch.presented()&&c->_pad.hidden&&c->_swipe.hidden
+          &&c->_stripButton.hidden&&c->_dismissButton.hidden,
+          "nested presentation suppresses interceptors without active lease");
+    for(int i=0;i<5;++i)
+        check(c->_clusterViews[i].hidden&&c->_aimButtons[i].hidden,
+              "nested overlay hides ordinary controls and inactive target buttons");
+    ch.set_presented(false);[c publishControlGeometry];
+    check(!ch.presented()&&!c->_clusterViews[0].hidden,
+          "ordinary controls restore when presentation ends");
     auto b=c->_aimButtons[0];auto other=c->_aimButtons[2];
     begin();[c aimUp:b];check(events.empty(),"orphan up");
+    begin();[c aimDown:b];[c aimDown:b];[c aimUp:b];
+    check(events.empty(),"duplicate down invalidates held press");
     begin();[c aimDown:b];[c aimCancel:b];[c aimUp:b];check(events.empty(),"drag off");
     begin();[c aimDown:b];ch.end();ch.begin();[c aimUp:b];check(events.empty(),"nested modal");
     begin();[c aimDown:b];[c applicationWillResignActive:nil];[c aimUp:b];check(events.empty(),"background");

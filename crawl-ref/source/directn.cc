@@ -8,6 +8,7 @@
 #include "directn.h"
 #if defined(REVIVAL_IOS) && defined(USE_TILE_LOCAL)
 #include "RevivalAim.h"
+#include "menu.h"
 #endif
 
 #include <algorithm>
@@ -252,6 +253,12 @@ void direction_chooser::print_top_prompt() const
 
 void direction_chooser::print_key_hints() const
 {
+#if defined(REVIVAL_IOS) && defined(USE_TILE_LOCAL)
+    const char *hint = just_looking ? "Tap to look. Select confirms. More to examine."
+        : behaviour->targeted() ? "Tap to aim. Select confirms. More for options."
+                                : "Tap to look. Select activates. More for options.";
+    mprf(MSGCH_PROMPT, "%s", hint);
+#else
     // TODO: build this as a vector and insert ,s and \ns in a smarter way
     string prompt = "Press: ? - help";
 
@@ -298,6 +305,7 @@ void direction_chooser::print_key_hints() const
 
     // Display the prompt.
     mprf(MSGCH_PROMPT, "%s", prompt.c_str());
+#endif
 }
 
 bool direction_chooser::targets_objects() const
@@ -1990,8 +1998,13 @@ string get_square_desc(const coord_def &pos)
     if (!desc.empty())
         out << desc << "\n";
 
+#if defined(REVIVAL_IOS) && defined(USE_TILE_LOCAL)
+    if (out.tellp() > 0 && revival_aim::context().presented())
+        out << "\n(More > Examine square)";
+#else
     if (out.tellp() > 0)
         out << "\n(Right-click to examine)";
+#endif
 
     return out.str();
 }
@@ -2517,12 +2530,15 @@ public:
             revival_aim::context().end();
             if (!tiles.revival_target_mouse(wm_event))
                 return true;
+            // Aim first so a finger can inspect the path or change the
+            // endpoint before the player deliberately commits an action.
+            process_command(CMD_TARGET_MOUSE_MOVE);
 #else
             tiles.handle_mouse(wm_event);
-#endif
             process_command(ev.type() == ui::Event::Type::MouseMove ?
                                 CMD_TARGET_MOUSE_MOVE :
                                 CMD_TARGET_MOUSE_SELECT);
+#endif
             return true;
         }
 #endif
@@ -2531,6 +2547,142 @@ public:
     }
 
 #if defined(REVIVAL_IOS) && defined(USE_TILE_LOCAL)
+    // Keep each page short enough to expose Back and every choice even
+    // in phone landscape. Only dispatch after the menu has been popped.
+    command_type target_options()
+    {
+        enum page { home = -1, aim = -2, beyond = -3, find = -4,
+                    features = -5, stairs = -6, tools = -7,
+                    compass = -8, diagonal = -9, cardinal = -10 };
+        page current = home;
+        while (!crawl_state.seen_hups && !crawl_state.invisible_targeting
+               && ui::top_layout().get() == this)
+        {
+            const auto &fire = m_dc.moves.fire_context;
+            const bool looking = m_dc.just_looking;
+            const bool targeted = !looking && m_dc.behaviour->targeted();
+            vector<pair<string, int>> choices;
+            auto add = [&](const string &name, int value) {
+                choices.emplace_back(name, value);
+            };
+            page parent = home;
+            switch (current)
+            {
+            case home:
+                add("Examine square", CMD_TARGET_DESCRIBE);
+                add("Find target", find);
+                if (targeted)
+                    add("Aim options", aim);
+                else if (looking)
+                    add("Cycle exclusion", CMD_TARGET_EXCLUDE);
+                if (fire && (fire->targeter_handles_key(CMD_TARGET_SELECT_ACTION)
+                             || fire->targeter_handles_key(CMD_TARGET_CYCLE_QUIVER_BACKWARD)
+                             || fire->targeter_handles_key(CMD_TARGET_CYCLE_QUIVER_FORWARD)))
+                    add("Actions and help", tools);
+                else
+                    add("Targeting help", CMD_TARGET_HELP);
+                break;
+            case aim:
+                if (!targeted)
+                    return CMD_NO_CMD;
+                if (m_dc.needs_path)
+                    add(m_dc.show_beam ? "Hide path" : "Show path", CMD_TARGET_TOGGLE_BEAM);
+                if (m_dc.in_range(m_dc.target()))
+                    add("Select as endpoint", CMD_TARGET_SELECT_ENDPOINT);
+                else if (m_dc.restricts != DIR_ENFORCE_RANGE)
+                    add("Beyond range...", beyond);
+                if (m_dc.allow_shift_dir && m_dc.restricts == DIR_NONE)
+                    add("Straight line...", compass);
+                add("Centre on yourself", CMD_TARGET_FIND_YOU);
+                break;
+            case beyond:
+                parent = aim;
+                if (!targeted || m_dc.restricts == DIR_ENFORCE_RANGE)
+                    return CMD_NO_CMD;
+                add("Select beyond range", CMD_TARGET_SELECT_FORCE);
+                add("Endpoint beyond range", CMD_TARGET_SELECT_FORCE_ENDPOINT);
+                break;
+            case find:
+                add("Target list", CMD_TARGET_FULL_DESCRIBE);
+                add("Centre on yourself", CMD_TARGET_FIND_YOU);
+                add("Find feature", features);
+                if (in_bounds(m_dc.target()) && env.map_knowledge(m_dc.target()).item())
+                    add(looking ? "Travel for pickup" : "Mark for pickup", CMD_TARGET_GET);
+                break;
+            case features:
+                parent = find;
+                add("Trap", CMD_TARGET_FIND_TRAP);
+                add("Portal", CMD_TARGET_FIND_PORTAL);
+                add("Altar", CMD_TARGET_FIND_ALTAR);
+                add("Stairs", stairs);
+                break;
+            case stairs:
+                parent = features;
+                add("Upstairs", CMD_TARGET_FIND_UPSTAIR);
+                add("Downstairs", CMD_TARGET_FIND_DOWNSTAIR);
+                break;
+            case tools:
+                if (fire && fire->targeter_handles_key(CMD_TARGET_SELECT_ACTION))
+                    add("Choose action", CMD_TARGET_SELECT_ACTION);
+                if (fire && fire->targeter_handles_key(CMD_TARGET_CYCLE_QUIVER_BACKWARD))
+                    add("Previous action", CMD_TARGET_CYCLE_QUIVER_BACKWARD);
+                if (fire && fire->targeter_handles_key(CMD_TARGET_CYCLE_QUIVER_FORWARD))
+                    add("Next action", CMD_TARGET_CYCLE_QUIVER_FORWARD);
+                add("Targeting help", CMD_TARGET_HELP);
+                break;
+            case compass:
+                parent = aim;
+                add("Cardinal direction", cardinal);
+                add("Diagonal direction", diagonal);
+                break;
+            case cardinal:
+                parent = compass;
+                add("North", CMD_TARGET_DIR_UP);
+                add("East", CMD_TARGET_DIR_RIGHT);
+                add("South", CMD_TARGET_DIR_DOWN);
+                add("West", CMD_TARGET_DIR_LEFT);
+                break;
+            case diagonal:
+                parent = compass;
+                add("Northwest", CMD_TARGET_DIR_UP_LEFT);
+                add("Northeast", CMD_TARGET_DIR_UP_RIGHT);
+                add("Southwest", CMD_TARGET_DIR_DOWN_LEFT);
+                add("Southeast", CMD_TARGET_DIR_DOWN_RIGHT);
+                break;
+            }
+
+            Menu menu(MF_SINGLESELECT | MF_ARROWS_SELECT, "target-options", KMC_CONFIRM);
+            menu.set_more(string());
+            menu.add_entry(new MenuEntry(current == home ? "Back to aiming" : "Back",
+                                         MEL_ITEM, 1, 'z'));
+            vector<MenuEntry *> rows;
+            for (const auto &choice : choices)
+            {
+                auto row = new MenuEntry(choice.first, MEL_ITEM, 1, 'a' + int(rows.size()));
+                rows.push_back(row);
+                menu.add_entry(row);
+            }
+            menu.set_hovered(0);
+            const auto selected = menu.show();
+            if (crawl_state.seen_hups || crawl_state.invisible_targeting
+                || ui::top_layout().get() != this || selected.size() != 1)
+                return CMD_NO_CMD;
+            const auto it = std::find(rows.begin(), rows.end(), selected.front());
+            if (it == rows.end())
+            {
+                if (current == home)
+                    return CMD_NO_CMD;
+                current = parent;
+                continue;
+            }
+            const int chosen = choices[it - rows.begin()].second;
+            if (chosen > 0)
+                return static_cast<command_type>(chosen);
+            current = static_cast<page>(chosen);
+        }
+        return CMD_NO_CMD;
+    }
+
     void activate_target(revival_aim::action a)
     {
         // Crawl interprets negative command IDs in the active keymap.
@@ -2542,6 +2694,13 @@ public:
         case action::next:     handle_target_key(-CMD_TARGET_CYCLE_FORWARD); break;
         case action::cancel:   handle_target_key(-CMD_TARGET_CANCEL); break;
         case action::select:   handle_target_key(-CMD_TARGET_SELECT); break;
+        case action::more:
+        {
+            const command_type chosen = target_options();
+            if (chosen != CMD_NO_CMD)
+                handle_target_key(-chosen);
+            break;
+        }
         default: break;
         }
     }
@@ -2559,8 +2718,14 @@ public:
         // XX a bit ugly to do this here..
         if (m_dc.behaviour->needs_path.is_bool())
         {
-            m_dc.needs_path = bool(m_dc.behaviour->needs_path);
-            m_dc.show_beam = !m_dc.just_looking && m_dc.needs_path;
+            const bool needs_path = bool(m_dc.behaviour->needs_path);
+#if defined(REVIVAL_IOS) && defined(USE_TILE_LOCAL)
+            // Preserve a player's Show/Hide choice across commands unless
+            // the action actually changes its path requirement.
+            if (m_dc.needs_path != needs_path)
+#endif
+                m_dc.show_beam = !m_dc.just_looking && needs_path;
+            m_dc.needs_path = needs_path;
             // XX code duplication
             m_dc.have_beam = m_dc.show_beam
                              && find_ray(you.pos(), m_dc.target(), m_dc.beam,

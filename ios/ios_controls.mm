@@ -574,7 +574,11 @@ static inline void RevivalMovementOverlayVisibility(
 - (void)aimDown:(RevivalMoreButton *)button
 {
     if (button.downToken)
+    {
+        button.downToken = 0;
+        button.aimDownFrame = CGRectZero;
         return;
+    }
     const uintptr_t shown = button.shownToken;
     const CGRect frame = button.frame;
     [self publishControlGeometry];
@@ -620,10 +624,11 @@ static inline void RevivalMovementOverlayVisibility(
         || !revival_aim::context().active() || !revival_aim::context().can_emit(down))
         return;
 
-    static const revival_aim::action actions[4] = {
+    static const revival_aim::action actions[5] = {
         revival_aim::action::select, revival_aim::action::cancel,
-        revival_aim::action::next, revival_aim::action::previous};
-    if (button.tag < 0 || button.tag >= 4)
+        revival_aim::action::more, revival_aim::action::next,
+        revival_aim::action::previous};
+    if (button.tag < 0 || button.tag >= 5)
         return;
     const uintptr_t ticket = revival_aim::context().reserve(down, actions[button.tag]);
     if (!ticket)
@@ -874,11 +879,12 @@ static inline void RevivalMovementOverlayVisibility(
     NSMutableArray<UIView *> *owned = [NSMutableArray arrayWithArray:_clusterViews];
     [owned addObjectsFromArray:@[_moreButton, _dismissButton, _pad, _swipe,
                                 _settingsDim, _settingsCard]];
-    NSMutableArray<RevivalMoreButton *> *aim = [NSMutableArray arrayWithCapacity:4];
-    static NSString *const aimLabels[4] = {@"Select", @"Cancel", @"Next", @"Prev"};
-    static NSString *const aimAccessibility[4] = {
-        @"Select target", @"Cancel targeting", @"Next target", @"Previous target"};
-    for (int i = 0; i < 4; ++i)
+    NSMutableArray<RevivalMoreButton *> *aim = [NSMutableArray arrayWithCapacity:5];
+    static NSString *const aimLabels[5] = {@"Select", @"Cancel", @"More", @"Next", @"Prev"};
+    static NSString *const aimAccessibility[5] = {
+        @"Select target", @"Cancel targeting", @"More targeting actions",
+        @"Next target", @"Previous target"};
+    for (int i = 0; i < 5; ++i)
     {
         RevivalMoreButton *button = [RevivalMoreButton buttonWithType:UIButtonTypeCustom];
         button.frame = CGRectZero;
@@ -1076,7 +1082,8 @@ static inline void RevivalMovementOverlayVisibility(
         colorWithAlphaComponent:_bagOpen ? 0.70 : 0.45];
     // REVIVAL: let inventory cells receive UIKit touches while the bag is
     // open. tilesdl handles dungeon-side dismissal using rendered geometry.
-    _dismissButton.hidden = revival_aim::context().active() || _bagOpen || !_statsOpen;
+    _dismissButton.hidden = (revival_aim::context().active()
+        || revival_aim::context().presented()) || _bagOpen || !_statsOpen;
     [self syncMovementVisibility];
     CGRect bounds = _hostWindow.bounds;
     CGFloat W = bounds.size.width;
@@ -1094,7 +1101,8 @@ static inline void RevivalMovementOverlayVisibility(
                            H * (_statsOpen ? 0.52 : 0.30));
         }
         _stripButton.frame = f;
-        _stripButton.hidden = revival_aim::context().active() || _bagOpen;
+        _stripButton.hidden = revival_aim::context().active()
+            || revival_aim::context().presented() || _bagOpen;
     }
     [self applyOverlayZOrder];
     RevivalLogControls([NSString stringWithFormat:
@@ -1372,8 +1380,10 @@ static inline void RevivalMovementOverlayVisibility(
         _moreButton.frame.size.width, _moreButton.frame.size.height};
     input.more_visible = !_moreButton.hidden && _moreButton.enabled;
     const bool aimActive = revival_aim::context().active();
+    const bool aimPresented = revival_aim::context().presented();
+    const bool aimSuppress = aimActive || aimPresented;
     bool padRequested = false, swipeRequested = false;
-    RevivalMovementOverlayVisibility((int)_mode, _bagOpen || aimActive,
+    RevivalMovementOverlayVisibility((int)_mode, _bagOpen || aimSuppress,
         !_settingsCard.hidden, padRequested, swipeRequested);
     _swipe.hidden = !swipeRequested;
     input.pad_requested = padRequested;
@@ -1391,10 +1401,12 @@ static inline void RevivalMovementOverlayVisibility(
     // a second action, and no tap can pass through to the map.
     const bool aimVisible = aimActive && allClusterSlotsFit && aimForeground
         && _moreButton.hidden && revival_aim::context().has_room();
-    const int aimSlots[4] = {0, 1, 3, 4};
-    _dismissButton.hidden = aimActive || _bagOpen || !_statsOpen;
+    const bool showAimMore = aimVisible && !_kbOn;
+    const bool keepKeyboard = _kbOn || !allClusterSlotsFit || (aimActive && !aimVisible);
+    const int aimSlots[5] = {0, 1, 2, 3, 4};
+    _dismissButton.hidden = aimSuppress || _bagOpen || !_statsOpen;
     if (_stripButton)
-        _stripButton.hidden = aimActive || _bagOpen;
+        _stripButton.hidden = aimSuppress || _bagOpen;
     for (int i = 0; i < 5; ++i)
     {
         UIView *view = _clusterViews[i];
@@ -1405,13 +1417,14 @@ static inline void RevivalMovementOverlayVisibility(
             if (!CGRectEqualToRect(view.frame, next))
                 view.frame = next;
         }
-        view.hidden = !result.cluster_visible[i] || (aimActive && i != 2);
+        view.hidden = !result.cluster_visible[i]
+            || (aimSuppress && (i != 2 || !keepKeyboard || showAimMore));
     }
-    for (int i = 0; i < 4; ++i)
+    for (int i = 0; i < 5; ++i)
     {
         RevivalMoreButton *button = _aimButtons[i];
         const CGRect frame = _clusterViews[aimSlots[i]].frame;
-        const bool visible = aimVisible;
+        const bool visible = aimVisible && (i != 2 || showAimMore);
         if (!visible || button.shownToken != aimShown
             || !CGRectEqualToRect(button.frame, frame))
             button.downToken = 0;
