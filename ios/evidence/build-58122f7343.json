@@ -1,0 +1,63 @@
+{
+  "host_tests": "host-58122f7343.json",
+  "head": "58122f7343b001a90e7ce5941b7504f0e0ca27b6",
+  "version": "0.35.0-60-g58122f7343",
+  "targets": {
+    "iphoneos": {
+      "touch_strings": [
+        "Choose a stat to increase by %d",
+        "Reroll",
+        "Confirm ",
+        "Choose ",
+        "Typed "
+      ],
+      "terminal_symbols": [
+        "retire_finished_game",
+        "retire_finished_save",
+        "_fgetxattr",
+        "_fsetxattr"
+      ],
+      "id": "com.pebblerocket.dcssrevival",
+      "uuid": "DA644350-664C-38E2-B114-B8CE684DFD44",
+      "dsym": [
+        "build-ios/symbols.VswcGIuI/StoneSoupRevival.dSYM"
+      ],
+      "sha256": "0b83dc8673dbad8e896a9f94247363528c0c71b757810f40bae7c98870b7f826",
+      "files": 1556,
+      "notices": 14,
+      "version": "0.35.0",
+      "number": "1"
+    },
+    "iphonesimulator": {
+      "touch_strings": [
+        "Choose a stat to increase by %d",
+        "Reroll",
+        "Confirm ",
+        "Choose ",
+        "Typed "
+      ],
+      "terminal_symbols": [
+        "retire_finished_game",
+        "retire_finished_save",
+        "_fgetxattr",
+        "_fsetxattr"
+      ],
+      "id": "com.pebblerocket.dcssrevival.uitests",
+      "uuid": "C4D1E412-A8B6-3169-94A7-1E29975FD07F",
+      "dsym": [
+        "build-sim/symbols.fShCBQpD/StoneSoupRevival.dSYM"
+      ],
+      "sha256": "27d91586a68520a3ff7b56bad93bfbf22fab60e2e5e0979d20544291ff8c8519",
+      "files": 1556,
+      "notices": 14,
+      "version": "0.35.0",
+      "number": "1"
+    }
+  },
+  "differences": [
+    "Info.plist",
+    "StoneSoupRevival"
+  ],
+  "launched": false,
+  "signed_for_device": false
+}
