@@ -9,6 +9,7 @@
 
 #include "prompt.h"
 
+#include "cio.h"
 #include "clua.h"
 #include "delay.h"
 #include "libutil.h"
@@ -103,9 +104,41 @@ namespace ui
     }
 }
 
-// Like yesno, but requires a full typed answer.
+// Like yesno, but requires a full word. On iOS, choosing that word
+// and confirming it are separate gestures. There is no default acceptance.
 // Unlike yesno, prompt should have no trailing space.
-// Returns true if the user typed "yes", false if something else or cancel.
+#ifdef REVIVAL_IOS
+class full_word_confirm_entry : public MenuEntry
+{
+public:
+    full_word_confirm_entry(const string &text, int hotkey)
+        : MenuEntry(text, MEL_ITEM, 1, hotkey)
+    {
+    }
+
+    string _get_text_preface() const override { return ""; }
+
+    void enable(bool enabled)
+    {
+        set_enabled(enabled);
+        if (!enabled)
+            colour = DARKGREY;
+    }
+};
+
+class full_word_confirm_menu : public Menu
+{
+public:
+    explicit full_word_confirm_menu(const string &question)
+        : Menu(MF_SINGLESELECT | MF_ARROWS_SELECT, "prompt", KMC_CONFIRM)
+    {
+        set_title(question);
+        m_ui.title->set_wrap_text(true);
+        set_more(string());
+    }
+};
+#endif
+
 bool confirm_prompt(const char* require, const char* fmt, ...)
 {
     char buf[200];
@@ -117,12 +150,79 @@ bool confirm_prompt(const char* require, const char* fmt, ...)
 
     mprf(MSGCH_PROMPT, "%s (Confirm with \"%s\".) ", buf, require);
 
+#ifdef REVIVAL_IOS
+    flush_prev_message();
+    mouse_control mc(MOUSE_MODE_PROMPT);
+    const string word = uppercase_string(require);
+    for (int stage = 0; stage < 2; ++stage)
+    {
+        if (crawl_state.seen_hups)
+            return false;
+
+        // Keep the row order and labels fixed. Tapping the word again must
+        // never select the final action. Each stage has its own popup.
+        full_word_confirm_menu menu(buf);
+        auto cancel = new full_word_confirm_entry("Cancel", CK_ESCAPE);
+        auto choose = new full_word_confirm_entry("Choose " + word, 'W');
+        auto confirm = new full_word_confirm_entry("Confirm " + word, 'C');
+        choose->enable(stage == 0);
+        confirm->enable(stage == 1);
+        menu.add_entry(cancel);
+        menu.add_entry(choose);
+        menu.add_entry(confirm);
+        menu.set_hovered(0);
+
+        // Use the same keyboard editing commands as cancellable_get_line.
+        // A cleared word must never authorize the action on Return.
+        char typed[sizeof buf] = {};
+        resumable_line_reader reader(typed, sizeof typed);
+        bool typed_answer = false;
+        menu.f_keyfilter = [&](int key) -> int {
+            if (key == CK_MOUSE_B1)
+                return key;
+            if (key_is_escape(key) || key == CK_MOUSE_CMD || key == CK_MOUSE_B2)
+                return CK_ESCAPE;
+            if (key == CK_MOUSE_CLICK || key == CK_REDRAW || key == CK_NO_KEY)
+                return CK_NO_KEY;
+
+            const int result = reader.putkey(key);
+            if (result == CK_ESCAPE)
+                return CK_ESCAPE;
+            if (result == 0)
+            {
+                typed_answer = key == CK_ENTER && typed[0]
+                               && strcasecmp(typed, require) == 0;
+                return CK_ESCAPE;
+            }
+            menu.set_more(!typed[0] ? string()
+                          : "Typed " + replace_all(typed, "<", "<<"));
+            return CK_NO_KEY;
+        };
+
+        const vector<MenuEntry*> selected = menu.show();
+        if (crawl_state.seen_hups)
+            return false;
+        if (typed_answer)
+            return true;
+        if (selected.size() != 1 || menu.getkey() != CK_MOUSE_B1)
+            return false;
+        if (selected.front() == cancel)
+            return false;
+        if ((stage == 0 && selected.front() != choose)
+            || (stage == 1 && selected.front() != confirm))
+            return false;
+        if (stage == 1)
+            return true;
+    }
+    return false;
+#else
     if (cancellable_get_line(buf, sizeof buf))
         return false;
     if (strcasecmp(buf, require) != 0)
         return false;
 
     return true;
+#endif
 }
 
 // jmf: general helper (should be used all over in code)

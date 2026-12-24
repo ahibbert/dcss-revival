@@ -489,6 +489,15 @@ void UIMenu::do_layout(int mw, int num_columns, bool just_checking)
             }
 
             column_width = max(column_width, text_sx + text_width + pad_right);
+#ifdef REVIVAL_IOS
+            // Logical menu coordinates are divided by game_scale. Account
+            // for the vertical padding added when the row is finished.
+            if (m_menu->m_kmc == KMC_CONFIRM)
+            {
+                const int scale = max(1, Options.game_scale);
+                item_height = max(item_height, (44 + scale - 1) / scale - 2 * item_pad);
+            }
+#endif
             row_height = max(row_height, item_height);
         }
     }
