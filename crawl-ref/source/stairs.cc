@@ -900,7 +900,9 @@ void floor_transition(dungeon_feature_type how,
     if (how == DNGN_EXIT_DUNGEON)
     {
         you.depth = 0;
+#ifndef REVIVAL_IOS
         mpr("You have escaped!");
+#endif
         player_die(player_has_orb() ? KILLED_BY_WINNING
                                     : KILLED_BY_LEAVING);
     }

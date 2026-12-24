@@ -207,11 +207,33 @@ NORETURN void end(int exit_code, bool print_error, const char *format, ...)
     exit(exit_code);
 }
 
-// Delete save files on game end.
-// Non-static for catch2-tests.
-void delete_files()
+#ifdef REVIVAL_IOS
+// Keep the open package for score, ghost and morgue processing.
+void retire_finished_game()
 {
     crawl_state.need_save = false;
+    if (!you.save || you.save->retirement_attempted()
+        || you.save->retire_finished_save())
+        return;
+
+    const int saved_errno = errno;
+    fprintf(stderr, "REVIVAL finished-save retirement failed: errno=%d\n",
+            saved_errno);
+    mprf(MSGCH_ERROR,
+         "This finished game may reappear after restart. Do not resume it.");
+}
+#endif
+
+// Delete save files on game end. Non-static for catch2-tests.
+void delete_files()
+{
+#ifdef REVIVAL_IOS
+    retire_finished_game();
+    if (!you.save)
+        return;
+#else
+    crawl_state.need_save = false;
+#endif
     you.save->unlink();
     delete you.save;
     you.save = 0;

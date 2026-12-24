@@ -4,7 +4,7 @@
 - Working directory `/Volumes/Mac-Development/MacMini/dcss-revival/src` (Git root)
 - Branch `revival/0.35.0-ios`
 
-## Current revision · 24 Dec 2026, 19:14 AEDT
+## Current revision · 24 Dec 2026, 19:25 AEDT
 
 **Goal.** Deliver a polished, offline, touch-first DCSS 0.35.0 release candidate. Keep the original turns, information, confirmations, difficulty, permadeath and artwork. SWIPE stays the default. Keep TAP and PAD selectable. Every gameplay decision needs a touch path. Typing is optional for a custom name only.
 
@@ -23,7 +23,11 @@
 - If SDL filters or rejects an expose, the bridge now retries on the next ready reconciliation, without duplicating control attachment. `python3 -B ios/tests/window-redraw-regression.py` reproduced the startup and rotation losses on `df0d6177e0` and passed after the fix, including suspension and rebinding. The host runs actual Objective-C++ methods with simulated UIKit and SDL. Cold iPad launch and successful presentation still need observation.
 - `startup-overlay-regression.py` exercised queued and direct movement and Continue delivery with SDL translation and a timer spy. Only the normal timer ran, once. Four separate temporary guard omissions all failed the test. Reproduce the reported startup crash on the isolated app and keep symbolicated evidence if it recurs. Its cause remains unconfirmed.
 
-**Next.** Check the four approved cases above with isolated runtime evidence. Do not add a duplicate Save button. Continue the interruption fix for terminal saves. A configured message pause in the stock console engine exposed a loadable prior checkpoint after a final death or departure. Resolve the handling of storage errors, spare lives, tutorial and victory before relying on it. Run the 22 journeys including every control scheme, rotation, lifecycle and long play. Compare movement, combat, pickup and discovery feedback with stock during v1 tests. Prototype subtle effects after the touch baseline stabilises.
+**Next.** Check the four approved cases above with isolated runtime evidence. Do not add a duplicate Save button. Rebuild both Apple packages with the terminal-save change and run isolated game journeys through forced message pauses, rescue, postmortem and restart. Run the 22 journeys including every control scheme, rotation, lifecycle and long play. Compare movement, combat, pickup and discovery feedback with stock during v1 tests. Prototype subtle effects after the touch baseline stabilises.
+
+**Finished games.** On iOS the game retires a final checkpoint before its death, tutorial or escape message can wait for input. The open package stays available for the postmortem. Survival decisions, including spare lives, still precede retirement. `terminal-outcomes.py` reproduced five wrong orderings at `ce0eddc77b` and passed nine scenarios each for ordinary and iOS logic after the change. `terminal-package.py` verified a disposable snapshot and restore, real package reads after detachment, a fresh-process restart, same-name reuse after normal removal, metadata errors, replacement protection, delayed cleanup, and double failure. No player files used.
+
+**Limits.** After a directory removal failure, an inode marker prevents opening or overwriting that finished game. The name remains unavailable while the marked file remains. If both storage operations fail, or the file identity is unsafe, the app warns and blocks the attempted retirement for this session only. Restart protection cannot be guaranteed in those cases. These tests cover process interruption after the terminal decision, not power loss or an earlier damage warning before rescue is decided. The original experimental patch remains archived, never applied as-is.
 
 **Evidence.** All seven host scripts under `ios/tests/` passed against `c1265327f7` with the two new tests in this receipt commit. Run each with `python3 -B`. The startup save-row script also checked both Apple SDKs. The compiler logs, prior product backup and stage summaries are under `../proof/canonical-v1/`. The canonical direct Mac Codex session is `01a2a6cc-e04b-77b2-9d17-ea4823cb5d87`. The coordinating thread is listed at the top.
 

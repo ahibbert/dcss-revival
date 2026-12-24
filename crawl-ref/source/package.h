@@ -84,6 +84,11 @@ public:
     vector<string> list_chunks();
     void abort();
     void unlink();
+#ifdef REVIVAL_IOS
+    // Retire the checkpoint but keep this package readable for postmortem.
+    bool retire_finished_save();
+    bool retirement_attempted() const { return retirement_started; }
+#endif
     string get_filename() { return filename; }
 
     // statistics
@@ -99,6 +104,10 @@ private:
     int n_users;
     bool dirty;
     bool aborted;
+#ifdef REVIVAL_IOS
+    bool retirement_started = false;
+    int retirement_error = 0;
+#endif
 #ifdef DO_FSYNC
     bool tmp;
 #endif

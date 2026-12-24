@@ -1655,6 +1655,11 @@ void player_die(kill_method_type death_type, mid_t source, int dam,
     if (crawl_state.game_is_tutorial())
     {
         crawl_state.need_save = false;
+#ifdef REVIVAL_IOS
+        retire_finished_game();
+        if (death_type == KILLED_BY_WINNING || death_type == KILLED_BY_LEAVING)
+            mpr("You have escaped!");
+#endif
         if (_is_real_death(death_type))
             tutorial_death_message();
 
@@ -1691,6 +1696,12 @@ void player_die(kill_method_type death_type, mid_t source, int dam,
             _place_player_corpse(death_type == KILLED_BY_DISINT);
         return;
     }
+
+#ifdef REVIVAL_IOS
+    retire_finished_game();
+    if (death_type == KILLED_BY_WINNING || death_type == KILLED_BY_LEAVING)
+        mpr("You have escaped!");
+#endif
 
     // Prevent bogus notes.
     activate_notes(false);

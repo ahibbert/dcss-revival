@@ -28,6 +28,10 @@ Notes:
 #include <sstream>
 #include <fcntl.h>
 #include <sys/stat.h>
+#ifdef REVIVAL_IOS
+#include <cerrno>
+#include <sys/xattr.h>
+#endif
 #include <sys/types.h>
 #if defined(UNIX) || defined(TARGET_COMPILER_MINGW)
 #include <unistd.h>
@@ -81,6 +85,95 @@ typedef pair<plen_t, plen_t> bm_p;
 typedef map<plen_t, bm_p> bm_t;
 typedef map<plen_t, plen_t> fb_t;
 
+#ifdef REVIVAL_IOS
+// A failed directory update must not make the last checkpoint playable again.
+// Attribute the fallback to the open inode, never a replacement at its path.
+static constexpr char finished_attr[] = "com.pebblerocket.dcssrevival.finished";
+using save_identity = pair<dev_t, ino_t>;
+static set<save_identity> blocked_finished_saves;
+static set<string> unverified_finished_paths;
+
+static void _check_finished_save(int fd, const string &file)
+{
+    struct stat st;
+    if (fstat(fd, &st))
+        sysfail("cannot verify the save file");
+    if (blocked_finished_saves.count({st.st_dev, st.st_ino})
+        || unverified_finished_paths.count(file)
+        || fgetxattr(fd, finished_attr, nullptr, 0, 0, 0) >= 0)
+    {
+        game_ended(game_exit::abort, "This game has ended. Choose another character name.");
+    }
+    if (errno != ENOATTR && errno != ENOTSUP)
+        sysfail("cannot check whether this game has ended");
+}
+
+bool package::retire_finished_save()
+{
+    if (retirement_started)
+    {
+        if (retirement_error)
+            errno = retirement_error;
+        return !retirement_error;
+    }
+    // Later cleanup must never remove a replacement at this pathname.
+    retirement_started = true;
+    if (!rw || fd < 0 || aborted)
+    {
+        retirement_error = errno = EBADF;
+        return false;
+    }
+    struct stat opened;
+    if (fstat(fd, &opened))
+    {
+        retirement_error = errno;
+        unverified_finished_paths.insert(filename);
+        errno = retirement_error;
+        return false;
+    }
+    if (!opened.st_nlink)
+        return true; // Temporary package, or already detached.
+
+    int error = ESTALE;
+    if (S_ISREG(opened.st_mode) && opened.st_uid == geteuid()
+        && opened.st_nlink == 1)
+    {
+        struct stat path;
+        if (lstat(filename.c_str(), &path))
+            error = errno;
+        else if (S_ISREG(path.st_mode) && path.st_nlink == 1
+                 && path.st_dev == opened.st_dev && path.st_ino == opened.st_ino)
+        {
+            if (unlink_u(filename.c_str()) == 0)
+                return true;
+            error = errno;
+            // A signal may have arrived after a successful unlink. Verify
+            // ownership again before any retry. Do not touch a new file.
+            if (error == EINTR && !lstat(filename.c_str(), &path)
+                && path.st_dev == opened.st_dev && path.st_ino == opened.st_ino
+                && path.st_nlink == 1 && S_ISREG(path.st_mode))
+            {
+                if (unlink_u(filename.c_str()) == 0)
+                    return true;
+                error = errno;
+            }
+            // Keep the original contents intact if directory removal failed.
+            // A new process checks the same marker before reading or truncating.
+            const char marker = 1;
+            if (!fsetxattr(fd, finished_attr, &marker, 1, 0, 0))
+                return true;
+            fprintf(stderr, "Finished save removal failed (%d), marker failed (%d)\n",
+                    error, errno);
+        }
+    }
+    // No trustworthy persistent change was possible. Block this session and
+    // let the caller warn about the remaining restart risk.
+    blocked_finished_saves.emplace(opened.st_dev, opened.st_ino);
+    retirement_error = errno = error;
+    return false;
+}
+#endif
+
 package::package(const char* file, bool writeable, bool empty)
   : n_users(0), dirty(false), aborted(false)
 #ifdef DO_FSYNC
@@ -94,7 +187,12 @@ package::package(const char* file, bool writeable, bool empty)
 
     if (empty)
     {
+#ifdef REVIVAL_IOS
+        // Lock and check the existing inode before any destructive overwrite.
+        fd = open_u(file, O_RDWR | O_CREAT | O_NOFOLLOW | O_BINARY, 0666);
+#else
         fd = open_u(file, O_RDWR | O_CREAT | O_TRUNC | O_BINARY, 0666);
+#endif
         if (fd == -1)
             sysfail("can't create save file (%s)", file);
 
@@ -104,6 +202,19 @@ package::package(const char* file, bool writeable, bool empty)
             sysfail("failed to lock newly created save (%s)", file);
         }
 
+#ifdef REVIVAL_IOS
+        try
+        {
+            _check_finished_save(fd, filename);
+            if (ftruncate(fd, 0))
+                sysfail("cannot reset the save file");
+        }
+        catch (...)
+        {
+            close(fd);
+            throw;
+        }
+#endif
         dirty = true;
         file_len = sizeof(file_header);
     }
@@ -121,6 +232,9 @@ package::package(const char* file, bool writeable, bool empty)
                     "Another game is already in progress using this save!");
             }
 
+#ifdef REVIVAL_IOS
+            _check_finished_save(fd, filename);
+#endif
             load();
         }
         catch (const exception&)
@@ -627,6 +741,10 @@ void package::unlink()
     abort();
     close(fd);
     fd = -1;
+#ifdef REVIVAL_IOS
+    if (retirement_started)
+        return;
+#endif
     ::unlink_u(filename.c_str());
 }
 

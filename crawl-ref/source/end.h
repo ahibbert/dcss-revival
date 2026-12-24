@@ -18,6 +18,9 @@ NORETURN void game_ended_with_error(const string &message);
 NORETURN void screen_end_game(string text, game_exit exit);
 void cio_cleanup();
 bool fatal_error_notification(string error_msg);
+#ifdef REVIVAL_IOS
+void retire_finished_game();
+#endif
 
 struct game_ended_condition : public exception
 {
