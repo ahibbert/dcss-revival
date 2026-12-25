@@ -1570,12 +1570,11 @@ void TilesFramework::do_layout()
 #endif
     // Only the presentation changes. Restore both original panel choices
     // as soon as the targeting scope ends.
-    bool aiming = s_revival_aiming.load();
-#ifdef REVIVAL_IOS
-    aiming |= m_map_mode_enabled;
-#endif
-    m_revival_layout_bag_open = !aiming && revival_panels_bag_open();
-    m_revival_layout_stats_open = !aiming && revival_panels_stats_open();
+    // The pulled-up bag is persistent presentation state. Aiming/map scopes
+    // may temporarily own input, but must not fold the bag as a side effect;
+    // only the native toggle or sheet Close changes this state.
+    m_revival_layout_bag_open = !m_map_mode_enabled && revival_panels_bag_open();
+    m_revival_layout_stats_open = !m_map_mode_enabled && revival_panels_stats_open();
 
     // View size in pixels is ((dx, dy) * crawl_view.viewsz)
     const fixedp<> scale = m_map_mode_enabled ? Options.tile_map_scale

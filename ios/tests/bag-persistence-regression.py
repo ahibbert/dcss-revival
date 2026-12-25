@@ -6,6 +6,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[2]
 TILESDL = ROOT / "crawl-ref/source/tilesdl.cc"
+MAIN = ROOT / "crawl-ref/source/main.cc"
 
 
 def block_after(source, marker):
@@ -24,12 +25,24 @@ def block_after(source, marker):
 
 def main():
     source = TILESDL.read_text()
+    main_source = MAIN.read_text()
+    # Wield and wear each complete through use_an_item(). Their command
+    # handlers do not close the native panel; layout now mirrors persistent
+    # panel state even while aiming/map input scopes run.
+    assert "case CMD_WIELD_WEAPON:         use_an_item(OPER_WIELD);  break;" in main_source
+    assert "case CMD_WEAR_ARMOUR:          use_an_item(OPER_WEAR);   break;" in main_source
+    assert "m_revival_layout_bag_open = !m_map_mode_enabled && revival_panels_bag_open();" in source
+    # The only production close call sites are the explicit sheet Close and
+    # the explicit native control paths (revival_close_bag / toggleBag).
+    assert source.count("revival_close_bag();") == 1
+    assert "if (hit == control::close)\n            revival_close_bag();" in source
     sheet = block_after(source, "int TilesFramework::revival_sheet_mouse(")
     mouse = block_after(source, "int TilesFramework::handle_mouse(")
     enter = block_after(source, "void TilesFramework::do_map_display(")
     leave = block_after(source, "void TilesFramework::set_map_display(")
-    latch = source[source.index("    bool aiming = s_revival_aiming.load()"):
-                   source.index("    m_revival_layout_stats_open = !aiming")]
+    latch = source[source.index("    m_revival_layout_bag_open = !m_map_mode_enabled && revival_panels_bag_open();"):
+                   source.index("    const fixedp<> scale =", source.index(
+                       "    m_revival_layout_bag_open = !m_map_mode_enabled && revival_panels_bag_open();"))]
     harness = r'''#include <algorithm>
 #include <iostream>
 #include <string>
@@ -42,6 +55,7 @@ struct Gate {void interrupt(){}};
 Gate &context(){static Gate value;return value;}
 }
 bool revival_panels_bag_open();
+bool revival_panels_stats_open();
 std::atomic<bool> s_revival_aiming{false};
 #define REVIVAL_IOS 1
 #define REVIVAL_DIAGNOSTIC(...) ((void)0)
@@ -79,7 +93,8 @@ struct Region {
 struct Layer { std::vector<Region*> m_regions; };
 struct TilesFramework {
     int m_active_layer=LAYER_NORMAL;
-    bool m_revival_layout_bag_open=false, m_revival_layout_keyboard_visible=false;
+    bool m_revival_layout_bag_open=false, m_revival_layout_stats_open=false,
+         m_revival_layout_keyboard_visible=false;
     bool m_map_mode_enabled=false, m_revival_sheet_release=false, closed=false;
     Region *m_region_tab=nullptr, *m_region_tile=nullptr;
     revival_bag_layout::bag_layout m_revival_bag_layout;
@@ -112,6 +127,7 @@ struct TilesFramework {
 bool bag_open=false;
 void RevivalDismissBagKeyboard() { }
 bool revival_panels_bag_open(){return bag_open;}
+bool revival_panels_stats_open(){return false;}
 ''' + sheet + "\n" + mouse + "\n" + enter + "\n" + leave + r'''
 int failures=0;
 void result(const std::string &name,bool ok,const std::string &detail) {
