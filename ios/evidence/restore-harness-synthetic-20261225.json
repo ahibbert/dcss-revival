@@ -1,0 +1,11 @@
+{
+  "schema": 1,
+  "manifest": "tmp/restore-harness-synthetic/fixture/manifest.json",
+  "bundle_id": "com.pebblerocket.dcssrevival.uitests",
+  "files": {
+    "saves/QA-SYNTHETIC.sentinel": "5997653636fdda4f9e015f5fb4498b6c85462e0d3bfe01c3e0dfd6dae9a58e99"
+  },
+  "working_copy_refused": true,
+  "restore_hashes_match": true,
+  "scope": "offline host rehearsal only"
+}
