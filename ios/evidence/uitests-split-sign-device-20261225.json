@@ -1,0 +1,53 @@
+{
+  "schema": 1,
+  "date": "2026-12-25",
+  "route_diff": {
+    "player_route": "ios/sign-and-install.sh stages the already-built app at ~/dcss-stage before GUI codesign because its comments state GUI-agent processes cannot write the external work volume (TCC).",
+    "uitests_route_before_fix": "io.dcssrevival.uitests-sign.once invoked ios/build-sign-install-uitests.sh end to end from the external checkout; build-game-ios.sh invokes gen-host.sh and tilegen there.",
+    "finding": "The GUI agent ran tilegen against its executable in the external-volume stage, while the successful direct route ran with login-shell access. The working player route avoids GUI-agent external-volume writes. The split route removed host generation from the GUI agent and the GUI sign-only phase completed. This supports the external-volume/TCC route difference; the prior root trace did not capture a failing syscall."
+  },
+  "fix": {
+    "host_command": "ios/build-sign-install-uitests.sh --build-only",
+    "gui_command": "ios/sign-install-uitests-gui.sh --sign-only",
+    "gui_stage": "/Users/aydinsareff-hibbert/dcss-uitests-stage/StoneSoupRevival.app",
+    "rationale": "Run host generators, tilegen, compile, package-identity validation and player-payload parity in the login shell; the GUI LaunchAgent copies the unsigned package to a home-directory stage and performs profile embedding and codesign only."
+  },
+  "host_build": {
+    "exit": 0,
+    "tilegen": "All eight image and source generation pairs completed.",
+    "bundle_id": "com.pebblerocket.dcssrevival.uitests",
+    "payload_parity": "No differences except Info.plist and executable."
+  },
+  "signing": {
+    "route": "GUI LaunchAgent io.dcssrevival.uitests-sign.once",
+    "timestamp": "2026-12-25T14:24:33+1100",
+    "bundle_id": "com.pebblerocket.dcssrevival.uitests",
+    "codesign_verify_deep_strict": "passed; valid on disk and satisfies designated requirement",
+    "profile_uuid": "e2b42639-1894-40d8-9f52-66afcf383adb",
+    "team_id": "Z8RNM9MW75",
+    "player_payload_parity_after_signing": "No differences except Info.plist, executable, embedded profile and code signature metadata."
+  },
+  "device": {
+    "device": "iPhone 16 Pro Max, 00008140-000C31683A01801C",
+    "installed_bundle_id": "com.pebblerocket.dcssrevival.uitests",
+    "install_result": "App installed; reported installation URL under the test bundle application container.",
+    "seed": {
+      "name": "QaElmDec26",
+      "source_sha256": "ebd270144a6acb7177f59645cd91f96f5da10891b3a34f7adb18f533a33c8643",
+      "destination": "appDataContainer/com.pebblerocket.dcssrevival.uitests/Documents/StoneSoupRevival/saves/QaElmDec26.cs",
+      "post_launch_sha256": "ebd270144a6acb7177f59645cd91f96f5da10891b3a34f7adb18f533a33c8643",
+      "resume_proof": "not demonstrated; the save remaining byte-identical does not prove the game loaded it"
+    },
+    "launch": "Process 1942 remained alive after launch. A screenshot 16 seconds after launch was blank black; retained as uitests-first-launch-20261225.png.",
+    "resume": "blocked; no visible loaded character state or usable interaction was captured",
+    "restore": "not run because the required resume proof did not pass",
+    "bounded_checks": {
+      "self_target_yes_no": "not run; no accessible live UI",
+      "save_exit_both_entry_points": "not run; no accessible live UI",
+      "cold_launch_presentation": "attempted; blank black screenshot at 16 seconds while app process remained alive",
+      "startup_overlay_crash": "not attempted; no accessible live UI"
+    },
+    "control_blocker": "iPhone Mirroring displays 'iPhone Mirroring Is Locked — Enter the Mac login for Aydin Sareff-Hibbert to continue.' The login credential was not entered."
+  },
+  "qualification": "No resume or byte-for-byte restore qualification; no manifest sign-off or promotion. No player bundle/container was accessed."
+}
