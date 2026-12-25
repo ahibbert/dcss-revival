@@ -1,0 +1,5 @@
+Launched application with com.pebblerocket.dcssrevival bundle identifier.
+Waiting for the application to terminate...
+2026-12-26 06:03:57.585 StoneSoupRevival[6957:1237036] You need UIApplicationSupportsIndirectInputEvents in your Info.plist for mouse support
+2026-12-26 06:03:57.625 StoneSoupRevival[6957:1237036] Unbalanced calls to begin/end appearance transitions for <SDL_uikitviewcontroller: 0x109b60000>.
+2026-12-26 06:03:57.625 StoneSoupRevival[6957:1237036] Unbalanced calls to begin/end appearance transitions for <SDL_uikitviewcontroller: 0x109b60000>.
