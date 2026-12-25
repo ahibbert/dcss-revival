@@ -45,6 +45,8 @@ struct TilesFramework {
     void place(int available, bool aiming=true, bool matched=true) {
         struct {int y=320;} m_windowsz;
         struct {bool matched;int bottom;} bag_geometry{matched,available};
+        m_revival_content_bottom=bag_geometry.matched
+            ? min(m_windowsz.y,bag_geometry.bottom) : m_windowsz.y;
         const int revival_top=50,min_msg_h=36,ENV_SHOW_DIAMETER=17,m_stat_x_divider=300;
         bool message_overlay=false;
         tile.dx=tile.dy=42;
@@ -60,7 +62,8 @@ struct TilesFramework {
                   "visible radius fits above action row and outside prompt");
             check(!message_overlay,"prompt is separate from playable tiles");
         } else {
-            check(m_revival_content_bottom==320,"unsuitable or non-target layout restores height");
+            check(m_revival_content_bottom==(matched?min(320,available):320),
+                  "message content avoids controls even outside targeting");
         }
     }
 };

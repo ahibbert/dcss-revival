@@ -70,7 +70,7 @@ static std::vector<SDL_Event> events;
 static int SDL_PushEvent(SDL_Event *e) {if(!accept)return 0;events.push_back(*e);return 1;}
 static const char *SDL_GetError(){return "test rejection";}
 static double bottom;
-static bool revival_publish_control_geometry(double,double,double top,...) {bottom=top;return false;}
+static bool revival_publish_control_geometry(double,double,double,double top,...) {bottom=top;return false;}
 static void RevivalWakePanelGeometry(Window*){}
 ''' + part('static inline void RevivalMovementOverlayVisibility(', '// The SWIPE layer:', '') + r'''
 @interface Controls : NSObject {

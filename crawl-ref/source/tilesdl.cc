@@ -1165,6 +1165,7 @@ static std::atomic<bool> s_revival_aiming{false};
 struct revival_control_geometry
 {
     double aspect = 0;
+    double safe_top = 0;
     double safe_bottom = 0;
     double cluster_top = 0;
     double safe_left = 0;
@@ -1248,26 +1249,29 @@ bool revival_panels_stats_open()
     return s_revival_phone_ui && s_revival_stats_open;
 }
 
-bool revival_publish_control_geometry(double aspect, double safe_bottom,
+bool revival_publish_control_geometry(double aspect, double safe_top,
+                                      double safe_bottom,
                                       double cluster_top, double safe_left,
                                       double safe_right, double keyboard_x,
                                       double keyboard_y, double keyboard_width,
                                       double keyboard_height, bool keyboard_visible)
 {
     std::lock_guard<std::mutex> lock(s_revival_control_geometry_mutex);
-    const bool valid = std::isfinite(aspect) && std::isfinite(safe_bottom)
+    const bool valid = std::isfinite(aspect) && std::isfinite(safe_top)
+        && std::isfinite(safe_bottom)
         && std::isfinite(cluster_top) && std::isfinite(safe_left)
         && std::isfinite(safe_right) && std::isfinite(keyboard_x)
         && std::isfinite(keyboard_y) && std::isfinite(keyboard_width)
         && std::isfinite(keyboard_height) && aspect > 0
-        && safe_bottom >= 0 && cluster_top >= 0
+        && safe_top >= 0 && safe_bottom >= 0 && cluster_top >= 0
         && safe_left >= 0 && safe_right >= 0
         && (!keyboard_visible || (keyboard_width > 0 && keyboard_height > 0));
-    const revival_control_geometry next = {aspect, safe_bottom, cluster_top,
+    const revival_control_geometry next = {aspect, safe_top, safe_bottom, cluster_top,
         safe_left, safe_right, keyboard_x, keyboard_y, keyboard_width,
         keyboard_height, keyboard_visible, valid};
     const bool changed = next.valid != s_revival_control_geometry.valid
         || next.aspect != s_revival_control_geometry.aspect
+        || next.safe_top != s_revival_control_geometry.safe_top
         || next.safe_bottom != s_revival_control_geometry.safe_bottom
         || next.cluster_top != s_revival_control_geometry.cluster_top
         || next.safe_left != s_revival_control_geometry.safe_left
@@ -1299,7 +1303,7 @@ static revival_bag_layout::usable_area _revival_capture_bag_geometry(
         geometry = s_revival_control_geometry;
     }
     return revival_bag_layout::capture(width, height, normal_bottom,
-        geometry.aspect, geometry.safe_bottom, geometry.cluster_top,
+        geometry.aspect, geometry.safe_top, geometry.safe_bottom, geometry.cluster_top,
         geometry.safe_left, geometry.safe_right, geometry.keyboard_x,
         geometry.keyboard_y, geometry.keyboard_width, geometry.keyboard_height,
         geometry.keyboard_visible, geometry.valid);
@@ -1628,11 +1632,14 @@ void TilesFramework::do_layout()
         // before laying out the dungeon and message bands below it.
         m_region_stat->resize_to_fit(m_windowsz.x, m_windowsz.y);
         m_region_stat->resize(m_region_stat->mx, _revival_stat_lines());
-        m_region_stat->place(0, 0, 0);
+        const int safe_top = bag_geometry.matched
+            ? static_cast<int>(std::ceil(bag_geometry.safe_top * m_windowsz.y))
+            : 0;
+        m_region_stat->place(0, safe_top, 0);
         m_stat_col = 0;
         m_stat_x_divider = m_windowsz.x;
         sidebar_pw = m_windowsz.x;
-        revival_top = _revival_stat_lines() * m_region_stat->dy;
+        revival_top = safe_top + _revival_stat_lines() * m_region_stat->dy;
     }
     else if (use_small_layout)
     {
@@ -1698,11 +1705,13 @@ void TilesFramework::do_layout()
     // Then, the optimal situation without the overlay - we can fit both
     // Options.view_max_height and at least Options.msg_min_height in the space.
 
-    // Reuse the exact native control inset. A docked keyboard may
-    // temporarily leave too little space for even a single row of tiles.
-    // Keep a usable view then, until the player dismisses it with KB.
+    // Reuse the exact native control inset so messages and gameplay do
+    // not render under the touch cluster. A docked keyboard may leave too
+    // little space for a full sight radius; keep a usable view until KB is
+    // dismissed, while retaining the message/control separation.
     m_revival_dungeon_top = revival_top;
-    m_revival_content_bottom = m_windowsz.y;
+    m_revival_content_bottom = bag_geometry.matched
+        ? min(m_windowsz.y, bag_geometry.bottom) : m_windowsz.y;
     const bool aim_fits = aiming && bag_geometry.matched
         && m_stat_x_divider >= ENV_SHOW_DIAMETER
         && bag_geometry.bottom >= revival_top + min_msg_h + ENV_SHOW_DIAMETER;
@@ -1710,7 +1719,8 @@ void TilesFramework::do_layout()
     revival_aim::context().publish_room(aim_fits);
 #endif
     if (aim_fits)
-        m_revival_content_bottom = min(m_windowsz.y, bag_geometry.bottom);
+        m_revival_content_bottom = min(m_revival_content_bottom,
+                                       bag_geometry.bottom);
     const int layout_height = m_revival_content_bottom - revival_top;
     if (aim_fits && !m_map_mode_enabled)
     {
@@ -1813,7 +1823,8 @@ void TilesFramework::do_layout()
     {
         m_region_msg->place(0, revival_top, 0);
         // TODO: Maybe add an option to place overlay at the bottom.
-        m_region_msg->resize_to_fit(m_stat_x_divider, min_msg_h);
+        m_region_msg->resize_to_fit(m_stat_x_divider,
+                                    min(min_msg_h, layout_height));
     }
     else
     {
@@ -2212,7 +2223,7 @@ void TilesFramework::layout_statcol()
         m_region_tab->dy = REVIVAL_BAG_CELL_PX;
         m_region_tab->set_bag_layout(true);
         const int stat_bottom = portrait
-            ? _revival_stat_lines() * m_region_stat->dy : m_region_stat->ey;
+            ? m_revival_dungeon_top : m_region_stat->ey;
         const int full_top = m_revival_message_overlay
             ? max(stat_bottom, m_region_msg->ey) : stat_bottom;
         const int full_bottom = m_revival_message_overlay
@@ -2265,7 +2276,7 @@ void TilesFramework::layout_statcol()
         // REVIVAL (iOS portrait): anchor the stat column at the bottom edge
         // of the top stat band, matching do_layout's pixel calculation.
         m_statcol_top = portrait
-            ? _revival_stat_lines() * m_region_stat->dy
+            ? m_revival_dungeon_top
             : m_region_stat->ey;
         if (portrait && m_revival_message_overlay)
             m_statcol_top = max(m_statcol_top, m_region_msg->ey);

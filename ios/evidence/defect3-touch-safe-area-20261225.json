@@ -1,0 +1,53 @@
+{
+  "date": "2026-12-25",
+  "scope": [
+    "forced tutorial --more-- touch dismissal and message/control overlap",
+    "portrait iPhone top safe area for the compact status band"
+  ],
+  "device_observation": {
+    "method": "read-only devicectl process listing and screenshot capture",
+    "player_process": {
+      "pid": 2474,
+      "bundle_executable_path": "/private/var/containers/Bundle/Application/325D5C31-8C54-4621-A713-C09F457E61D5/StoneSoupRevival.app/StoneSoupRevival",
+      "observed_alive": true
+    },
+    "screenshot": "/tmp/dcss-player-readonly-defect3-20261225.png",
+    "screenshot_observation": "Messages was foreground; the game screen was not visible.",
+    "limits": "Process presence establishes alive, not whether the game thread is waiting or spinning. No app launch, termination, tap, container access, install, or save access was performed."
+  },
+  "more_prompt": {
+    "path": "crawl-ref/source/message.cc",
+    "mechanism": "The tutorial path calls readkey_more(user_forced=true). TilesFramework::handle_mouse returns CK_MOUSE_CLICK for a left press during MOUSE_MODE_MORE, including through the modal guard. readkey_more's old predicate rejected CK_MOUSE_CLICK whenever user_forced was true, leaving only Space, Return, keypad Enter, Escape, or the native More sentinel as exits. The native buttons are separate UIKit targets, so a touch-area tap could not produce a keyboard key.",
+    "modal_guard_relation": "The 26a44e2fa1 modal guard prevents a press from reaching inventory actions. This is the later readkey_more dismissal predicate, a separate path.",
+    "fix": "On iOS CK_MOUSE_CLICK dismisses both ordinary and forced --more-- waits. The UIKit control buttons retain their own hit targets."
+  },
+  "layout": {
+    "fix": "Publish safeAreaInsets.top to the tile layout. The portrait status region starts at that inset, and the dungeon/message bands start below the inset plus the five status rows. Constrain the message content bottom to the native control obstruction for all layouts, and cap overlay message height to available content.",
+    "stat_strip": "Lines 2-5 shared the same missing top inset because all five compact status rows were placed at y=0.",
+    "host_geometry": {
+      "device": "iPhone 16 Pro Max",
+      "logical_points": [440, 956],
+      "safe_insets_points": {"top": 62, "bottom": 34},
+      "native_cluster_top_points": 868,
+      "sdl_surface_pixels": [1320, 2868],
+      "status_band_top_pixels": 186,
+      "message_content_bottom_pixels": 2604,
+      "result": "All five status rows begin below the top inset; the message content ends at the native cluster top."
+    }
+  },
+  "host_check": {
+    "script": "ios/tests/defect3-touch-layout.py",
+    "result": "7/7 checks passed",
+    "method": "Compiled the production more-input predicate with the iOS branch, and used the production RevivalControlsLayout and RevivalBagLayout helpers with iPhone 16 Pro Max geometry. Static wiring checks cover the UIKit-to-engine safe-top bridge, stat-band placement, message-area bottom constraint, and overlay height cap.",
+    "limitation": "This is a source-level synthetic input/layout regression. A full host tiles gameplay run that loads a synthetic save and triggers the tutorial item text was not performed. The physical device screen was not visible in the read-only screenshot."
+  },
+  "delivery": {
+    "ios_tests": "46/46 scripts passed with TMPDIR on the development volume.",
+    "player_install": "Not attempted: the existing player process was still alive, and replacing the installed app could disturb the frozen game. Aydin must preserve/resolve that live game and explicitly confirm that replacement is safe before an install route is used.",
+    "device_confirmation_needed": [
+      "Tap the forced tutorial --more-- message area and confirm it advances.",
+      "Confirm the message text stays clear of the bottom-right controls.",
+      "Confirm all five compact status rows and bars sit below the iPhone 16 Pro Max cutout."
+    ]
+  }
+}

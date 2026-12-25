@@ -10,6 +10,7 @@ namespace revival_bag_layout
 struct usable_area
 {
     bool matched = false;
+    double safe_top = 0;
     int safe_left = 0;
     int safe_right = 0;
     bool keyboard_visible = false;
@@ -129,18 +130,19 @@ inline bag_layout plan_bag_layout(const usable_area &area, int top, int bottom,
 // Coordinates are normalized from the top of the host view. Geometry from
 // UIKit is accepted only for the matching game-window aspect ratio.
 inline usable_area capture(int width, int height, int normal_bottom,
-                           double aspect, double safe_bottom,
+                           double aspect, double safe_top, double safe_bottom,
                            double cluster_top, double safe_left_inset,
                            double safe_right_inset, double keyboard_x,
                            double keyboard_y, double keyboard_width,
                            double keyboard_height, bool keyboard_visible,
                            bool valid)
 {
-    usable_area result{false, 0, width, false, normal_bottom};
+    usable_area result{false, 0, 0, width, false, normal_bottom};
     if (!valid || width <= 0 || height <= 0
         || std::fabs(aspect - static_cast<double>(width) / height) > 0.02)
         return result;
     result.matched = true;
+    result.safe_top = std::max(0.0, std::min(1.0, safe_top));
     const auto pixel = [](double fraction, int extent) {
         return static_cast<int>(std::floor(
             std::max(0.0, std::min(1.0, fraction)) * extent));

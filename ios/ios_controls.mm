@@ -92,7 +92,8 @@ extern void revival_panels_configure(bool phone_ui, bool bag_ui);
 extern void revival_panels_set(bool bag_open, bool stats_open);
 extern bool revival_panels_bag_open();
 extern bool revival_panels_stats_open();
-extern bool revival_publish_control_geometry(double aspect, double safe_bottom,
+extern bool revival_publish_control_geometry(double aspect, double safe_top,
+                                             double safe_bottom,
                                              double cluster_top,
                                              double safe_left = 0,
                                              double safe_right = 0,
@@ -1412,7 +1413,7 @@ static NSInteger RevivalReadMovementMode(NSUserDefaults *defaults)
     for (UIView *view in _ownedViews)
         [view removeFromSuperview];
     _hostWindow = nil;
-    if (revival_publish_control_geometry(0, 0, 0))
+    if (revival_publish_control_geometry(0, 0, 0, 0))
         RevivalWakePanelGeometry(host);
 }
 
@@ -1482,7 +1483,7 @@ static NSInteger RevivalReadMovementMode(NSUserDefaults *defaults)
             button.hidden = YES;
             button.enabled = NO;
         }
-        if (revival_publish_control_geometry(0, 0, 0))
+        if (revival_publish_control_geometry(0, 0, 0, 0))
             RevivalWakePanelGeometry(_hostWindow);
         return;
     }
@@ -1570,11 +1571,12 @@ static NSInteger RevivalReadMovementMode(NSUserDefaults *defaults)
 
     const double safeBottom = (CGRectGetMaxY(bounds) - safe.bottom
         - CGRectGetMinY(bounds)) / bounds.size.height;
+    const double safeTop = safe.top / bounds.size.height;
     const double clusterTop = (result.obstruction_top - CGRectGetMinY(bounds))
         / bounds.size.height;
     const bool keyboardVisible = !CGRectIsEmpty(keyboard);
     if (revival_publish_control_geometry(bounds.size.width / bounds.size.height,
-            safeBottom, clusterTop, safe.left / bounds.size.width,
+            safeTop, safeBottom, clusterTop, safe.left / bounds.size.width,
             safe.right / bounds.size.width,
             keyboardVisible ? (keyboard.origin.x - bounds.origin.x) / bounds.size.width : 0,
             keyboardVisible ? (keyboard.origin.y - bounds.origin.y) / bounds.size.height : 0,

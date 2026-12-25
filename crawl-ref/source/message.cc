@@ -1875,6 +1875,22 @@ void clear_messages(bool force)
 
 static bool autoclear_more = false;
 
+static bool _more_input_dismisses(int keypress, bool user_forced)
+{
+    if (keypress == ' ' || keypress == '\r' || keypress == '\n'
+        || keypress == CK_NUMPAD_ENTER || key_is_escape(keypress))
+        return true;
+#ifdef REVIVAL_IOS
+    // A tap in the message area is a complete touch dismissal,
+    // including tutorial-forced pauses. Native controls have their
+    // own UIKit targets and never enter this modal mouse path.
+    UNUSED(user_forced);
+    return keypress == CK_MOUSE_CLICK;
+#else
+    return !user_forced && keypress == CK_MOUSE_CLICK;
+#endif
+}
+
 void set_more_autoclear(bool on)
 {
     autoclear_more = on;
@@ -1912,10 +1928,7 @@ static void readkey_more(bool user_forced)
             continue;
         }
     }
-    while (keypress != ' ' && keypress != '\r' && keypress != '\n'
-           && keypress != CK_NUMPAD_ENTER
-           && !key_is_escape(keypress)
-           && (user_forced || keypress != CK_MOUSE_CLICK));
+    while (!_more_input_dismisses(keypress, user_forced));
 
     if (key_is_escape(keypress))
         set_more_autoclear(true);

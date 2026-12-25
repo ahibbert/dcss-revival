@@ -400,7 +400,8 @@ void revival_panels_configure(bool phone_ui, bool bag_ui);
 void revival_panels_set(bool bag_open, bool stats_open);
 bool revival_panels_bag_open();
 bool revival_panels_stats_open();
-bool revival_publish_control_geometry(double aspect, double safe_bottom,
+bool revival_publish_control_geometry(double aspect, double safe_top,
+                                      double safe_bottom,
                                       double cluster_top,
                                       double safe_left = 0,
                                       double safe_right = 0,
