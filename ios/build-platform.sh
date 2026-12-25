@@ -19,6 +19,9 @@ revival_configure_build_platform() {
       ;;
     *) echo "DCSS_SDK must be iphoneos or iphonesimulator" >&2; exit 2 ;;
   esac
+  if [[ "$DCSS_SDK" = iphoneos && -n "${REVIVAL_DEVICE_DIST:-}" ]]; then
+    DIST=$REVIVAL_DEVICE_DIST
+  fi
   VCPKG=${VCPKG:-$WORK/sim-vcpkg/installed/arm64-$DCSS_SDK-dcss17}
   export DCSS_SDK SDK TARGET_TRIPLE BUILD DIST VCPKG
 }

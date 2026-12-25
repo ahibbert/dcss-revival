@@ -1,0 +1,12 @@
+{
+  "bundle_id": "com.pebblerocket.dcssrevival.uitests",
+  "bundle_id_registered": true,
+  "bundle_id_resource_id": "89DW4FDK2G",
+  "profile_created": true,
+  "profile_resource_id": "FLR3SV8G3J",
+  "profile_uuid": "e2b42639-1894-40d8-9f52-66afcf383adb",
+  "profile_type": "IOS_APP_DEVELOPMENT",
+  "route": "ios/make-uitests-profile.py via App Store Connect API",
+  "saved_profile": "/tmp/dcss-revival-uitests-dev.mobileprovision",
+  "scope": "test identity only; no signing, install, device command, upload, or release"
+}
