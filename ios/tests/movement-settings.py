@@ -73,7 +73,7 @@ typedef Control UILabel;
 ''' + key + "\n" + reader + r'''
 @interface Controller:NSObject {
 @public
-    Control *_hostWindow,*_settingsCard,*_settingsTitle,*_settingsHelp,*_settingsDone,*_settingsBody;
+    Control *_hostWindow,*_settingsCard,*_settingsTitle,*_settingsHelp,*_settingsDone,*_settingsBody,*_settingsReturnToMenu;
     NSArray<UIButton*> *_schemeButtons;
     CGRect _settingsSafeBounds;
     CGSize _settingsLineHeights;
@@ -109,7 +109,7 @@ int main(){@autoreleasepool{
     }
     Controller *c=[Controller new];
     c->_hostWindow=[Control new];c->_settingsCard=[Control new];c->_settingsBody=[Control new];
-    c->_settingsTitle=[Control new];c->_settingsHelp=[Control new];c->_settingsDone=[Control new];
+    c->_settingsTitle=[Control new];c->_settingsHelp=[Control new];c->_settingsDone=[Control new];c->_settingsReturnToMenu=[Control new];
     c->_schemeButtons=@[[Control new],[Control new],[Control new]];
     for(int i=0;i<3;++i){
         Control *b=c->_schemeButtons[i];b.tag=(i+2)%3;b.caption=[Control new];

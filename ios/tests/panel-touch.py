@@ -33,6 +33,7 @@ program = r'''
 #include <vector>
 #include "RevivalMovement.h"
 #include "RevivalPanelGeometry.h"
+#include "RevivalSwipeGeometry.h"
 #define RevivalLogControls(...) ((void)0)
 @interface UIView : NSObject
 @property (nonatomic) CGRect frame,bounds;
