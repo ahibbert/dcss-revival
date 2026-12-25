@@ -1792,6 +1792,14 @@ SizeReq Popup::_get_preferred_size(Direction dim, int prosp_width)
 #endif
 }
 
+static int _popup_content_width(bool portrait, int available, int minimum,
+                                int natural)
+{
+    if (portrait)
+        return max(1, min(available, natural));
+    return max(minimum, min(available, natural));
+}
+
 void Popup::_allocate_region()
 {
     Region region = m_region;
@@ -1817,7 +1825,12 @@ void Popup::_allocate_region()
                            m_region.width, m_region.height, hsr.min, hsr.nat);
 #endif
 #ifdef USE_TILE_LOCAL
-    region.width = max(hsr.min, min(region.width, hsr.nat));
+    // On portrait phones a menu's natural minimum can exceed the entire
+    // usable viewport (long inventory rows, spell names, or descriptions).
+    // Prefer a clipped/wrapped menu inside the available width over a
+    // centred popup that extends beyond both screen edges.
+    region.width = _popup_content_width(tiles.revival_portrait(), region.width,
+                                        hsr.min, hsr.nat);
     if (revival_startup_portrait)
     {
         const int before = region.width;
