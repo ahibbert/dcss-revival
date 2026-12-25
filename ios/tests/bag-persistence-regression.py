@@ -179,7 +179,12 @@ void modal_preemption() {
 void deliberate_close_paths() {
     { Region tab,dungeon; auto f=setup(tab,dungeon,false);
       wm_mouse_event e{wm_mouse_event::PRESS,wm_mouse_event::LEFT,510,10}; int key=f.handle_mouse(e);
-      result("dungeon deliberate close",key==0 && f.closed && !bag_open,"key="+std::to_string(key)+" closed="+std::to_string(f.closed)); }
+      result("dungeon tap does not implicitly close",key==0 && !f.closed && bag_open,
+             "key="+std::to_string(key)+" closed="+std::to_string(f.closed)); }
+    { Region tab,dungeon; auto f=setup(tab,dungeon,true);
+      wm_mouse_event e{wm_mouse_event::PRESS,wm_mouse_event::LEFT,350,60}; int key=f.handle_mouse(e);
+      result("outside sheet tap does not implicitly close",key==0 && !f.closed && bag_open,
+             "key="+std::to_string(key)+" closed="+std::to_string(f.closed)); }
     { Region tab,dungeon; auto f=setup(tab,dungeon,true);
       wm_mouse_event p{wm_mouse_event::PRESS,wm_mouse_event::LEFT,270,10}; f.handle_mouse(p);
       wm_mouse_event r{wm_mouse_event::RELEASE,wm_mouse_event::LEFT,270,10}; int key=f.handle_mouse(r);

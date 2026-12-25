@@ -1,0 +1,45 @@
+{
+  "date": "2026-12-25",
+  "screenshot": "/Users/aydinsareff-hibbert/dcss-defect34-screenshot-20261225.jpg",
+  "observed": "The inventory is open and the vertical category column is cut at the left display edge.",
+  "bag_persistence": {
+    "protected_fix": "75db2e725628f33b1389b37ebde0ee7625f8e44d",
+    "what_it_changed": "Removed revival_close_bag() after a successful item action returned from the inventory region. HEAD already contains that item-action fix.",
+    "remaining_head_paths_before_this_change": [
+      "A left press on the dungeon outside the bag closed it.",
+      "A left press outside a compact bag sheet closed it."
+    ],
+    "fix": "Removed those implicit tap-close paths. Only the native bag toggle or the compact sheet Close control calls revival_close_bag().",
+    "build_4_comparison": "No TestFlight build 4 archive, executable hash receipt, or source revision mapping is present in this tree, so its exact source identity cannot be proven here. The observed item-close behavior is consistent with a build predating 75db2e7256, whose earlier source explicitly folded the bag after item actions. Current HEAD contained that item-action fix but retained the two implicit outside-tap close paths, which this change removes.",
+    "regression": {
+      "script": "ios/tests/bag-persistence-regression.py",
+      "result": "PASS",
+      "cases": [
+        "Two consecutive item actions keep ordinary bag open.",
+        "Two consecutive item actions keep compact sheet open.",
+        "Dungeon tap does not implicitly close bag.",
+        "Outside-sheet tap does not implicitly close bag.",
+        "Explicit sheet Close still closes bag."
+      ]
+    }
+  },
+  "edge_layout": {
+    "fix": "The UIKit-to-engine layout bridge adds a 12 pt rounded-edge clearance to both side insets. All bag-open category-column layouts consume these insets; the existing safe-bottom and control-cluster obstruction remain in effect.",
+    "host_geometry": {
+      "device": "iPhone 16 Pro Max",
+      "logical_points": [440, 956],
+      "safe_insets_points": {"top": 62, "left": 0, "bottom": 34, "right": 0},
+      "edge_clearance_points": {"left": 12, "right": 12},
+      "sdl_surface_pixels": [1320, 2868],
+      "captured_insets_pixels": {"left": 36, "right": 36},
+      "message_content_bottom_pixels": 2604,
+      "control_cluster_top_points": 868,
+      "result": "Category-column safe bounds are x=36 through x=1284 px; message content ends at the cluster top and remains above the 34 pt bottom safe area."
+    },
+    "host_check": "ios/tests/defect3-touch-layout.py uses production RevivalControlsLayout and RevivalBagLayout helpers and checks UIKit edge padding wiring; focused run passed 8/8."
+  },
+  "device_and_delivery": {
+    "device_confirmation": "The screenshot shows the clipping, but no fixed build was installed or tapped. Confirm the left category column, all four edge clearances, persistent item presses, and explicit close actions on device.",
+    "install": "Not attempted because the previously observed player process was alive; replacing the player app could disturb the live game. Aydin must resolve/preserve it and confirm replacement is safe before install."
+  }
+}

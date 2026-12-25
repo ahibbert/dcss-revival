@@ -27,6 +27,11 @@ assert "while (!_more_input_dismisses(keypress, user_forced));" in message
 assert "m_region_msg->resize_to_fit(m_stat_x_divider,\n                                    min(min_msg_h, layout_height));" in tiles
 assert "m_region_stat->place(0, safe_top, 0);" in tiles
 assert "safe.top / bounds.size.height" in controls
+assert "const double edgePadding = std::min(12.0, bounds.size.width * 0.04);" in controls
+assert "(safe.left + edgePadding) / bounds.size.width" in controls
+assert "(safe.right + edgePadding) / bounds.size.width" in controls
+assert "? (portrait ? m_revival_layout_safe_left" in tiles
+assert "max(m_revival_layout_safe_left,\n                      m_revival_layout_safe_right - m_region_tab->wx)" in tiles
 assert "bag_geometry.bottom) : m_windowsz.y" in tiles
 
 program = r'''
@@ -62,8 +67,9 @@ int main() {
     const double safe_bottom=(hpt-bottompt)/hpt;
     const double cluster_top=native.obstruction_top/hpt;
     const int width=1320, height=2868;
+    const double edge_inset=12.0/wpt;
     auto area=revival_bag_layout::capture(width,height,height, width/(double)height,
-        safe_top,safe_bottom,cluster_top,0,0,0,0,0,0,false,true);
+        safe_top,safe_bottom,cluster_top,edge_inset,edge_inset,0,0,0,0,false,true);
     const int hud_top=(int)std::ceil(area.safe_top*height);
     check(area.matched&&hud_top==186&&hud_top>=toppt*3,
           "all five portrait stat lines start below 62pt cutout inset");
@@ -71,6 +77,8 @@ int main() {
           &&area.bottom<=native.obstruction_top*3+1,
           "message content ends at or above native touch cluster");
     check(area.bottom<height-bottompt*3,"message content also respects bottom safe area");
+    check(area.safe_left==36&&area.safe_right==width-36,
+          "bag/category column and right edge keep 12pt rounded-screen clearance");
     if(errors){std::fprintf(stderr,"%d/%d failures\n",errors,checks);return 1;}
     std::printf("PASS %d forced-more and iPhone 16 Pro Max layout checks; safe top=%dpx, message bottom=%dpx, control top=%.1fpt\n",
         checks,hud_top,area.bottom,native.obstruction_top);

@@ -651,12 +651,8 @@ int TilesFramework::revival_sheet_mouse(wm_mouse_event &event)
     }
     if (!contains_content(sheet, x, y))
     {
-        const bool toolbar = sheet.toolbar_visible && x >= sheet.sheet_x
-            && x < sheet.sheet_x + sheet.sheet_width
-            && y >= sheet.toolbar_y && y < sheet.clip_y;
-        if (!toolbar && event.button == wm_mouse_event::LEFT
-            && sheet.mode != bag_mode::unmatched)
-            revival_close_bag();
+        // A tap outside the sheet is not an explicit close choice. Only
+        // the Close toolbar button or the native bag toggle may fold it.
         return 0;
     }
     if (!m_region_tab || !m_region_tab->inside(x, y))
@@ -681,6 +677,7 @@ int TilesFramework::handle_mouse(wm_mouse_event &event)
 {
     const bool revival_bag_open = !m_map_mode_enabled && revival_panels_bag_open();
     // REVIVAL: trace real game-side mouse routing while diagnosing bag taps.
+#if defined(REVIVAL_VERBOSE_DIAGNOSTICS)
     const bool revival_tab_inside = m_region_tab
         && m_region_tab->inside(event.px, event.py);
     const bool revival_dungeon_inside = m_region_tile
@@ -691,6 +688,7 @@ int TilesFramework::handle_mouse(wm_mouse_event &event)
                            event.button, m_active_layer,
                            m_region_tab ? m_region_tab->active_tab() : -1,
                            revival_tab_inside ? 1 : 0, revival_dungeon_inside ? 1 : 0);
+#endif
 
     // REVIVAL (iOS): a pending modal wait (more / prompt / yesno) owns
     // every left/right press. The region loop below can execute an
@@ -741,23 +739,6 @@ int TilesFramework::handle_mouse(wm_mouse_event &event)
         return 0;
     }
 #endif
-
-    const bool revival_bag_hit = revival_bag_open
-        && m_active_layer == LAYER_NORMAL
-        && revival_bag_inside(event.px, event.py);
-
-    // A map press belongs to the map. Only dismiss a visible gameplay bag.
-    if (revival_bag_open
-        && m_active_layer == LAYER_NORMAL
-        && event.event == wm_mouse_event::PRESS
-        && event.button == wm_mouse_event::LEFT
-        && revival_dungeon_inside && !revival_bag_hit)
-    {
-        REVIVAL_DIAGNOSTIC("REVIVAL bag mouse: dungeon dismissal at %d,%d\n",
-                           event.px, event.py);
-        revival_close_bag();
-        return 0;
-    }
 
     // REVIVAL (iOS): remember whether this press lands on the pulled-up
     // bag grid, for the item-action trace below. The bag itself stays
@@ -815,8 +796,9 @@ int TilesFramework::handle_mouse(wm_mouse_event &event)
         // (24 Dec) that the inventory remains open until he closes it
         // deliberately (bag tab toggle, or a dungeon tap via the
         // dismissal branch above). An earlier version folded the bag
-        // here after every item action, which read in play as the
-        // inventory hiding after every tap.
+    // here after every item action, which read in play as the
+    // inventory hiding after every tap. Other screen taps also do not
+    // dismiss it; closing is reserved for an explicit Close or bag toggle.
         if (revival_press_in_bag)
         {
             REVIVAL_DIAGNOSTIC("REVIVAL bag mouse: item action key=%d at %d,%d; bag stays open\n",
@@ -1494,8 +1476,8 @@ void TilesFramework::revival_apply_panels()
 
 void TilesFramework::revival_close_bag()
 {
-    // Called on the game thread from handle_mouse for deliberate bag
-    // dismissal, such as a dungeon tap or the sheet Close control.
+    // Called on the game thread for explicit bag-toggle or sheet-Close
+    // actions only. Item, dungeon, and outside-sheet taps leave it open.
     s_revival_bag_open = false;
     s_revival_panels_dirty = false;
     do_layout();

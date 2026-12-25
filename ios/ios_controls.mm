@@ -65,6 +65,7 @@
 #include <SDL_syswm.h>
 
 #include <atomic>
+#include <algorithm>
 #include <chrono>
 #include <cmath>
 #include <cstdio>
@@ -1572,12 +1573,16 @@ static NSInteger RevivalReadMovementMode(NSUserDefaults *defaults)
     const double safeBottom = (CGRectGetMaxY(bounds) - safe.bottom
         - CGRectGetMinY(bounds)) / bounds.size.height;
     const double safeTop = safe.top / bounds.size.height;
+    // A zero UIKit side inset still leaves the tab column flush with the
+    // rounded display edge. Keep category controls one touch-safe margin in.
+    const double edgePadding = std::min(12.0, bounds.size.width * 0.04);
     const double clusterTop = (result.obstruction_top - CGRectGetMinY(bounds))
         / bounds.size.height;
     const bool keyboardVisible = !CGRectIsEmpty(keyboard);
     if (revival_publish_control_geometry(bounds.size.width / bounds.size.height,
-            safeTop, safeBottom, clusterTop, safe.left / bounds.size.width,
-            safe.right / bounds.size.width,
+            safeTop, safeBottom, clusterTop,
+            (safe.left + edgePadding) / bounds.size.width,
+            (safe.right + edgePadding) / bounds.size.width,
             keyboardVisible ? (keyboard.origin.x - bounds.origin.x) / bounds.size.width : 0,
             keyboardVisible ? (keyboard.origin.y - bounds.origin.y) / bounds.size.height : 0,
             keyboardVisible ? keyboard.size.width / bounds.size.width : 0,
