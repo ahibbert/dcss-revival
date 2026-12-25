@@ -194,3 +194,25 @@ Owner rulings (Aydin, 24 Dec): all four approved — (a) a touch path for yes/no
 `ios/tests/prompt-enumeration-contract.py` ties named helper entry points and the special pickup wait to source. The GAP rows are intentionally left for the following audit sweep; do not claim all blocking waits have a touch path.
 
 **Build 6 delivery · 25 Dec 2026.** Full host suite: 52 Python scripts, 52 passed, 0 failed. The first pass found two fixture compile errors caused by the Item 2 settings property and Item 3 swipe helper; `movement-settings.py` and `panel-touch.py` fixtures were updated, both passed independently, and the full suite then passed. The version-6 source commit `d1e7784233` was pushed and `ls-remote` matched. A first build attempt at that HEAD caught an Item 5 compile error (the aiming variable was also used by sight-radius fitting); `e5879ed21f` restored that calculation without changing persistent bag presentation, passed `bag-persistence-regression.py`, and was pushed. Final build was produced from `e5879ed21f3eaf5d1fbc04d3cd4b3dd4ba0baa91`, player bundle `com.pebblerocket.dcssrevival`, CFBundleVersion 6. GUI signing completed at `~/dcss-build6-e5879ed21f3eaf5d1fbc04d3cd4b3dd4ba0baa91/StoneSoupRevival.app`; `codesign --verify --deep --strict` passed and the embedded development profile UUID is `5b0bb720-8161-4818-baf7-31578cf19c07`, application identifier `Z8RNM9MW75.com.pebblerocket.dcssrevival`. The executable SHA-256 is `184a6035cc527df44aa1c30d3e6aed672184c1953f278b041e04d38d27092471` and the staged executable byte-matches the build package. The build has no embedded source-commit stamp; provenance is the recorded source HEAD plus build output hash. The iPhone process check returned `Device is not currently reachable` (CoreDevice error 1011), so no install was attempted and the signed package remains staged. No app launch or container access occurred. The final handoff commit follows the build and changes documentation only.
+
+## Full-screen audit sweep · Part 4 host audit · 25 Dec 2026
+
+**Settings and messages.** The native settings card measures its width and maximum height from `UIEdgeInsetsInsetRect`, wraps the scheme/help labels, places the Return to Main Menu action in the scroll body, and pins Done inside the card. The message band continues to use `m_revival_content_bottom`; full-screen message history is a wrapped `formatted_scroller` inside the Popup safe rectangle added at `99465483de`, with touch scrolling and the KB/Escape close route. These are source-contract findings, not rendered-device evidence.
+
+**Blocking-input follow-up.** `--more--` remains COVERED by the Part A Continue control. Ordinary popup yes/no remains COVERED by the touchable Menu. The message-line yes/no edge case (null prompt or `allow_popup=false`) still calls `ui::getch(KMC_CONFIRM)` and has no native Yes/No interaction-box control: GAP remains open. The keyboard can answer it after activating KB, but that does not satisfy the requested interaction-box path.
+
+Direct `getch_ck()` call-site audit:
+
+| Source / wait | Classification and route |
+| --- | --- |
+| `prompt.cc::prompt_for_quantity` initial key, then `prompt_for_int` | KEYBOARD-ONLY — KB opens SDL text input; quantity accepts Enter/`;` or Escape, then numeric line entry |
+| `god-prayer.cc::_prompt_ecu_worship` | Keyboard-deliverable — KB supplies the god letter, Enter, or Escape; no dedicated touch choices |
+| `macro.cc` macro key recording | Keyboard-deliverable — KB supplies the recorded key; not a modal gameplay prompt |
+| `items.cc` pickup confirmation | Existing touch route — click opens the pickup menu; y/n/a/q/Escape remain keyboard answers |
+| `wiz-item.cc` two `kbhit()`-guarded reads | Keyboard-deliverable optional cancellation polls; not blocking when no key is pending |
+| `dbg-maps.cc` two `kbhit()`-guarded Escape polls | Keyboard-deliverable optional cancellation polls; not blocking when no key is pending |
+| `message.cc::readkey_more` | COVERED — generation-checked native Continue and keyboard |
+
+`ui::getch` is the shared blocking key wait used by message-line prompts; its keyboard route is the KB button. Quantity/integer/float and cancellable line entry remain keyboard-only by design. No new hard input trap was found in the direct `getch_ck()` sites; the message-line yes/no touch-box GAP remains as stated.
+
+Host audit test: `ios/tests/portrait-settings-messages-waits.py`. Settings geometry and message history were source-audited; no device rendering or interaction was performed. This Part 4 slice is incomplete pending the message-line yes/no interaction-box implementation and runtime acceptance.
