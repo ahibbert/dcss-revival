@@ -493,8 +493,8 @@ static inline void RevivalMovementOverlayVisibility(
 - (instancetype)initWithWindow:(UIWindow *)window;
 - (void)refreshMoreControl;
 - (void)setYesNoPromptText:(NSString *)text;
-- (void)answerYesNo:(id)sender;
-- (void)yesNoDown:(id)sender;
+- (void)answerYesNo:(UIButton *)sender;
+- (void)yesNoDown:(UIButton *)sender;
 - (void)setMorePromptText:(NSString *)text;
 - (void)invalidateMoreGesture;
 - (CGRect)visibleKeyboardRectForScreenFrame:(CGRect)screenFrame;
@@ -651,13 +651,13 @@ static NSInteger RevivalReadMovementMode(NSUserDefaults *defaults)
     [self refreshMoreControl];
 }
 
-- (void)yesNoDown:(id)sender
+- (void)yesNoDown:(UIButton *)sender
 {
     _yesNoDownGeneration = _yesNoPromptActive && sender.window == _hostWindow
         && !sender.hidden && sender.enabled ? _yesNoGeneration : 0;
 }
 
-- (void)answerYesNo:(id)sender
+- (void)answerYesNo:(UIButton *)sender
 {
     if (!_yesNoPromptActive || sender.window != _hostWindow || sender.hidden
         || !sender.enabled || !_yesNoDownGeneration
