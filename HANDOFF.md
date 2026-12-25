@@ -182,14 +182,14 @@ Owner rulings (Aydin, 24 Dec): all four approved — (a) a touch path for yes/no
 | --- | --- | --- |
 | `--more--`, forced tutorial and ordinary (`message.cc::readkey_more`) | Space/Enter/Escape or Continue | COVERED — native interaction box; keyboard remains available |
 | Text yes/no (`prompt.cc::yesno`, ordinary in-game `USE_TILE_LOCAL`) | y/n; optional a for Always; popup selection | COVERED — existing popup Menu with touch-selectable entries and y/n/a hotkeys |
-| Yes/no with null text or `allow_popup=false` (`yesno`) | y/n/ESC in message-line `ui::getch` | GAP — no native yes/no interaction box for this edge path |
+| Yes/no with null text or `allow_popup=false` (`yesno`) | y/n/ESC in message-line `ui::getch` | COVERED — native Yes/No interaction box; Escape remains keyboard-only |
 | Full-word confirmation (`prompt.cc::confirm_prompt`, iOS path) | choose/confirm popup rows or type required word + Enter; Escape cancels | COVERED — existing touchable Menu rows; free-word entry still uses keyboard |
 | Quantity (`prompt_for_quantity`) | one initial key, then integer text | KEYBOARD-ONLY — numeric/text entry via message input |
 | Integer/float (`prompt_for_int`, `prompt_for_float`) | editable number + Enter/Escape | KEYBOARD-ONLY — message line editor |
 | General line entry (`cio.cc::cancellable_get_line`, `msgwin_get_line`) | editable text + Enter/Escape | KEYBOARD-ONLY — text-entry interaction |
 | Pickup confirmation (`items.cc::pickup`, MOUSE_MODE_YESNO) | y/n/a/q/ESC; click opens pickup menu | COVERED — existing pickup menu touch route on click; keyboard choices remain |
 | Inventory/item menus and other menu-backed confirmations | row selection, confirm/cancel keys | COVERED — existing menu touch path, where these are `Menu` surfaces |
-| Direct command/getch waits outside these prompt helpers | command-specific key(s) | GAP pending audit — source has additional direct `getch_ck()` sites whose semantics need individual classification |
+| Direct command/getch waits outside these prompt helpers | command-specific key(s) | COVERED or KEYBOARD-ONLY by call site — see the Part 4 direct `getch_ck()` audit below |
 
 `ios/tests/prompt-enumeration-contract.py` ties named helper entry points and the special pickup wait to source. The GAP rows are intentionally left for the following audit sweep; do not claim all blocking waits have a touch path.
 
@@ -199,7 +199,7 @@ Owner rulings (Aydin, 24 Dec): all four approved — (a) a touch path for yes/no
 
 **Settings and messages.** The native settings card measures its width and maximum height from `UIEdgeInsetsInsetRect`, wraps the scheme/help labels, places the Return to Main Menu action in the scroll body, and pins Done inside the card. The message band continues to use `m_revival_content_bottom`; full-screen message history is a wrapped `formatted_scroller` inside the Popup safe rectangle added at `99465483de`, with touch scrolling and the KB/Escape close route. These are source-contract findings, not rendered-device evidence.
 
-**Blocking-input follow-up.** `--more--` remains COVERED by the Part A Continue control. Ordinary popup yes/no remains COVERED by the touchable Menu. The message-line yes/no edge case (null prompt or `allow_popup=false`) still calls `ui::getch(KMC_CONFIRM)` and has no native Yes/No interaction-box control: GAP remains open. The keyboard can answer it after activating KB, but that does not satisfy the requested interaction-box path.
+**Blocking-input follow-up.** `--more--` remains COVERED by the Part A Continue control. Ordinary popup yes/no remains COVERED by the touchable Menu. Message-line yes/no (null prompt or `allow_popup=false`) is now COVERED by the native Yes/No interaction box: `prompt.cc::yesno` publishes only when `use_popup` is false, uses the supplied question or last message text, and clears through a scope guard on normal answers, Escape, HUP returns, and any other function exit. Native Yes/No buttons inject `y`/`n` through `RevivalPushKey`, the same SDL character-key path used by controls and keyboard routing. The box does not provide Escape; Escape remains keyboard-only and retains the prompt's existing default/cancel semantics.
 
 Direct `getch_ck()` call-site audit:
 
@@ -213,6 +213,6 @@ Direct `getch_ck()` call-site audit:
 | `dbg-maps.cc` two `kbhit()`-guarded Escape polls | Keyboard-deliverable optional cancellation polls; not blocking when no key is pending |
 | `message.cc::readkey_more` | COVERED — generation-checked native Continue and keyboard |
 
-`ui::getch` is the shared blocking key wait used by message-line prompts; its keyboard route is the KB button. Quantity/integer/float and cancellable line entry remain keyboard-only by design. No new hard input trap was found in the direct `getch_ck()` sites; the message-line yes/no touch-box GAP remains as stated.
+`ui::getch` is the shared blocking key wait used by message-line prompts; its keyboard route is the KB button, and message-line yes/no also has the native Yes/No box described above. Quantity/integer/float and cancellable line entry remain keyboard-only by design. No hard input trap was found in the direct `getch_ck()` sites.
 
-Host audit test: `ios/tests/portrait-settings-messages-waits.py`. Settings geometry and message history were source-audited; no device rendering or interaction was performed. This Part 4 slice is incomplete pending the message-line yes/no interaction-box implementation and runtime acceptance.
+Host audit test: `ios/tests/portrait-settings-messages-waits.py`. Settings geometry and message history were source-audited; no device rendering or interaction was performed. Message-line yes/no box wiring has host source-contract evidence; device acceptance remains outstanding.

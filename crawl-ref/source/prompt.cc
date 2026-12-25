@@ -25,6 +25,10 @@
 #endif
 #include "viewchar.h"
 #include "ui.h"
+#ifdef REVIVAL_IOS
+extern void RevivalSetYesNoInteractionPrompt(const char *text);
+extern void RevivalClearYesNoInteractionPrompt();
+#endif
 
 namespace ui
 {
@@ -321,6 +325,22 @@ int yesno(const char *str, bool allow_lowercase, int default_answer, bool clear_
                 : "bugs"));
         }
     }
+#ifdef REVIVAL_IOS
+    struct yesno_interaction_scope
+    {
+        bool active;
+        ~yesno_interaction_scope()
+        {
+            if (active)
+                RevivalClearYesNoInteractionPrompt();
+        }
+    } interaction_scope{!use_popup};
+    if (interaction_scope.active)
+    {
+        const string prompt_text = str ? prompt : get_last_messages(1, true);
+        RevivalSetYesNoInteractionPrompt(prompt_text.c_str());
+    }
+#endif
     mouse_control mc(MOUSE_MODE_YESNO);
     while (true)
     {

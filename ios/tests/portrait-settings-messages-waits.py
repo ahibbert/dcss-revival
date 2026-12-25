@@ -34,6 +34,17 @@ assert "RevivalSetInteractionPrompt(prompt_text.c_str())" in message
 yesno = prompt[prompt.index("int yesno(") : prompt.index("int prompt_for_quantity")]
 assert "tmp = ui::getch(KMC_CONFIRM)" in yesno
 assert "allow_popup" in yesno
+assert "interaction_scope{!use_popup}" in yesno
+assert "RevivalSetYesNoInteractionPrompt(prompt_text.c_str())" in yesno
+assert "RevivalClearYesNoInteractionPrompt();" in yesno
+assert "~yesno_interaction_scope()" in yesno
+assert yesno.index("if (use_popup)") < yesno.index("interaction_scope{!use_popup}")
+assert "void RevivalSetYesNoInteractionPrompt(const char *text)" in native
+assert "void RevivalClearYesNoInteractionPrompt()" in native
+assert 'setTitle:_yesNoPromptActive ? @"Yes" : @"Continue"' in native
+assert 'setTitle:@"No" forState:UIControlStateNormal' in native
+assert "sender == _yesNoNoButton ? SDLK_n : SDLK_y" in native
+assert "RevivalPushKey(" in native[native.index("- (void)answerYesNo:") :]
 
 # Inventory/command waits identified by the audit must remain source-addressable
 # so a source review can verify each classification in HANDOFF.
@@ -43,4 +54,4 @@ for path in ("god-prayer.cc", "macro.cc", "items.cc", "wiz-item.cc", "dbg-maps.c
 
 print("PASS: settings card and Return to Main Menu stay in safe, scrollable bounds")
 print("PASS: message log/history retain bounded scroller paths")
-print("AUDIT GAP: message-line yes/no has no native Yes/No interaction-box hook")
+print("PASS: message-line yes/no uses the native Yes/No box and clears on resolve")

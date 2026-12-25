@@ -453,7 +453,11 @@ static inline void RevivalMovementOverlayVisibility(
 @property (nonatomic, strong) RevivalPassthroughView *pad;
 @property (nonatomic, strong) RevivalSwipeView *swipe;
 @property (nonatomic, strong) RevivalMoreButton *moreButton;
+@property (nonatomic, strong) UIButton *yesNoNoButton;
 @property (nonatomic, strong) UILabel *morePromptLabel;
+@property (nonatomic, assign) BOOL yesNoPromptActive;
+@property (nonatomic, assign) uintptr_t yesNoGeneration;
+@property (nonatomic, assign) uintptr_t yesNoDownGeneration;
 @property (nonatomic, strong) NSArray<RevivalMoreButton *> *aimButtons;
 @property (nonatomic, assign) BOOL moreNeedsKeyboardDismiss;
 @property (nonatomic, strong) UIButton *kbButton;
@@ -488,6 +492,9 @@ static inline void RevivalMovementOverlayVisibility(
 @property (nonatomic, assign) uintptr_t padMovementToken;
 - (instancetype)initWithWindow:(UIWindow *)window;
 - (void)refreshMoreControl;
+- (void)setYesNoPromptText:(NSString *)text;
+- (void)answerYesNo:(id)sender;
+- (void)yesNoDown:(id)sender;
 - (void)setMorePromptText:(NSString *)text;
 - (void)invalidateMoreGesture;
 - (CGRect)visibleKeyboardRectForScreenFrame:(CGRect)screenFrame;
@@ -594,7 +601,7 @@ static NSInteger RevivalReadMovementMode(NSUserDefaults *defaults)
     CGFloat boxY = boxBottom - boxHeight;
     const BOOL fits = boxY >= CGRectGetMinY(bounds) + safe.top + 8;
     const BOOL visible = ready && fits && _settingsCard.hidden
-        && revival_more::context().can_emit(current);
+        && (_yesNoPromptActive || revival_more::context().can_emit(current));
     _moreNeedsKeyboardDismiss = NO;
     [_kbButton setTitle:_moreNeedsKeyboardDismiss ? @"Hide KB" : @"KB" forState:UIControlStateNormal];
     _kbButton.titleLabel.adjustsFontSizeToFitWidth = YES;
@@ -604,13 +611,23 @@ static NSInteger RevivalReadMovementMode(NSUserDefaults *defaults)
         ? @"Then activate Continue to acknowledge the required message." : nil;
     if (!visible || _moreButton.shownToken != current)
         _moreButton.downToken = 0;
-    _moreButton.shownToken = visible ? current : 0;
+    _moreButton.shownToken = visible && !_yesNoPromptActive ? current : 0;
     _moreButton.hidden = !visible;
     _moreButton.enabled = visible;
     _morePromptLabel.hidden = !visible;
     _morePromptLabel.frame = CGRectMake(boxX + 12, boxY + 8, boxWidth - 24, 52);
-    const CGRect next = CGRectMake(CGRectGetMidX(bounds) - 90, boxY + 60, 180, 44);
+    const CGRect next = CGRectMake(CGRectGetMidX(bounds)
+        - (_yesNoPromptActive ? 124 : 90), boxY + 60,
+        _yesNoPromptActive ? 116 : 180, 44);
     if (!CGRectEqualToRect(_moreButton.frame, next)) _moreButton.frame = next;
+    [_moreButton setTitle:_yesNoPromptActive ? @"Yes" : @"Continue"
+                 forState:UIControlStateNormal];
+    _moreButton.accessibilityLabel = _yesNoPromptActive ? @"Yes" : @"Continue";
+    _yesNoNoButton.frame = CGRectMake(CGRectGetMidX(bounds) + 8,
+                                       boxY + 60, 116, 44);
+    _yesNoNoButton.hidden = !visible || !_yesNoPromptActive;
+    _yesNoNoButton.enabled = visible && _yesNoPromptActive;
+    _yesNoNoButton.userInteractionEnabled = YES;
     _moreButton.userInteractionEnabled = YES;
     _morePromptLabel.userInteractionEnabled = NO;
     if (!CGRectEqualToRect(oldFrame, _moreButton.frame)
@@ -620,8 +637,34 @@ static NSInteger RevivalReadMovementMode(NSUserDefaults *defaults)
     {
         [_hostWindow bringSubviewToFront:_morePromptLabel];
         [_hostWindow bringSubviewToFront:_moreButton];
+        [_hostWindow bringSubviewToFront:_yesNoNoButton];
     }
     [self publishControlGeometry];
+}
+
+- (void)setYesNoPromptText:(NSString *)text
+{
+    ++_yesNoGeneration;
+    _yesNoDownGeneration = 0;
+    _yesNoPromptActive = YES;
+    _morePromptLabel.text = text.length ? text : @"Answer yes or no";
+    [self refreshMoreControl];
+}
+
+- (void)yesNoDown:(id)sender
+{
+    _yesNoDownGeneration = _yesNoPromptActive && sender.window == _hostWindow
+        && !sender.hidden && sender.enabled ? _yesNoGeneration : 0;
+}
+
+- (void)answerYesNo:(id)sender
+{
+    if (!_yesNoPromptActive || sender.window != _hostWindow || sender.hidden
+        || !sender.enabled || !_yesNoDownGeneration
+        || _yesNoDownGeneration != _yesNoGeneration)
+        return;
+    _yesNoDownGeneration = 0;
+    RevivalPushKey(sender == _yesNoNoButton ? SDLK_n : SDLK_y);
 }
 
 - (void)setMorePromptText:(NSString *)text
@@ -977,6 +1020,10 @@ static NSInteger RevivalReadMovementMode(NSUserDefaults *defaults)
     [_moreButton addTarget:self action:@selector(moreUp:) forControlEvents:UIControlEventTouchUpInside];
     [_moreButton addTarget:self action:@selector(moreCancel:)
         forControlEvents:UIControlEventTouchCancel | UIControlEventTouchUpOutside | UIControlEventTouchDragExit];
+    [_moreButton addTarget:self action:@selector(answerYesNo:)
+        forControlEvents:UIControlEventTouchUpInside];
+    [_moreButton addTarget:self action:@selector(yesNoDown:)
+        forControlEvents:UIControlEventTouchDown];
     _morePromptLabel = [[UILabel alloc] initWithFrame:CGRectZero];
     _morePromptLabel.backgroundColor = [UIColor colorWithRed:0.08 green:0.12 blue:0.18 alpha:0.96];
     _morePromptLabel.textColor = UIColor.whiteColor;
@@ -987,6 +1034,17 @@ static NSInteger RevivalReadMovementMode(NSUserDefaults *defaults)
     _morePromptLabel.clipsToBounds = YES;
     _morePromptLabel.hidden = YES;
     [window addSubview:_morePromptLabel];
+    _yesNoNoButton = [UIButton buttonWithType:UIButtonTypeSystem];
+    [_yesNoNoButton setTitle:@"No" forState:UIControlStateNormal];
+    [_yesNoNoButton setTitleColor:UIColor.whiteColor forState:UIControlStateNormal];
+    _yesNoNoButton.backgroundColor = [UIColor colorWithRed:0.45 green:0.16 blue:0.16 alpha:1];
+    _yesNoNoButton.layer.cornerRadius = 10;
+    _yesNoNoButton.hidden = YES;
+    [_yesNoNoButton addTarget:self action:@selector(answerYesNo:)
+        forControlEvents:UIControlEventTouchUpInside];
+    [_yesNoNoButton addTarget:self action:@selector(yesNoDown:)
+        forControlEvents:UIControlEventTouchDown];
+    [window addSubview:_yesNoNoButton];
     NSMutableArray<UIView *> *owned = [NSMutableArray arrayWithArray:_clusterViews];
     [owned addObjectsFromArray:@[_moreButton, _morePromptLabel, _dismissButton, _pad, _swipe,
                                 _settingsDim, _settingsCard]];
@@ -1808,6 +1866,26 @@ void RevivalClearInteractionPrompt()
 {
     dispatch_async(dispatch_get_main_queue(), ^{
         gControls.morePromptLabel.hidden = YES;
+        [gControls refreshMoreControl];
+    });
+}
+
+void RevivalSetYesNoInteractionPrompt(const char *text)
+{
+    NSString *value = text ? [NSString stringWithUTF8String:text] : @"";
+    dispatch_async(dispatch_get_main_queue(), ^{
+        [gControls setYesNoPromptText:value ?: @"Answer yes or no"];
+    });
+}
+
+void RevivalClearYesNoInteractionPrompt()
+{
+    dispatch_async(dispatch_get_main_queue(), ^{
+        ++gControls.yesNoGeneration;
+        gControls.yesNoDownGeneration = 0;
+        gControls.yesNoPromptActive = NO;
+        gControls.morePromptLabel.hidden = YES;
+        gControls.yesNoNoButton.hidden = YES;
         [gControls refreshMoreControl];
     });
 }
