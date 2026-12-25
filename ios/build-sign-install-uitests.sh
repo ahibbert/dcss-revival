@@ -12,12 +12,8 @@ BUNDLE_ID=com.pebblerocket.dcssrevival.uitests
 PLAYER_BUNDLE_ID=com.pebblerocket.dcssrevival
 IDENTITY=1D3FBBD2762DE7B0157CDEF3344AC6DA12B50755
 
-if [[ $# -gt 2 || ( $# -eq 1 && "$1" != "--host-only" ) || ( $# -eq 2 && "$1" != "--install" ) ]]; then
-  echo "usage: $0 [--host-only | --install DEVICE_IDENTIFIER]" >&2
-  exit 2
-fi
-if [[ $# -eq 2 && -z "$2" ]]; then
-  echo "refusing empty device identifier" >&2
+if [[ $# -ne 1 || ( "$1" != "--build-only" && "$1" != "--host-only" ) ]]; then
+  echo "usage: $0 --build-only" >&2
   exit 2
 fi
 
@@ -35,16 +31,6 @@ REVIVAL_DEVICE_DIST="$SRC/dist-uitests" DCSS_SDK=iphoneos JOBS=4 WORK="$WORK" ba
 /usr/libexec/PlistBuddy -c 'Set :CFBundleDisplayName DCSS Fixture' "$APP/Info.plist"
 [[ "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$APP/Info.plist")" == "$BUNDLE_ID" ]] || { echo "wrong built bundle identity" >&2; exit 1; }
 [[ "$BUNDLE_ID" != "$PLAYER_BUNDLE_ID" ]] || { echo "refusing player bundle" >&2; exit 1; }
-
-cp "$PROFILE" "$APP/embedded.mobileprovision"
-python3 - "$SRC/tmp/uitests-sign/profile.plist" "$SRC/tmp/uitests-sign/entitlements.plist" <<'PY'
-import plistlib, sys
-with open(sys.argv[1], 'rb') as f: profile = plistlib.load(f)
-with open(sys.argv[2], 'wb') as f: plistlib.dump(profile['Entitlements'], f)
-PY
-/usr/bin/codesign -f -s "$IDENTITY" --entitlements "$SRC/tmp/uitests-sign/entitlements.plist" --timestamp=none "$APP"
-/usr/bin/codesign --verify --strict --verbose=2 "$APP"
-/usr/bin/codesign -d --entitlements :- "$APP" > "$SRC/tmp/uitests-sign/signed-entitlements.plist" 2> "$SRC/tmp/uitests-sign/codesign-display.log"
 
 python3 - "$APP" "$SRC/../dist/StoneSoupRevival.app" "$BUNDLE_ID" "$PLAYER_BUNDLE_ID" <<'PY'
 import hashlib, plistlib, sys
@@ -67,9 +53,4 @@ if player.exists():
 print('bundle identity verified:', plist['CFBundleIdentifier'])
 print('package parity verified against player package except Info.plist and executable')
 PY
-
-if [[ $# -eq 2 ]]; then
-  DEVICE=$2
-  [[ "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$APP/Info.plist")" == "$BUNDLE_ID" ]] || { echo "refusing install: package is not uitests identity" >&2; exit 1; }
-  /usr/bin/xcrun devicectl device install app --device "$DEVICE" "$APP"
-fi
+echo "HOST_BUILD_ONLY_OK: unsigned uitests package at $APP"
