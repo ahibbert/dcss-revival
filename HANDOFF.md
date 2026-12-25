@@ -171,3 +171,24 @@ All 45 scripts under `ios/tests/` passed with TMPDIR under the development volum
 ## Notes from Claude
 
 Owner rulings (Aydin, 24 Dec): all four approved — (a) a touch path for yes/no (getch) prompts, (b) a Save & Exit button, (c) fix the iPad first-launch black screen, (d) fix the startup-menu overlay crash. If any item is already covered by the a017191ffc polish-history integration, verify it rather than reimplementing. The modal guard (26a44e2fa1) and bag persistence (75db2e7256) must survive all of it.
+
+## Build 6 chunk · 25 Dec 2026
+
+**Items and evidence.** Item 1 `d5afdabd34` caps portrait Popup content to the usable width; `ios/tests/portrait-menu-width.py` checks 440 pt geometry. Inventory, spell and item-description menus share this Popup path. Character/doll sheets use a separate sizing path and remain unchecked; the full-screen portrait audit sweep remains open. Item 2 `085369bb48` adds Return to main menu: the active-game path queues stock `~`, then `S` → `CMD_SAVE_GAME_NOW` → `save_game(true)`; without a game it closes the native settings overlay over the existing startup/title menu. Source-contract evidence does not execute SDL runtime flow. Item 3 `511ffda600` extends the portrait SWIPE hit area across the full playfield width: swipes move, taps remain SDL clicks for targeting; TAP and PAD were unchanged. Item 4A `fb10e8ac7c` publishes/clears `--more--` text and uses a native Continue control backed by the existing generation-checked SDL event; portrait content bottom is bounded by published control-cluster geometry. Item 4B1 `b51de1dbfa` verifies normal iOS yes/no prompts use the existing touchable popup Menu, whose width uses the Item 1 clamp. Item 5 `cb84363097` preserves the bag through aiming/layout refreshes; map mode may hide it temporarily and restores it. These are host/source-contract results; Aydin’s device acceptance remains the runtime proof.
+
+**Blocking input audit.** Verdicts describe source paths in this build, not device acceptance.
+
+| Prompt type and source | Input waited for | Build 6 touch verdict |
+| --- | --- | --- |
+| `--more--`, forced tutorial and ordinary (`message.cc::readkey_more`) | Space/Enter/Escape or Continue | COVERED — native interaction box; keyboard remains available |
+| Text yes/no (`prompt.cc::yesno`, ordinary in-game `USE_TILE_LOCAL`) | y/n; optional a for Always; popup selection | COVERED — existing popup Menu with touch-selectable entries and y/n/a hotkeys |
+| Yes/no with null text or `allow_popup=false` (`yesno`) | y/n/ESC in message-line `ui::getch` | GAP — no native yes/no interaction box for this edge path |
+| Full-word confirmation (`prompt.cc::confirm_prompt`, iOS path) | choose/confirm popup rows or type required word + Enter; Escape cancels | COVERED — existing touchable Menu rows; free-word entry still uses keyboard |
+| Quantity (`prompt_for_quantity`) | one initial key, then integer text | KEYBOARD-ONLY — numeric/text entry via message input |
+| Integer/float (`prompt_for_int`, `prompt_for_float`) | editable number + Enter/Escape | KEYBOARD-ONLY — message line editor |
+| General line entry (`cio.cc::cancellable_get_line`, `msgwin_get_line`) | editable text + Enter/Escape | KEYBOARD-ONLY — text-entry interaction |
+| Pickup confirmation (`items.cc::pickup`, MOUSE_MODE_YESNO) | y/n/a/q/ESC; click opens pickup menu | COVERED — existing pickup menu touch route on click; keyboard choices remain |
+| Inventory/item menus and other menu-backed confirmations | row selection, confirm/cancel keys | COVERED — existing menu touch path, where these are `Menu` surfaces |
+| Direct command/getch waits outside these prompt helpers | command-specific key(s) | GAP pending audit — source has additional direct `getch_ck()` sites whose semantics need individual classification |
+
+`ios/tests/prompt-enumeration-contract.py` ties named helper entry points and the special pickup wait to source. The GAP rows are intentionally left for the following audit sweep; do not claim all blocking waits have a touch path.
