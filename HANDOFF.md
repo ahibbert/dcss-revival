@@ -52,7 +52,7 @@ The player profile `/tmp/dcss-revival-dev.mobileprovision` remains unchanged and
 
 **Gate resume diagnosis · 25 Dec 2026.**
 
-The stale tilegen process sample is retained at [tilegen-sample-20261225.txt](ios/evidence/tilegen-sample-20261225.txt). It spent all 734 samples in dyld4 `mapFileReadOnly` → `open` → `__open`. `lsof` showed only its executable, dyld, `/dev/null` stdin, cwd and stage log; no child, opened data file or visible lock was found. `fs_usage` could not trace the pathname because it returned exactly `'fs_usage' must be run as root...`. The old chain (PIDs 14469/14547/14580/14738/14739) was terminated.
+The stale and rerun tilegen process samples are retained at [tilegen-sample-20261225.txt](ios/evidence/tilegen-sample-20261225.txt) and [tilegen-rerun-sample-20261225.txt](ios/evidence/tilegen-rerun-sample-20261225.txt). It spent all 734 samples in dyld4 `mapFileReadOnly` → `open` → `__open`. `lsof` showed only its executable, dyld, `/dev/null` stdin, cwd and stage log; no child, opened data file or visible lock was found. `fs_usage` could not trace the pathname because it returned exactly `'fs_usage' must be run as root...`. The old chain (PIDs 14469/14547/14580/14738/14739) was terminated.
 
 The home-log GUI wrapper was kicked off again. A new tilegen process (PID 16774) reached the same `tilegen image main` point within seconds. A second 5-second sample again showed the dyld open stack and `lsof` again showed no data file. After 79 seconds the exact owned process chain was terminated and the one-shot service booted out. The GUI job did not reach signing; the package remains unsigned. No device command or install ran. This repeated environmental/filesystem-open stall was not repaired.
 

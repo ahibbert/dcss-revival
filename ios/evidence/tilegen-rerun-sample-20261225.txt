@@ -1,0 +1,43 @@
+Analysis of sampling tilegen.elf (pid 16774) every 1 millisecond
+Process:         tilegen.elf [16774]
+Path:            /Volumes/VOLUME/*/tilegen.elf
+Load Address:    0x102904000
+Identifier:      tilegen.elf
+Version:         ???
+Code Type:       ARM64
+Platform:        macOS
+Parent Process:  bash [16773]
+Target Type:     live task
+
+Date/Time:       2026-12-25 14:02:59.420 +1100
+Launch Time:     2026-12-25 14:02:52.391 +1100
+OS Version:      macOS 27.3 (26C62)
+Report Version:  7
+Analysis Tool:   /usr/bin/sample
+
+Physical footprint:         176K
+Physical footprint (peak):  304K
+Idle exit:                  untracked
+----
+
+Call graph:
+    326 Thread_20673597: Main Thread   DispatchQueue_<multiple>
+      326 start  (in dyld) + 6560  [0x18c37a20c]
+        326 dyld4::start(dyld4::KernelArgs*, void*, void*, unsigned long long)::$_1::operator()() const  (in dyld) + 320  [0x18c37ade0]
+          326 dyld4::prepare(dyld4::APIs&, mach_o::UnsafeHeader const*)  (in dyld) + 820  [0x18c37b130]
+            326 dyld4::JustInTimeLoader::makeLaunchLoader(Diagnostics&, dyld4::RuntimeState&)  (in dyld) + 196  [0x18c39e35c]
+              326 dyld4::Loader::getOnDiskBinarySliceOffset(dyld4::RuntimeState&, mach_o::UnsafeHeader const*, char const*)  (in dyld) + 184  [0x18c3a8d10]
+                326 dyld4::SyscallDelegate::withReadOnlyMappedFile(Diagnostics&, char const*, void (void const*, unsigned long, dyld4::FileID const&, char const*, int) block_pointer) const  (in dyld) + 88  [0x18c37721c]
+                  326 dyld4::SyscallDelegate::mapFileReadOnly(Diagnostics&, char const*, int*, unsigned long*, dyld4::FileID*, char*) const  (in dyld) + 100  [0x18c377dc4]
+                    326 dyld4::open(char const*, int, int)  (in dyld) + 52  [0x18c362b60]
+                      326 open_with_subsystem  (in dyld) + 60  [0x18c3bd578]
+                        326 open  (in dyld) + 40  [0x18c34c604]
+                          326 __open  (in dyld) + 8  [0x18c350008]
+
+Total number in stack (recursive counted multiple, when >=5):
+
+Sort by top of stack, same collapsed (when >= 5):
+        __open  (in dyld)        326
+
+Binary images description not available
+
