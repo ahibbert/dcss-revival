@@ -75,6 +75,7 @@
 #import "ios_controls.h"
 #include "../crawl-ref/source/RevivalMovement.h"
 #include "../crawl-ref/source/RevivalPanelGeometry.h"
+#include "../crawl-ref/source/RevivalSwipeGeometry.h"
 #include "../crawl-ref/source/RevivalAim.h"
 
 #if defined(REVIVAL_VERBOSE_DIAGNOSTICS)
@@ -547,8 +548,12 @@ static NSInteger RevivalReadMovementMode(NSUserDefaults *defaults)
         const CGFloat sx = size.width / panel.width;
         const CGFloat sy = size.height / panel.height;
         // Keep Swipe at the window origin for direct SDL tap coordinates.
-        // In portrait the full-width strip is above Swipe in hit-test order.
-        dungeon = CGRectMake(0, 0, panel.dungeon_right * sx, size.height);
+        // The portrait playfield spans the full width below the status strip;
+        // otherwise the right half falls through to SDL and becomes a target
+        // click instead of part of the SWIPE movement gesture.
+        const CGFloat swipeWidth = revival_swipe::hit_width(size.height > size.width,
+            size.width, panel.dungeon_right * sx);
+        dungeon = CGRectMake(0, 0, swipeWidth, size.height);
         const CGFloat left = panel.stats_left * sx;
         stats = CGRectMake(left, 0, size.width - left, panel.stats_bottom * sy);
     }
