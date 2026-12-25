@@ -1,0 +1,38 @@
+{
+  "date": "2026-12-25",
+  "source_head": "337b52f570dbd3711163420de15aa1f434b4a957",
+  "simulator": {
+    "name": "DCSS-UITests-Resume-20261225",
+    "udid": "5DF65F60-CF6F-43D6-BC0C-B7C7C3296E31",
+    "device_type": "iPhone 16 Pro Max",
+    "runtime": "iOS 27.2",
+    "service_health": "simctl list returned promptly; dedicated simulator booted"
+  },
+  "build": {
+    "command": "DCSS_SDK=iphonesimulator ios/build-game-ios.sh",
+    "package": "../dist-sim/StoneSoupRevival.app",
+    "signed": false,
+    "bundle_id": "com.pebblerocket.dcssrevival.uitests",
+    "short_version": "0.35.0",
+    "bundle_version": "7"
+  },
+  "seed": {
+    "name": "QaElmDec26",
+    "source": "ios/fixtures/.generation/qaelmdec-20261225/saves/QaElmDec26.cs",
+    "simulator_destination": "Documents/StoneSoupRevival/saves/QaElmDec26.cs",
+    "sha256_source_and_container": "ebd270144a6acb7177f59645cd91f96f5da10891b3a34f7adb18f533a33c8643"
+  },
+  "actions": [
+    "Installed the simulator-slice app on the dedicated iPhone 16 Pro Max simulator.",
+    "Placed only the synthetic QaElmDec26 seed in the app data container and verified its SHA-256.",
+    "Launched com.pebblerocket.dcssrevival.uitests; simctl reported PID 11711.",
+    "Captured two post-launch screenshots; both show a black app surface with only the status bar."
+  ],
+  "screenshots": [
+    "01-launch.png",
+    "02-after-launch.png"
+  ],
+  "driving_blocker": "The selected Xcode developer tree has no Simulator.app; CUA could not bind Simulator, simctl io has no tap/key operation, and neither idb nor applesimutils is installed.",
+  "verdict": "Inconclusive: title and resume flow could not be driven. Black launch surface is observed, but this does not distinguish an undriven start state from a presentation fault.",
+  "physical_device_gate": "Still required; no resume or byte-for-byte restore proof is established by this simulator pass."
+}
