@@ -410,6 +410,8 @@ bool revival_publish_control_geometry(double aspect, double safe_top,
                                       double keyboard_width = 0,
                                       double keyboard_height = 0,
                                       bool keyboard_visible = false);
+bool revival_popup_safe_bounds(int width, int height, int *left, int *top,
+                               int *right, int *bottom);
 // Tab/inventory grid cell size to use while the bag is pulled up
 // (finger-sized), or the fallback when it is not.
 int revival_tab_cell_px(int fallback);

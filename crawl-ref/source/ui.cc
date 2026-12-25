@@ -32,6 +32,9 @@
 #include "libutil.h"
 #include "windowmanager.h"
 #include "ui-scissor.h"
+#ifdef REVIVAL_IOS
+# include "tilesdl.h"
+#endif
 
 #ifdef USE_TILE_LOCAL
 # include "glwrapper.h"
@@ -1803,6 +1806,23 @@ static int _popup_content_width(bool portrait, int available, int minimum,
 void Popup::_allocate_region()
 {
     Region region = m_region;
+#ifdef REVIVAL_IOS
+    // A portrait popup can occupy nearly the whole window (large shop stock,
+    // character overview, etc.). Keep its content within UIKit's safe area
+    // and above the persistent touch-control cluster.
+    if (tiles.revival_portrait())
+    {
+        int left, top, right, bottom;
+        if (revival_popup_safe_bounds(region.width, region.height,
+                                      &left, &top, &right, &bottom))
+        {
+            region.x += left;
+            region.y += top;
+            region.width = right - left;
+            region.height = bottom - top;
+        }
+    }
+#endif
 #ifdef USE_TILE_LOCAL
     m_buf.clear();
     m_buf.add(m_region.x, m_region.y,

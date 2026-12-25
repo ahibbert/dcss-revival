@@ -5,6 +5,7 @@
 #ifdef REVIVAL_IOS
 #include "RevivalMovement.h"
 #include "RevivalPanelGeometry.h"
+#include "RevivalPopupLayout.h"
 #include "RevivalAim.h"
 #endif
 
@@ -1296,6 +1297,33 @@ static revival_bag_layout::usable_area _revival_capture_bag_geometry(
         geometry.keyboard_y, geometry.keyboard_width, geometry.keyboard_height,
         geometry.keyboard_visible, geometry.valid);
 }
+
+#ifdef REVIVAL_IOS
+bool revival_popup_safe_bounds(int width, int height, int *left, int *top,
+                               int *right, int *bottom)
+{
+    if (!left || !top || !right || !bottom || width <= 0 || height <= 0)
+        return false;
+
+    revival_control_geometry geometry;
+    {
+        std::lock_guard<std::mutex> lock(s_revival_control_geometry_mutex);
+        geometry = s_revival_control_geometry;
+    }
+    const auto bounds = revival_popup_layout::safe_bounds(
+        width, height, geometry.safe_top, geometry.safe_bottom,
+        geometry.safe_left, geometry.safe_right, geometry.cluster_top,
+        geometry.valid && std::fabs(geometry.aspect
+            - static_cast<double>(width) / height) <= 0.02);
+    if (!bounds.valid)
+        return false;
+    *left = bounds.left;
+    *top = bounds.top;
+    *right = bounds.right;
+    *bottom = bounds.bottom;
+    return true;
+}
+#endif
 
 int revival_tab_cell_px(int fallback)
 {
