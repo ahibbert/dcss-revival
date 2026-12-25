@@ -62,6 +62,9 @@ void interrupt_activity(int){}
 string make_stringf(const char *fmt, ...) { return fmt; }
 void mprf(int,const char*,...){}
 void clear_messages(){}
+string get_last_messages(int, bool) { return "last prompt"; }
+void RevivalSetYesNoInteractionPrompt(const char*) {}
+void RevivalClearYesNoInteractionPrompt() {}
 int toupper_safe(int c){return std::toupper(static_cast<unsigned char>(c));}
 bool isaalpha(int c){return std::isalpha(static_cast<unsigned char>(c));}
 bool key_is_escape(int c){return c==ESCAPE;}

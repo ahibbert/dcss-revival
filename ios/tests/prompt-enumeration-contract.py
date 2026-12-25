@@ -22,5 +22,6 @@ assert "int prompt_for_int(const char *prompt" in prompt
 assert "double prompt_for_float(const char* prompt)" in prompt
 assert "int cancellable_get_line(char *buf" in cio
 assert "mouse_control mc(MOUSE_MODE_YESNO);" in items
-assert "GAP" in section and "KEYBOARD-ONLY" in section and "COVERED" in section
+assert "Yes/no with null text" in section and "COVERED" in section
+assert "KEYBOARD-ONLY" in section and "GAP pending audit" not in section
 print("PASS: HANDOFF enumerated prompt entry points exist in source with verdicts")

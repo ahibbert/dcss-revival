@@ -216,3 +216,26 @@ Direct `getch_ck()` call-site audit:
 `ui::getch` is the shared blocking key wait used by message-line prompts; its keyboard route is the KB button, and message-line yes/no also has the native Yes/No box described above. Quantity/integer/float and cancellable line entry remain keyboard-only by design. No hard input trap was found in the direct `getch_ck()` sites.
 
 Host audit test: `ios/tests/portrait-settings-messages-waits.py`. Settings geometry and message history were source-audited; no device rendering or interaction was performed. Message-line yes/no box wiring has host source-contract evidence; device acceptance remains outstanding.
+
+## Full-screen audit sweep · delivery record · 25 Dec 2026
+
+Geometry target throughout: iPhone 16 Pro Max portrait, 440×956 pt, 62 pt top and 34 pt bottom safe insets. Evidence is host/source-contract and synthetic geometry; no screen in this sweep received new live-device acceptance.
+
+| Screen / prompt | Verdict | Evidence and limits |
+| --- | --- | --- |
+| Title / main menu | CLEAN | `portrait-title-hud-audit.py`; bounded title layout and touchable menu path |
+| Dungeon view + HUD | CLEAN | Same test; content and HUD bounds checked against safe/cluster geometry |
+| Monster / info panels | CLEAN | Same test; source bounds checked, no device-render evidence |
+| Inventory menu | CLEAN | `portrait-inventory-spells-descriptions.py`, `portrait-menu-width.py`; popup width clamp, wrapped rows and menu touch path |
+| Native bag sheet | CLEAN | `portrait-inventory-spells-descriptions.py`; synthetic safe-width, cluster-bottom and scrolling bounds |
+| Spell list | FIXED | Removed no-wrap row flag in `spl-cast.cc`; wrapped menu rows and source/host contract pass |
+| Ability list | FIXED | Removed no-wrap row flag in `ability.cc`; wrapped menu rows and source/host contract pass |
+| Item descriptions | CLEAN | Wrapped text, scroller, Scroll Up/Down and action targets checked by portrait menu audit |
+| Character sheet + doll | FIXED | Popup area now uses safe insets and cluster top (`99465483de`); 32×32 doll allocation remains fixed; source/host geometry only |
+| Shops | FIXED | Shop popups share the safe rectangle; priced rows wrap/scroll and Buy/More/Up/Down/Leave are touch controls; no sell flow exists in this shop UI |
+| Settings | CLEAN | Safe-area card sizing, wrapped labels, scroll body, Return to Main Menu in body and pinned Done checked by `portrait-settings-messages-waits.py` |
+| Message log + history | CLEAN | Message area uses cluster-bounded content; history uses wrapped safe-bounded popup/scroller and KB/Escape close route; source only |
+
+**Final blocking-input inventory.** `--more--` forced/ordinary: COVERED by native Continue and keyboard. Popup yes/no: COVERED by touchable menu. Message-line yes/no including null prompt and `allow_popup=false`: COVERED by native Yes/No buttons injecting y/n; Escape stays keyboard-only. Full-word confirmation: COVERED by menu rows; required free-word entry stays keyboard-only. Quantity and integer/float entry: KEYBOARD-ONLY through KB. General cancellable line input: KEYBOARD-ONLY through KB. Pickup confirmation: COVERED by pickup-menu click route, with key answers retained. Menu-backed confirmations: COVERED by menu touch path. Direct waits: ecumenical altar choices are keyboard-deliverable through KB; macro recording is keyboard-deliverable through KB; wizard-item and map-debug `kbhit()` reads are optional cancellation polls and do not block when no key is pending. The source audit found no remaining hard input trap. These classifications are source-level, not device acceptance.
+
+**Delivery test tally:** 56 scripts under `ios/tests/`, all passed on the final rerun (`TMPDIR` on the development volume). The first run failed seven scripts: six were caused by macOS default `/var` temporary paths; `prompt-enumeration-contract.py` had a stale GAP assertion after the verdict changed. The affected environment was corrected and assertion updated; the complete rerun passed 56/56.
