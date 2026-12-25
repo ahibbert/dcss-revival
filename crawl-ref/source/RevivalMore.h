@@ -130,10 +130,12 @@ inline bridge &context() { static bridge value; return value; }
 struct wait_scope {
     bool forced;
     explicit wait_scope(bool value) : forced(value) {
-        if (forced) { context().begin(); RevivalRefreshMoreControl(); }
+        context().begin();
+        RevivalRefreshMoreControl();
     }
     ~wait_scope() {
-        if (forced) { context().end(); RevivalRefreshMoreControl(); }
+        context().end();
+        RevivalRefreshMoreControl();
     }
 };
 }

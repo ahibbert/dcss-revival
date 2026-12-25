@@ -5,6 +5,8 @@
 
 #include "AppHdr.h"
 #ifdef REVIVAL_IOS
+extern void RevivalSetInteractionPrompt(const char *text);
+extern void RevivalClearInteractionPrompt();
 #include "RevivalMore.h"
 #endif
 
@@ -1906,6 +1908,8 @@ static void readkey_more(bool user_forced)
 #endif
     mouse_control mc(MOUSE_MODE_MORE);
 #ifdef REVIVAL_IOS
+    const string prompt_text = get_last_messages(1, true);
+    RevivalSetInteractionPrompt(prompt_text.c_str());
     // Enter only after the existing autoclear check and forced-input flush.
     revival_more::wait_scope native_more(user_forced);
 #endif
@@ -1916,7 +1920,7 @@ static void readkey_more(bool user_forced)
 #ifdef REVIVAL_IOS
         if (keypress == revival_more::sentinel)
         {
-            if (user_forced && revival_more::context().finish())
+            if (revival_more::context().finish())
                 break;
             continue;
         }
@@ -1932,6 +1936,9 @@ static void readkey_more(bool user_forced)
 
     if (key_is_escape(keypress))
         set_more_autoclear(true);
+#ifdef REVIVAL_IOS
+    RevivalClearInteractionPrompt();
+#endif
 }
 
 /**

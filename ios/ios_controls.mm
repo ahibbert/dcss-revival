@@ -453,6 +453,7 @@ static inline void RevivalMovementOverlayVisibility(
 @property (nonatomic, strong) RevivalPassthroughView *pad;
 @property (nonatomic, strong) RevivalSwipeView *swipe;
 @property (nonatomic, strong) RevivalMoreButton *moreButton;
+@property (nonatomic, strong) UILabel *morePromptLabel;
 @property (nonatomic, strong) NSArray<RevivalMoreButton *> *aimButtons;
 @property (nonatomic, assign) BOOL moreNeedsKeyboardDismiss;
 @property (nonatomic, strong) UIButton *kbButton;
@@ -487,6 +488,7 @@ static inline void RevivalMovementOverlayVisibility(
 @property (nonatomic, assign) uintptr_t padMovementToken;
 - (instancetype)initWithWindow:(UIWindow *)window;
 - (void)refreshMoreControl;
+- (void)setMorePromptText:(NSString *)text;
 - (void)invalidateMoreGesture;
 - (CGRect)visibleKeyboardRectForScreenFrame:(CGRect)screenFrame;
 - (void)updateKeyboardFrame:(CGRect)screenFrame;
@@ -574,25 +576,26 @@ static NSInteger RevivalReadMovementMode(NSUserDefaults *defaults)
     const auto current = revival_more::context().snapshot();
     const CGRect bounds = _hostWindow.bounds;
     const UIEdgeInsets safe = _hostWindow.safeAreaInsets;
-    const CGRect keyboard = [self visibleKeyboardRectForScreenFrame:_keyboardScreenFrame];
-    const revival_more::rectangle occlusion{CGRectGetMinX(keyboard)-CGRectGetMinX(bounds),
-        CGRectGetMinY(keyboard)-CGRectGetMinY(bounds), keyboard.size.width, keyboard.size.height};
-    revival_more::rectangle frame{};
-    const BOOL fits = revival_more::context().button_rect(bounds.size.width,
-        bounds.size.height, safe.left, safe.top, safe.right, safe.bottom, frame, &occlusion);
     const BOOL ready = _hostWindow && _moreButton.window == _hostWindow
         && !_hostWindow.hidden && _hostWindow.alpha > 0
         && _hostWindow.windowScene != nil
         && _hostWindow.bounds.size.width > 0 && _hostWindow.bounds.size.height > 0
         && _hostWindow.windowScene.activationState == UISceneActivationStateForegroundActive
         && UIApplication.sharedApplication.applicationState == UIApplicationStateActive;
+    CGFloat clusterTop = CGRectGetMaxY(bounds) - safe.bottom;
+    for (UIView *view in _clusterViews)
+        if (!view.hidden && view.alpha > 0)
+            clusterTop = MIN(clusterTop, CGRectGetMinY(view.frame));
+    const CGFloat boxWidth = MAX(220, MIN(360, bounds.size.width - safe.left - safe.right - 24));
+    const CGFloat boxHeight = 112;
+    const CGFloat boxX = CGRectGetMinX(bounds) + safe.left
+        + (bounds.size.width - safe.left - safe.right - boxWidth) / 2;
+    CGFloat boxBottom = MIN(CGRectGetMaxY(bounds) - safe.bottom - 8, clusterTop - 10);
+    CGFloat boxY = boxBottom - boxHeight;
+    const BOOL fits = boxY >= CGRectGetMinY(bounds) + safe.top + 8;
     const BOOL visible = ready && fits && _settingsCard.hidden
         && revival_more::context().can_emit(current);
-    const BOOL hasKeyboardOcclusion = !CGRectIsEmpty(keyboard);
-    // If no legal acknowledgement area remains, the existing explicit KB
-    // action dismisses the keyboard; it never completes this message wait.
-    _moreNeedsKeyboardDismiss = ready && _settingsCard.hidden && !fits
-        && hasKeyboardOcclusion && revival_more::context().can_emit(current);
+    _moreNeedsKeyboardDismiss = NO;
     [_kbButton setTitle:_moreNeedsKeyboardDismiss ? @"Hide KB" : @"KB" forState:UIControlStateNormal];
     _kbButton.titleLabel.adjustsFontSizeToFitWidth = YES;
     _kbButton.accessibilityLabel = _moreNeedsKeyboardDismiss
@@ -604,21 +607,27 @@ static NSInteger RevivalReadMovementMode(NSUserDefaults *defaults)
     _moreButton.shownToken = visible ? current : 0;
     _moreButton.hidden = !visible;
     _moreButton.enabled = visible;
-    // Actual engine geometry excludes the full portrait stats band, side stats,
-    // and messages even in overlay mode. No fixed-screen placement guesses.
-    if (fits)
-    {
-        const CGRect next = CGRectMake(CGRectGetMinX(bounds) + frame.x,
-            CGRectGetMinY(bounds) + frame.y, frame.width, frame.height);
-        if (!CGRectEqualToRect(_moreButton.frame, next))
-            _moreButton.frame = next;
-    }
+    _morePromptLabel.hidden = !visible;
+    _morePromptLabel.frame = CGRectMake(boxX + 12, boxY + 8, boxWidth - 24, 52);
+    const CGRect next = CGRectMake(CGRectGetMidX(bounds) - 90, boxY + 60, 180, 44);
+    if (!CGRectEqualToRect(_moreButton.frame, next)) _moreButton.frame = next;
+    _moreButton.userInteractionEnabled = YES;
+    _morePromptLabel.userInteractionEnabled = NO;
     if (!CGRectEqualToRect(oldFrame, _moreButton.frame)
         || oldHidden != _moreButton.hidden)
         _moreButton.downToken = 0;
     if (visible)
+    {
+        [_hostWindow bringSubviewToFront:_morePromptLabel];
         [_hostWindow bringSubviewToFront:_moreButton];
+    }
     [self publishControlGeometry];
+}
+
+- (void)setMorePromptText:(NSString *)text
+{
+    _morePromptLabel.text = text.length ? text : @"Continue";
+    [self refreshMoreControl];
 }
 
 - (void)invalidateMoreGesture
@@ -968,8 +977,18 @@ static NSInteger RevivalReadMovementMode(NSUserDefaults *defaults)
     [_moreButton addTarget:self action:@selector(moreUp:) forControlEvents:UIControlEventTouchUpInside];
     [_moreButton addTarget:self action:@selector(moreCancel:)
         forControlEvents:UIControlEventTouchCancel | UIControlEventTouchUpOutside | UIControlEventTouchDragExit];
+    _morePromptLabel = [[UILabel alloc] initWithFrame:CGRectZero];
+    _morePromptLabel.backgroundColor = [UIColor colorWithRed:0.08 green:0.12 blue:0.18 alpha:0.96];
+    _morePromptLabel.textColor = UIColor.whiteColor;
+    _morePromptLabel.font = [UIFont preferredFontForTextStyle:UIFontTextStyleSubheadline];
+    _morePromptLabel.numberOfLines = 2;
+    _morePromptLabel.textAlignment = NSTextAlignmentCenter;
+    _morePromptLabel.layer.cornerRadius = 10;
+    _morePromptLabel.clipsToBounds = YES;
+    _morePromptLabel.hidden = YES;
+    [window addSubview:_morePromptLabel];
     NSMutableArray<UIView *> *owned = [NSMutableArray arrayWithArray:_clusterViews];
-    [owned addObjectsFromArray:@[_moreButton, _dismissButton, _pad, _swipe,
+    [owned addObjectsFromArray:@[_moreButton, _morePromptLabel, _dismissButton, _pad, _swipe,
                                 _settingsDim, _settingsCard]];
     NSMutableArray<RevivalMoreButton *> *aim = [NSMutableArray arrayWithCapacity:5];
     for (int i = 0; i < 5; ++i)
@@ -1776,6 +1795,22 @@ static NSInteger RevivalReadMovementMode(NSUserDefaults *defaults)
 @end
 
 static RevivalControls *gControls = nil;
+
+void RevivalSetInteractionPrompt(const char *text)
+{
+    NSString *value = text ? [NSString stringWithUTF8String:text] : @"";
+    dispatch_async(dispatch_get_main_queue(), ^{
+        [gControls setMorePromptText:value ?: @"Continue"];
+    });
+}
+
+void RevivalClearInteractionPrompt()
+{
+    dispatch_async(dispatch_get_main_queue(), ^{
+        gControls.morePromptLabel.hidden = YES;
+        [gControls refreshMoreControl];
+    });
+}
 
 void RevivalDismissBagKeyboard()
 {
