@@ -93,6 +93,7 @@ extern void revival_panels_configure(bool phone_ui, bool bag_ui);
 extern void revival_panels_set(bool bag_open, bool stats_open);
 extern bool revival_panels_bag_open();
 extern bool revival_panels_stats_open();
+extern bool revival_game_in_progress();
 extern bool revival_publish_control_geometry(double aspect, double safe_top,
                                              double safe_bottom,
                                              double cluster_top,
@@ -156,6 +157,16 @@ static void RevivalPushKey(SDL_Keycode sym, SDL_Keymod mod = KMOD_NONE)
         std::this_thread::sleep_for(std::chrono::milliseconds(40));
         RevivalPushKeyEvent(sym, mod, SDL_KEYUP);
     }).detach();
+}
+
+// Reuse the stock Game Menu's Save and Exit command. Its S item runs
+// CMD_SAVE_GAME_NOW, which calls save_game(true) and returns to the title.
+static void RevivalReturnToMainMenuCommand()
+{
+    if (!revival_game_in_progress())
+        return;
+    RevivalPushKey(SDLK_BACKQUOTE, KMOD_SHIFT); // ~ opens Game Menu
+    RevivalPushKey(SDLK_s, KMOD_SHIFT);         // S saves and exits
 }
 
 // Tagged native input retains its gesture generation until the engine read.
@@ -454,6 +465,7 @@ static inline void RevivalMovementOverlayVisibility(
 @property (nonatomic, strong) UILabel *settingsTitle;
 @property (nonatomic, strong) UILabel *settingsHelp;
 @property (nonatomic, strong) UIButton *settingsDone;
+@property (nonatomic, strong) UIButton *settingsReturnToMenu;
 @property (nonatomic, assign) CGRect settingsSafeBounds;
 @property (nonatomic, assign) CGSize settingsLineHeights;
 @property (nonatomic, strong) NSMutableArray<UIButton *> *schemeButtons;
@@ -480,6 +492,7 @@ static inline void RevivalMovementOverlayVisibility(
 - (void)publishControlGeometry;
 - (void)relayoutForWindowBounds;
 - (void)layoutSettingsPanel;
+- (void)returnToMainMenu;
 - (void)cancelMovementInput;
 - (void)attachToWindow:(UIWindow *)window;
 - (void)detachFromWindow;
@@ -1067,6 +1080,19 @@ static NSInteger RevivalReadMovementMode(NSUserDefaults *defaults)
     _settingsHelp.adjustsFontForContentSizeCategory = YES;
     [_settingsBody addSubview:_settingsHelp];
 
+    self.settingsReturnToMenu = [UIButton buttonWithType:UIButtonTypeCustom];
+    _settingsReturnToMenu.backgroundColor = [UIColor colorWithWhite:0.25 alpha:1];
+    [_settingsReturnToMenu setTitle:@"Return to main menu" forState:UIControlStateNormal];
+    [_settingsReturnToMenu setTitleColor:[UIColor whiteColor] forState:UIControlStateNormal];
+    _settingsReturnToMenu.titleLabel.font = [UIFont preferredFontForTextStyle:UIFontTextStyleHeadline];
+    _settingsReturnToMenu.titleLabel.adjustsFontForContentSizeCategory = YES;
+    _settingsReturnToMenu.titleLabel.adjustsFontSizeToFitWidth = YES;
+    _settingsReturnToMenu.layer.cornerRadius = 10;
+    _settingsReturnToMenu.accessibilityIdentifier = @"revival.settings.return-to-menu";
+    [_settingsReturnToMenu addTarget:self action:@selector(returnToMainMenu)
+        forControlEvents:UIControlEventTouchUpInside];
+    [_settingsBody addSubview:_settingsReturnToMenu];
+
     self.settingsDone = [UIButton buttonWithType:UIButtonTypeCustom];
     _settingsDone.backgroundColor = [UIColor colorWithWhite:0.25 alpha:1];
     [_settingsDone setTitle:@"Done" forState:UIControlStateNormal];
@@ -1091,7 +1117,8 @@ static NSInteger RevivalReadMovementMode(NSUserDefaults *defaults)
         return;
     // Safe insets and text size may change without a rotation. Leave scroll
     // position and accessibility focus alone on ordinary timer ticks.
-    const CGSize lines = CGSizeMake(_settingsTitle.font.lineHeight, _settingsHelp.font.lineHeight);
+    const CGSize lines = CGSizeMake(_settingsTitle.font.lineHeight,
+        _settingsHelp.font.lineHeight + _settingsReturnToMenu.titleLabel.font.lineHeight);
     if (CGRectEqualToRect(safe, _settingsSafeBounds) && CGSizeEqualToSize(lines, _settingsLineHeights))
         return;
     _settingsSafeBounds = safe;
@@ -1116,6 +1143,9 @@ static NSInteger RevivalReadMovementMode(NSUserDefaults *defaults)
     }
     h = ceil([_settingsHelp sizeThatFits:limit].height);
     _settingsHelp.frame = CGRectMake(12, y + 4, inner, h);
+    y += h + 12;
+    h = MAX(48, ceil(_settingsReturnToMenu.titleLabel.font.lineHeight) + 16);
+    _settingsReturnToMenu.frame = CGRectMake(12, y, inner, h);
     const CGFloat content = y + h + 12;
     const CGFloat height = MIN(maxHeight, content + doneH + 32);
     _settingsCard.frame = CGRectMake(CGRectGetMidX(safe) - width / 2,
@@ -1168,6 +1198,12 @@ static NSInteger RevivalReadMovementMode(NSUserDefaults *defaults)
     _settingsDim.hidden = YES;
     _settingsCard.hidden = YES;
     [self syncMovementVisibility];
+}
+
+- (void)returnToMainMenu
+{
+    [self closeSettings];
+    RevivalReturnToMainMenuCommand();
 }
 
 - (void)schemeChosen:(UIButton *)sender
@@ -1446,6 +1482,7 @@ static NSInteger RevivalReadMovementMode(NSUserDefaults *defaults)
     [[NSNotificationCenter defaultCenter] removeObserver:self];
 #if !__has_feature(objc_arc)
     [_settingsDone release];
+    [_settingsReturnToMenu release];
     [_settingsHelp release];
     [_settingsTitle release];
     [_settingsBody release];

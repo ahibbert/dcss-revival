@@ -1144,6 +1144,7 @@ static std::atomic<bool> s_revival_bag_open{false};
 static std::atomic<bool> s_revival_stats_open{false};
 static std::atomic<bool> s_revival_panels_dirty{false};
 static std::atomic<bool> s_revival_aiming{false};
+static std::atomic<bool> s_revival_game_active{false};
 struct revival_control_geometry
 {
     double aspect = 0;
@@ -1229,6 +1230,11 @@ bool revival_panels_bag_open()
 bool revival_panels_stats_open()
 {
     return s_revival_phone_ui && s_revival_stats_open;
+}
+
+bool revival_game_in_progress()
+{
+    return s_revival_game_active.load();
 }
 
 bool revival_publish_control_geometry(double aspect, double safe_top,
@@ -1596,6 +1602,7 @@ void TilesFramework::do_layout()
     // space below the stat band; landscape retains a zero offset.
     int revival_top = 0;
     const bool portrait = revival_portrait();
+    s_revival_game_active = species::is_valid(you.species);
 
     // if the screen estate is very small, or if the option is set, choose
     // a layout that is optimal for very small screens
