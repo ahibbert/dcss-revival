@@ -53,7 +53,9 @@ app, player = map(Path, sys.argv[1:3])
 test_id, player_id = sys.argv[3:5]
 def digest_tree(root):
     return {p.relative_to(root).as_posix(): hashlib.sha256(p.read_bytes()).hexdigest()
-            for p in root.rglob('*') if p.is_file() and p.name != 'embedded.mobileprovision'}
+            for p in root.rglob('*') if p.is_file()
+            and p.name != 'embedded.mobileprovision'
+            and not p.relative_to(root).as_posix().startswith('_CodeSignature/')}
 with open(app/'Info.plist','rb') as f: plist=plistlib.load(f)
 assert plist['CFBundleIdentifier'] == test_id, plist['CFBundleIdentifier']
 assert plist['CFBundleIdentifier'] != player_id
