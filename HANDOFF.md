@@ -267,3 +267,11 @@ The iPad is paired and listed available, but locked. `xcrun devicectl device inf
 ## Next-phase proposal (for Aydin, via Muse)
 
 After the feedback-layer v2 work is actually implemented and passes device acceptance, the next phase should be a focused runtime qualification and accessibility pass across iPhone and iPad: repeat the 22 recorded journeys on signed TestFlight builds, verify touch reachability and VoiceOver labels for the new feedback/interaction surfaces, and capture before/after evidence for Reduce Motion and long-session behavior. This is medium-sized and depends on a pinned build-8 presentation fix, v2 implementation, and Aydin's device acceptance; it should not begin while Stage A's first-frame fault is unresolved.
+
+## Stage 1 follow-up · 26 Dec 2026
+
+The 26 Dec brief's established facts were accepted: build 7's physical iPhone black screen and successful IPA executable identity comparison are not re-litigated. The full source test suite was rerun on this HEAD with development-volume `TMPDIR`: 56/56 passed. Stage-1 source/package evidence remains as recorded above; it does not identify a first-frame cause and is not sufficient to justify build 8.
+
+**Device/simulator gate readback.** The paired physical iPad `00008122-001848C43A9A801C` remains locked; `devicectl device info processes` again failed mounting the developer image, nested error 10003. A fresh `simctl list devices booted` check returned successfully but showed no booted simulators. No simulator was booted, no iPad app was installed, and no game, save or app container was accessed during this follow-up. The external prompt's statement that a fresh iPad simulator had booted is not reproduced by this live readback. Physical-device presentation therefore remains the exact pending discriminator.
+
+**Disposition remains blocked:** the iPad direct-install test must compare build-7 presentation on the paired iPad, using synthetic/throwaway state and a pre-install no-active-game check, then capture immediate/settled screenshots and device logs. That determines whether the fault reproduces across iPad hardware and provides the runtime trace required to bisect source presentation. Do not build/upload build 8 until the cause and fix are proven; Stage 2 remains gated and was not started.
