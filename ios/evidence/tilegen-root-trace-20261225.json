@@ -1,0 +1,56 @@
+{
+  "schema": 1,
+  "date": "2026-12-25",
+  "route": "GUI LaunchAgent io.dcssrevival.uitests-sign.once",
+  "gui_run": {
+    "pid": 17876,
+    "last_log_line": "== tilegen image main ==",
+    "tilegen_pid": 18148,
+    "stage": "/Volumes/Mac-Development/MacMini/dcss-revival/build-host/stage.enG7MN15"
+  },
+  "root_trace": {
+    "fs_usage": "sudo -n fs_usage -w -f pathname -t 5 18148 emitted zero rows while tilegen remained present",
+    "dtruss": "sudo -n dtruss -p 17604 failed: probe description syscall:::entry does not match any probes. System Integrity Protection is on",
+    "lldb": "sudo -n lldb attached to PID 18148. The dyld stack was mapFileReadOnly -> dyld4::open -> open_with_subsystem -> open -> __open. In the mapFileReadOnly frame, x24 pointed to the NUL-terminated path below.",
+    "dyld_open_target": "/Volumes/Mac-Development/MacMini/dcss-revival/build-host/stage.enG7MN15/host/tilegen/tilegen.elf",
+    "trace_limit": "At attach, LLDB stopped at __open+8, the post-svc instruction; x0 was 4, consistent with a returned file descriptor. The attach therefore identifies dyld's reopen target but does not prove that this open syscall itself remained blocked or returned an error. No failing return code or lower-level kernel wait cause was obtained."
+  },
+  "comparison": {
+    "same_stage_direct_tilegen": "Exited 0 when run from the login shell with the identical binary and working directory, including with TMPDIR set to the development-volume tmp directory.",
+    "direct_gen_host": "ios/gen-host.sh exited 0 in 7.5 seconds; it completed all tilegen image/source operations and published generated outputs.",
+    "observed_environment_differences": {
+      "launch_agent_path": "/usr/bin:/bin:/usr/sbin:/sbin",
+      "login_shell_path": "includes the Codex path, Homebrew, local bin and standard system paths",
+      "launch_agent_lang": "unset",
+      "login_shell_lang": "C.UTF-8"
+    },
+    "assessment": "The route difference is reproduced, but the observed environment differences have not been shown to cause the stall. No host fix was applied."
+  },
+  "binary_audit": {
+    "otool_dependencies": [
+      "/usr/lib/libc++.1.dylib",
+      "/usr/lib/libSystem.B.dylib"
+    ],
+    "dyld_info": "Reported only those two system dependencies. Direct execution in the login shell succeeded; the GUI-route dependency resolution remains unverified.",
+    "development_volume_mount": "/dev/disk7s1 on /Volumes/Mac-Development (apfs, local, nodev, nosuid, journaled)",
+    "resolved_executable_path": "/Volumes/Mac-Development/MacMini/dcss-revival/build-host/stage.enG7MN15/host/tilegen/tilegen.elf"
+  },
+  "signing": {
+    "package": "dist-uitests/StoneSoupRevival.app",
+    "package_mtime": "2026-12-25T13:14:35+1100",
+    "bundle_id": "com.pebblerocket.dcssrevival.uitests",
+    "codesign_result": "code object is not signed at all",
+    "fresh_output_from_gui_run": false,
+    "terminal_success": false
+  },
+  "seed": {
+    "name": "QaElmDec26",
+    "path": "ios/fixtures/.generation/qaelmdec-20261225/saves/QaElmDec26.cs",
+    "sha256": "ebd270144a6acb7177f59645cd91f96f5da10891b3a34f7adb18f533a33c8643",
+    "fresh_process_resume_verified": false
+  },
+  "device_gate": {
+    "commands_run": false,
+    "reason": "No signed uitests package and no verified seed resume; install and all four device checks remain gated."
+  }
+}
