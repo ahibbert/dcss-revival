@@ -214,7 +214,7 @@ class SpellMenu : public ToggleableMenu
 public:
     SpellMenu()
         : ToggleableMenu(MF_SINGLESELECT | MF_ANYPRINTABLE
-            | MF_NO_WRAP_ROWS | MF_ALLOW_FORMATTING
+            | MF_ALLOW_FORMATTING
             | MF_ARROWS_SELECT | MF_INIT_HOVER) {}
 protected:
     command_type get_command(int keyin) override

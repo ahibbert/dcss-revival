@@ -4325,7 +4325,7 @@ int choose_ability_menu(const vector<talent>& talents)
 {
     // TODO: refactor this into a proper subclass
     ToggleableMenu abil_menu(MF_SINGLESELECT | MF_ANYPRINTABLE
-            | MF_NO_WRAP_ROWS | MF_TOGGLE_ACTION | MF_ARROWS_SELECT
+            | MF_TOGGLE_ACTION | MF_ARROWS_SELECT
             | MF_INIT_HOVER);
 
     abil_menu.set_highlighter(nullptr);
