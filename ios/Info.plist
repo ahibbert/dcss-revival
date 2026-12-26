@@ -57,6 +57,23 @@
 	<string>Stone Soup Revival may use Bluetooth to connect game controllers for playing the game.</string>
 	<key>NSHumanReadableCopyright</key>
 	<string>Dungeon Crawl Stone Soup is free software under the GNU GPL v2+; see docs/CREDITS.txt. Unofficial port; not affiliated with the DCSS development team.</string>
+	<key>UIApplicationSceneManifest</key>
+	<dict>
+		<key>UIApplicationSupportsMultipleScenes</key>
+		<false/>
+		<key>UISceneConfigurations</key>
+		<dict>
+			<key>UIWindowSceneSessionRoleApplication</key>
+			<array>
+				<dict>
+					<key>UISceneConfigurationName</key>
+					<string>Default Configuration</string>
+					<key>UISceneDelegateClassName</key>
+					<string>SDLUIKitSceneDelegate</string>
+				</dict>
+			</array>
+		</dict>
+	</dict>
 	<key>UIDeviceFamily</key>
 	<array>
 		<integer>1</integer>

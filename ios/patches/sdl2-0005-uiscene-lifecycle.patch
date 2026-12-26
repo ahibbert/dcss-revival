@@ -1,0 +1,92 @@
+--- a/src/video/uikit/SDL_uikitappdelegate.h
++++ b/src/video/uikit/SDL_uikitappdelegate.h
+@@ -44,4 +44,10 @@
+ 
+ @end
+ 
++/* The window scene that has connected for this app, if any. The UIKit
++ * video driver attaches SDL's window to it: where the UIScene lifecycle
++ * is mandatory (apps linked against the iOS 26 SDK or later), a window
++ * that is not associated with a scene is never displayed. */
++extern UIWindowScene *SDL_UIKitGetConnectedScene(void);
++
+ /* vi: set ts=4 sw=4 expandtab: */
+--- a/src/video/uikit/SDL_uikitappdelegate.m
++++ b/src/video/uikit/SDL_uikitappdelegate.m
+@@ -346,7 +346,42 @@
+     return UIInterfaceOrientationMaskAll;
+ }
+ #endif /* !TARGET_OS_TV */
++
++@end
++
++/* UIScene lifecycle support (Wesnoth Revival patch): an app linked
++ * against the iOS 26 SDK or later is terminated at startup unless it
++ * adopts the scene lifecycle (EXC_BREAKPOINT in
++ * UIApplicationEvaluateRuntimeIssueForNoSceneLifecycleAdoption). SDL's
++ * delegate defers SDL_main until after launch, so the scene that
++ * connects first is remembered here and the video driver attaches
++ * SDL's window to it when the window is created. */
++static UIWindowScene *sdl_connected_scene = nil;
++
++UIWindowScene *SDL_UIKitGetConnectedScene(void)
++{
++    return sdl_connected_scene;
++}
++
++@interface SDLUIKitSceneDelegate : NSObject <UIWindowSceneDelegate>
++@end
++
++@implementation SDLUIKitSceneDelegate
++
++- (void)scene:(UIScene *)scene willConnectToSession:(UISceneSession *)session options:(UISceneConnectionOptions *)connectionOptions
++{
++    if ([scene isKindOfClass:[UIWindowScene class]]) {
++        sdl_connected_scene = (UIWindowScene *)scene;
++    }
++}
+ 
++- (void)sceneDidDisconnect:(UIScene *)scene
++{
++    if (sdl_connected_scene == scene) {
++        sdl_connected_scene = nil;
++    }
++}
++
+ @end
+ 
+ @implementation SDLUIKitDelegate {
+@@ -369,6 +404,17 @@
+     return @"SDLUIKitDelegate";
+ }
+ 
++- (UISceneConfiguration *)application:(UIApplication *)application configurationForConnectingSceneSession:(UISceneSession *)connectingSceneSession options:(UISceneConnectionOptions *)options
++{
++    UISceneConfiguration *configuration = [[UISceneConfiguration alloc] initWithName:@"Default Configuration" sessionRole:connectingSceneSession.role];
++    configuration.delegateClass = [SDLUIKitSceneDelegate class];
++    return configuration;
++}
++
++- (void)application:(UIApplication *)application didDiscardSceneSessions:(NSSet<UISceneSession *> *)sceneSessions
++{
++}
++
+ - (void)hideLaunchScreen
+ {
+     UIWindow *window = launchWindow;
+--- a/src/video/uikit/SDL_uikitwindow.m
++++ b/src/video/uikit/SDL_uikitwindow.m
+@@ -209,6 +209,13 @@
+         /* !!! FIXME: can we have a smaller view? */
+         uiwindow = [[SDL_uikitwindow alloc] initWithFrame:data.uiscreen.bounds];
+ 
++        /* Attach the window to the connected scene, if any: with the
++         * UIScene lifecycle, a window that is not associated with a
++         * scene is never displayed. */
++        if (SDL_UIKitGetConnectedScene() != nil) {
++            uiwindow.windowScene = SDL_UIKitGetConnectedScene();
++        }
++
+         /* put the window on an external display if appropriate. */
+         if (data.uiscreen != [UIScreen mainScreen]) {
+             [uiwindow setScreen:data.uiscreen];
