@@ -502,3 +502,20 @@ Apple upload succeeded; ASC build / delivery id `f66464e5-ab0a-4a1f-ab2d-c1c2814
 **Stage 2 is now UNBLOCKED** — it was gated on a launching build, which now exists. The DCSS iCloud-saves task (sequenced after a launching build) is likewise unblocked.
 
 **Whose move:** Muse — Stage 2 planning next.
+
+## Build 14 swipe readiness fix · 26 Dec 2026
+
+Aydin's device reports (verbatim, 26 Dec 2026):
+> 19:59 — “On DCSS the swipe to move option is not working it's just doing tap to move instead?”
+> 20:00 — “I think the swipes just aren't registering.”
+> 20:00 — “It's not tapping while I swipe it's just doing nothing.”
+
+**Root cause:** the native movement token was frozen at `RevivalSwipeView::touchesBegan`. The command-read permission is represented by the readiness low bit, but it is only published while the physical command read is eligible and is cleared by the physical-read/getch scope when the engine is between command reads. A touch beginning in that gap captured token zero. At threshold, `RevivalPushMovement` rejected it in `context().can_emit(token)`. The swipe classifier still set `_moved`, so `touchesEnded` correctly suppressed the tap: dropped movement became a total no-op. The host regression models the actual command-read readiness cadence (not a permanently-ready token): false at touch-down between reads, then true in the next eligible command wait before crossing threshold. Before the fix the frozen zero token makes the push fail; after it the same uninterrupted generation emits movement. The test also checks the production native-eligibility conjuncts and command-read scope.
+
+**Fix:** at each 30pt threshold, `ios/ios_controls.mm` now reacquires the current token only when readiness is set and the interruption generation still matches the gesture's begin token. The existing `RevivalPushMovement::can_emit` and engine `consume` checks remain, so prompts/interruption generation changes still reject stale movement. `crawl-ref/source/tilesdl.cc` adds bounded stage-1 traces for readiness changes and custom-event consume outcomes; the UIKit swipe layer traces began snapshot/token and each push attempt/can-emit outcome. `ios/build-game-ios.sh` now passes the trace defines when compiling `ios_controls.mm`, ensuring those UIKit trace strings are present in the staged build.
+
+**Regression and host suite:** `ios/tests/swipe-release.py` now covers readiness clearing between physical reads and reacquisition before threshold crossing; `ios/tests/swipe-full-portrait.py` follows the updated threshold-token path. Full `ios/tests/*.py` suite: 56 total, 56 passed, 0 failed (development-volume `TMPDIR`).
+
+**Build 14 shipment:** built with `STAGE1_TRACE=1` from source revision `ab619344da`, bundle `com.pebblerocket.dcssrevival`, version `0.35.0` / build 14. The signed executable SHA-256 is `a7ff805243bb0401be59cd8fde99d3d6b9094bbfc367862f5b6f6eff66380ad9`; IPA SHA-256 is `8afb6aece3a76a3ec90ef34e65bac93ac35b59df0db127148ba061aee58dd9aa`. `codesign --verify --deep --strict` and package audit passed. Packaged executable strings contain `swipe began snapshot=`, `swipe push attempt token=`, `swipe eligibility ready=`, `swipe consume token=`, and `build=14 revision=ab619344da`. ASC build / delivery id `09966a73-2e19-42f4-9088-c2a12ba2f85d` is `VALID` and `IN_BETA_TESTING`, attached only to private internal Household. No external group or App Store submission was used.
+
+**Aydin's move:** check SWIPE mode in-game on the phone: a quick tap should still target/tap-to-move; a swipe should take steps in its direction at the established 30pt cadence, with no extra step on lift. PAD and TAP behavior are unchanged.
