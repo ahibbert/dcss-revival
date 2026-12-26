@@ -34,6 +34,9 @@ program = r'''
 #include "RevivalMovement.h"
 #include "RevivalPanelGeometry.h"
 #include "RevivalSwipeGeometry.h"
+#include "RevivalMore.h"
+#include "RevivalAim.h"
+#include "RevivalPopupState.h"
 #define RevivalLogControls(...) ((void)0)
 @interface UIView : NSObject
 @property (nonatomic) CGRect frame,bounds;
@@ -62,6 +65,8 @@ struct SDL_Event {int type;struct {int code;void *data1,*data2;} user;};
 static std::vector<int> directions;
 static int taps,errors;
 static BOOL panel;
+static bool gameInProgress = true;
+static bool revival_game_in_progress() { return gameInProgress; }
 static BOOL RevivalBagOpenOverlay(){return NO;}
 static BOOL RevivalDungeonTap(){return NO;}
 static void RevivalPushTap(int,int){++taps;}
@@ -97,7 +102,7 @@ static UIButton *strip,*dismiss;
 static RevivalSwipeView *swipe;
 static CGRect statsRect;
 static int toggles,rawTaps,wakes;
-static void RevivalRefreshMoreControl(){++wakes;}
+void RevivalRefreshMoreControl(){++wakes;}
 static void publishLayout(int w,int h,int divider,int left,int bottom,bool bag,bool full){
     struct {int x,y;} m_windowsz={w,h};
     const int m_stat_x_divider=divider;
@@ -148,6 +153,11 @@ int main(){@autoreleasepool{
  strip=[UIButton new];dismiss=[UIButton new];swipe=[RevivalSwipeView new];
  controls=[Panels new];controls->_hostWindow=[UIView new];
  controls->_swipe=swipe;controls->_dismissButton=dismiss;controls->_stripButton=strip;
+ gameInProgress=false;
+ controls->_hostWindow.bounds=CGRectMake(0,0,440,956);
+ [controls layoutPanelTargets];
+ if(!CGRectIsEmpty(swipe.frame)){fprintf(stderr,"FAIL startup swipe frame must be zero\n");return 1;}
+ gameInProgress=true;
  UITouch *touch=[UITouch new];UIEvent *event=[UIEvent new];NSSet *set=[NSSet setWithObject:touch];
  auto drag=[&](CGPoint a,CGPoint b){
   auto &ctx=revival_movement::context();ctx.interrupt();ctx.ready(true);

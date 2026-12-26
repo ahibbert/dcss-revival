@@ -24,6 +24,17 @@ assert "physical_read native_read(native_command && first_physical)" in macro
 assert "_getch_mul(true)" in macro
 assert "$DEFINES $INCLUDES -c \"$IOSDIR/ios_controls.mm\"" in build_script
 assert "RevivalPushKey(SDLK_PERIOD);" in src
+assert "if ([event timestamp] - _start < 0.35)" in src
+assert "else\n            RevivalPushTap((int)lrint(p.x), (int)lrint(p.y));" in src
+assert "return self.controlMode == 2 && revival_game_in_progress()" in src
+assert "self.panelGuardPassed && self.panelRevision == panel.revision" in src
+assert "self.overlayEligible && CGRectContainsPoint(self.frame, point)" in src
+assert "!revival_popup_state::context().is_active()" in src
+assert "(revival_more::context().snapshot() & 3) == 0" in src
+assert "!revival_aim::context().active()" in src
+ui = (root / "crawl-ref/source/ui.cc").read_text()
+assert "revival_popup_state::context().publish(true);" in ui
+assert "revival_popup_state::context().publish(has_layout());" in ui
 assert "RevivalPushRightTap((int)lrint(_lastPoint.x), (int)lrint(_lastPoint.y));" in src
 assert "SDL_BUTTON_RIGHT" in src
 assert "scheduledTimerWithTimeInterval:0.5" in src
@@ -44,8 +55,12 @@ program = r'''
 #include <vector>
 #include "RevivalMovement.h"
 #include "RevivalPanelGeometry.h"
+#include "RevivalMore.h"
+#include "RevivalAim.h"
+#include "RevivalPopupState.h"
 #define RevivalLogControls(...) ((void)0)
 @interface UIView : NSObject
+@property (nonatomic) CGRect frame;
 @end
 @implementation UIView
 @end
@@ -68,6 +83,9 @@ struct SDL_Event { int type; struct { int code; void *data1, *data2; } user; };
 static std::vector<int> directions;
 static int taps, waits, describes, dxTap, dyTap, dismissals, errors, cases;
 static BOOL panel;
+static bool gameInProgress;
+static bool revival_game_in_progress() { return gameInProgress; }
+void RevivalRefreshMoreControl() {}
 static BOOL RevivalBagOpenOverlay() { return NO; }
 static BOOL RevivalDungeonTap() { ++dismissals; return panel; }
 static void RevivalPushTap(int x, int y) { ++taps; dxTap=x; dyTap=y; }
@@ -95,6 +113,7 @@ int main() {
             directions.clear();
             taps = waits = describes = dismissals = 0;
             panel = NO;
+            gameInProgress = false;
             context.interrupt();
             context.ready(ready);
             touch.point = CGPointMake(100,100);
@@ -112,10 +131,11 @@ int main() {
             [view touchesEnded:set withEvent:event];
         };
         auto expect = [&](const char *label, std::vector<int> want, int waitCount=0,
-                          int descCount=0, int folds=0, int descX=100, int descY=100) {
+                          int descCount=0, int folds=0, int clicks=0,
+                          int descX=100, int descY=100) {
             ++cases;
             if (directions != want || waits != waitCount || describes != descCount
-                || taps || dismissals != waitCount + folds
+                || taps != clicks || dismissals != waitCount + clicks + folds
                 || (descCount && (dxTap != descX || dyTap != descY))) {
                 fprintf(stderr,"FAIL %s (steps=%zu waits=%d describe=%d panel checks=%d)\n",
                         label, directions.size(), waits, describes, dismissals);
@@ -129,10 +149,9 @@ int main() {
         }
         begin(); move(20,0); end(35,0); expect("last sample crosses threshold",{6});
         begin(); end(18,24); expect("diagonal at threshold",{3});
-        begin(); end(29,0); expect("quick lift is wait",{},1);
+        begin(); end(29,0); expect("startup quick lift forwards click",{},0,0,0,1);
         begin(); move(20,0); end(31,0,0.8); expect("slow threshold crossing",{6});
-        begin(); end(0,0,0.6); expect("hold describes once",{},0,1);
-        begin(); move(7,0); end(7,0,0.6); expect("hold describes under finger",{},0,1,0,107,100);
+        begin(); end(0,0,0.6); expect("startup hold has no action",{});
         begin(); move(31,0); end(31,0,0.6); expect("swipe cancels hold",{6});
         begin(); move(33,0); move(0,0); end(0,0); expect("quick reversal",{6,4});
         begin(); move(32,0); end(32,0); expect("lift after step adds nothing",{6});
@@ -147,6 +166,27 @@ int main() {
         begin(); [view touchesCancelled:set withEvent:event]; end(45,0); expect("cancel",{});
         begin(); [view resetTracking]; end(50,0); expect("relayout reset",{});
         begin(); end(50,0); end(60,0); expect("duplicate end",{6});
+        view.panelGuardPassed = YES; view.overlayEligible = YES;
+        view.controlMode = 2; view.frame = CGRectMake(0,0,440,956);
+        auto eligibleBegin = [&]() { begin(); gameInProgress=true; context.ready(true); };
+        eligibleBegin(); end(2,2); expect("in-game SWIPE tap waits",{},1);
+        eligibleBegin(); end(0,0,0.6); expect("in-game SWIPE hold describes",{},0,1);
+        eligibleBegin(); move(31,0); end(31,0,0.6); expect("in-game swipe cancels hold",{6});
+        eligibleBegin(); view.controlMode=0; end(2,2); expect("TAP mode forwards click",{},0,0,0,1);
+        eligibleBegin(); view.controlMode=2; revival_popup_state::context().publish(true);
+        end(2,2); expect("popup tap forwards click",{},0,0,0,1);
+        eligibleBegin(); end(0,0,0.6); expect("popup hold does not describe",{});
+        revival_popup_state::context().publish(false);
+        eligibleBegin(); view.overlayEligible=NO; end(2,2);
+        expect("bag or settings overlay forwards click",{},0,0,0,1);
+        view.overlayEligible=YES;
+        eligibleBegin(); view.panelGuardPassed=NO; end(2,2);
+        expect("unverified panel forwards click",{},0,0,0,1);
+        view.panelGuardPassed=YES;
+        eligibleBegin(); view.frame=CGRectMake(0,0,50,50); end(2,2);
+        expect("tap outside published dungeon forwards click",{},0,0,0,1);
+        view.frame=CGRectMake(0,0,440,956);
+        eligibleBegin(); end(1,1,0.4); expect("middle-duration press has no action",{});
         if (errors) { fprintf(stderr, "%d failures across %d cases\n", errors, cases); return 1; }
         printf("PASS %d Swipe cases including eight directions, flicks, taps and interruptions\n", cases);
     }

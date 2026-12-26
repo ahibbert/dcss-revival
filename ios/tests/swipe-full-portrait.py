@@ -17,6 +17,11 @@ assert 'swipe frame guard=%s failed=0x%x' in controls
 assert 'lastGoodSwipeFrame = dungeon' in controls
 assert 'lastGoodSwipePanelRevision = panel.revision' in controls
 assert 'self.lastGoodSwipePanelRevision;' in controls
+assert 'if (!gameInProgress)' in controls
+assert 'const revival_swipe::hit_frame fallback{0, 0};' in controls
+assert 'if (!self.hasLastGoodSwipeFrame && failed == 0' in controls
+assert 'if (!self.panelGuardPassed || self.panelRevision != revival_panel::context().snapshot().revision' in controls
+assert 'revival_popup_state::context().is_active()' in controls
 assert "aimSuppress" in controls and "swipeRequested" in controls
 
 program = r'''
@@ -27,8 +32,8 @@ int main() {
   const hit_frame last{440, 956};
   const auto retained=revival_swipe::keep_hit_frame(false,{0,0},true,last,{440,956});
   assert(retained.width==440 && retained.height==956);
-  const auto initial=revival_swipe::keep_hit_frame(false,{0,0},false,{0,0},{440,956});
-  assert(initial.width==440 && initial.height==956);
+  const auto initial=revival_swipe::keep_hit_frame(false,{0,0},false,{0,0},{0,0});
+  assert(initial.width==0 && initial.height==0);
   const auto fresh=revival_swipe::keep_hit_frame(true,{430,956},true,last,{440,956});
   assert(fresh.width==430 && fresh.height==956);
   // iPhone 16 Pro Max portrait: SWIPE owns both playfield halves.

@@ -11,6 +11,7 @@
 #ifdef REVIVAL_IOS
 #include "RevivalMovement.h"
 #include "RevivalAim.h"
+#include "RevivalPopupState.h"
 #endif
 
 #include <numeric>
@@ -3299,6 +3300,9 @@ void pop_cutoff()
 void push_layout(shared_ptr<Widget> root, KeymapContext km)
 {
     ui_root.push_child(std::move(root), km);
+#ifdef REVIVAL_IOS
+    revival_popup_state::context().publish(true);
+#endif
 #ifdef USE_TILE_WEB
     ui_root.sync_state();
 #endif
@@ -3307,6 +3311,9 @@ void push_layout(shared_ptr<Widget> root, KeymapContext km)
 void pop_layout()
 {
     ui_root.pop_child();
+#ifdef REVIVAL_IOS
+    revival_popup_state::context().publish(has_layout());
+#endif
 #ifdef USE_TILE_LOCAL
     ui_root.update_hover_path();
 #else

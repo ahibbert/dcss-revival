@@ -78,6 +78,7 @@
 #include "../crawl-ref/source/RevivalPanelGeometry.h"
 #include "../crawl-ref/source/RevivalSwipeGeometry.h"
 #include "../crawl-ref/source/RevivalAim.h"
+#include "../crawl-ref/source/RevivalPopupState.h"
 
 #if defined(REVIVAL_VERBOSE_DIAGNOSTICS)
 #define REVIVAL_DIAGNOSTIC(...) printf(__VA_ARGS__)
@@ -370,9 +371,13 @@ static inline void RevivalMovementOverlayVisibility(
 // coordinates, which is what forwarded taps need.
 @interface RevivalSwipeView : UIView
 @property (nonatomic, assign) uint64_t panelRevision;
+@property (nonatomic, assign) BOOL panelGuardPassed;
+@property (nonatomic, assign) BOOL overlayEligible;
+@property (nonatomic, assign) NSInteger controlMode;
 - (void)resetTracking;
 - (void)resetTrackingWithReason:(NSString *)reason;
 - (void)holdTimerFired:(NSTimer *)timer;
+- (BOOL)mapGestureEligibleAtPoint:(CGPoint)point;
 @end
 @implementation RevivalSwipeView
 {
@@ -501,13 +506,16 @@ static inline void RevivalMovementOverlayVisibility(
     _tracking = NO;
     if (_moved || _described)
         return;
-    if ([event timestamp] - _start < 0.5)
+    if ([event timestamp] - _start < 0.35)
     {
         // If a sidebar panel is pulled up, the tap just folds it
         // away instead of reaching the dungeon.
         if (RevivalDungeonTap())
             return;
-        RevivalPushKey(SDLK_PERIOD);
+        if ([self mapGestureEligibleAtPoint:p])
+            RevivalPushKey(SDLK_PERIOD);
+        else
+            RevivalPushTap((int)lrint(p.x), (int)lrint(p.y));
     }
 }
 - (void)holdTimerFired:(NSTimer *)timer
@@ -521,10 +529,28 @@ static inline void RevivalMovementOverlayVisibility(
             ? @"revision" : @"generation"];
         return;
     }
+    if (!self.panelGuardPassed || self.panelRevision != revival_panel::context().snapshot().revision
+        || !self.overlayEligible
+        || self.controlMode != 2 || !revival_game_in_progress()
+        || !CGRectContainsPoint(self.frame, _lastPoint)
+        || revival_popup_state::context().is_active()
+        || (revival_more::context().snapshot() & 3) != 0
+        || revival_aim::context().active())
+        return;
     _described = YES;
     [_holdTimer invalidate];
     _holdTimer = nil;
     RevivalPushRightTap((int)lrint(_lastPoint.x), (int)lrint(_lastPoint.y));
+}
+- (BOOL)mapGestureEligibleAtPoint:(CGPoint)point
+{
+    const auto panel = revival_panel::context().snapshot();
+    return self.controlMode == 2 && revival_game_in_progress()
+        && self.panelGuardPassed && self.panelRevision == panel.revision
+        && self.overlayEligible && CGRectContainsPoint(self.frame, point)
+        && !revival_popup_state::context().is_active()
+        && (revival_more::context().snapshot() & 3) == 0
+        && !revival_aim::context().active();
 }
 - (void)touchesCancelled:(NSSet<UITouch *> *)touches
                withEvent:(UIEvent *)event
@@ -678,9 +704,17 @@ static NSInteger RevivalReadMovementMode(NSUserDefaults *defaults)
 {
     const auto panel = revival_panel::context().snapshot();
     const CGSize size = _hostWindow.bounds.size;
+    const bool gameInProgress = revival_game_in_progress();
+    if (!gameInProgress)
+    {
+        self.hasLastGoodSwipeFrame = NO;
+        self.lastGoodSwipeFrame = CGRectZero;
+        self.lastGoodSwipePanelRevision = 0;
+    }
     int failed = 0;
     if (!(panel.width > 0 && panel.height > 0)) failed |= 1;
     if (!(size.width > 0 && size.height > 0)) failed |= 2;
+    if (!gameInProgress) failed |= 512;
     if (!(panel.dungeon_right > 0 && panel.dungeon_right <= panel.width)) failed |= 4;
     if (!(panel.stats_left >= 0 && panel.stats_left < panel.width)) failed |= 8;
     if (!(panel.stats_bottom > 0 && panel.stats_bottom <= panel.height)) failed |= 16;
@@ -709,29 +743,20 @@ static NSInteger RevivalReadMovementMode(NSUserDefaults *defaults)
         const CGFloat left = panel.stats_left * sx;
         stats = CGRectMake(left, 0, size.width - left, panel.stats_bottom * sy);
     }
-    CGFloat fallbackWidth = size.width;
-    if (size.width > size.height && panel.width > 0
-        && panel.stats_left > 0 && panel.stats_left < panel.width)
-        fallbackWidth = size.width * panel.stats_left / panel.width;
-    const revival_swipe::hit_frame fallback = {
-        size.width > 0 ? std::max(1.0, std::min((double)size.width,
-                                                (double)fallbackWidth)) : 0,
-        size.height > 0 ? (double)size.height : 0};
+    // Keep build-15 behavior until this game session has one passing
+    // publication. After that, keep_hit_frame retains the last good frame.
+    const revival_swipe::hit_frame fallback{0, 0};
     const auto selected = revival_swipe::keep_hit_frame(failed == 0,
         {(double)dungeon.size.width, (double)dungeon.size.height},
         self.hasLastGoodSwipeFrame,
         {(double)self.lastGoodSwipeFrame.size.width,
          (double)self.lastGoodSwipeFrame.size.height}, fallback);
     dungeon = CGRectMake(0, 0, selected.width, selected.height);
-    if (!self.hasLastGoodSwipeFrame && size.width > 0 && size.height > 0)
+    if (!self.hasLastGoodSwipeFrame && failed == 0 && size.width > 0 && size.height > 0)
     {
-        // Before the engine publishes a coherent panel, keep an estimated
-        // gameplay hit area instead of leaving the transparent view at zero.
-        if (!self.hasLastGoodSwipeFrame && failed == 0)
-        {
-            self.lastGoodSwipeFrame = dungeon;
-            self.hasLastGoodSwipeFrame = YES;
-        }
+        // A passing first publication establishes this session's hit area.
+        self.lastGoodSwipeFrame = dungeon;
+        self.hasLastGoodSwipeFrame = YES;
     }
     const BOOL modeVisible = self.mode == 2 && !_bagOpen && _settingsCard.hidden;
 #ifdef REVIVAL_STAGE1_TRACE
@@ -769,6 +794,9 @@ static NSInteger RevivalReadMovementMode(NSUserDefaults *defaults)
             ? panel.revision : self.lastGoodSwipePanelRevision)
             ? @"revision" : @"frame-sync"];
     _swipe.frame = dungeon;
+    _swipe.panelGuardPassed = failed == 0;
+    _swipe.overlayEligible = !_bagOpen && _settingsCard.hidden;
+    _swipe.controlMode = self.mode;
     // Keep gesture-start coherence with the last geometry that actually
     // passed the panel guard. A retained frame is hittable but cannot start
     // a gesture against a newer, unverified panel revision.
