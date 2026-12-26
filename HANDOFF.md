@@ -399,3 +399,15 @@ Retrieved ~17:57 AEDT from the physical iPad Air M3 (same `devicectl` route; evi
 Why this layer: every SDL-layer fact is now known and healthy (queue, pump, hints, render, swap); the only unobserved layer is UIKit's window/hierarchy, and both remaining symptoms are exactly what a non-front SDL view produces. One instrumented run names the covering object, if any.
 
 **Whose move:** Muse's — build the UIKit-layer trace described above (a new instrumented build, shipped only after this verdict is reported). Aydin's device test follows when it lands. Stage 2 remains gated on a launching build.
+
+## Build 11 ship record · 26 Dec 2026
+
+Built with `STAGE1_TRACE=1` from source revision `fd6b3765cb` (build-11 identity and UIKit trace are in `cad4733baa` and its parent tracing commit). Bundle identity is `com.pebblerocket.dcssrevival`, marketing version `0.35.0`, bundle version `11`. New bounded trace markers include `UIKit hierarchy dump:`, per-window key/level/root-controller records, recursive `UIKit view` records (class/frame/hidden/interaction-enabled), `UIKit SDL view located`, key-window membership, sibling-frontmost and ordered-above counts, windows ordered above the key window, `UIKit non-cancelling touch probe installed on key window`, and `UIKit touch phase=` with hit-test class. Dumps run after SDL window creation and at `loading_screen_close` entry. The probe uses `cancelsTouchesInView=NO` and disables touch delays; it observes only and makes no recognizer-state transition. The build-10 gate fix remains in place.
+
+Host suite: 56 scripts, 56 passed, 0 failed. One initial build attempt caught two missing Objective-C `@` string-literal prefixes in the new trace formatting; corrected in `fd6b3765cb`, after which the full build completed.
+
+The signed executable SHA-256 is `209b7782ae1ae794a9dc4d9c9679a5927c073dbafa7c6af0b5a35f5089b27911`; the IPA SHA-256 is `c4c7322eb5c15db7a35f07995e08f22bcf46e73507a8463c0cb989f2c32188f8`. `codesign --verify --deep --strict` and all package-audit checks passed. Packaged executable strings confirm the UIKit hierarchy/touch markers, the build-11 revision line, and `loading screen released by mousedown`.
+
+Apple upload succeeded; ASC build / delivery id `63c53ca9-1f05-4d6c-9176-789dc0aa4b9e` is `VALID` and `IN_BETA_TESTING`, attached only to the private internal Household group `020f9b5f-c40f-4a19-b725-6acd6dfac967`. No external/public group or App Store submission was used. No device trace was pulled in this chunk.
+
+**Aydin's build-11 device test:** install build 11; launch and wait for loading to finish; tap several times in different screen locations; leave it open a few seconds; force-quit so the trace is complete. The trace is at `Documents/dcss-stage1-trace.log` in the app container; retrieve only that file at the next device contact.
