@@ -169,9 +169,9 @@ static void RevivalUIKitDump(const char *when)
                 hasSiblingAbove = !sdlFrontmost;
                 RevivalStage1Trace("UIKit SDL view located");
                 RevivalStage1Trace([[NSString stringWithFormat:
-                    "UIKit SDL view frontmost among siblings=%d", sdlFrontmost ? 1 : 0] UTF8String]);
+                    @"UIKit SDL view frontmost among siblings=%d", sdlFrontmost ? 1 : 0] UTF8String]);
                 RevivalStage1Trace([[NSString stringWithFormat:
-                    "UIKit views ordered above SDL among siblings=%lu",
+                    @"UIKit views ordered above SDL among siblings=%lu",
                     (unsigned long)(parent.subviews.count - index - 1)] UTF8String]);
             }
             for (UIView *child in view.subviews) findSDL(child);
