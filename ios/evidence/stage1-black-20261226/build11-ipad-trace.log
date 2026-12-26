@@ -1,0 +1,594 @@
+1798253473.398 build=8 revision=dd6cb51436 process-main SDL_main entry
+1798253473.398 startup storage preparation complete
+1798253473.425 SDL window creation success
+1798253473.444 GL context creation success
+1798253473.454 SDL window created drawable=1908x2746
+1798253473.660 first SDL_GL_SwapWindow call
+1798253473.664 first SDL_GL_SwapWindow returned (void API; no result code)
+1798253473.736 main window shown (appearance begin/end observed by SDL)
+1798267028.246 build=9 revision=ab450f2831 process-main SDL_main entry
+1798267028.247 startup storage preparation complete
+1798267028.272 SDL window creation success
+1798267028.283 GL context creation success
+1798267028.291 SDL window created drawable=2746x1908
+1798267028.436 tiles initialise: textures loaded
+1798267028.440 tiles initialise: fonts loaded
+1798267028.440 tiles initialise: regions created
+1798267028.441 tiles initialise: complete
+1798267028.441 startup_step entry
+1798267028.441 startup _initialize entry
+1798267028.465 startup init_dungeon_lua complete
+1798267028.465 loading_screen_open entry
+1798267028.468 loading_screen_open exit after push_layout
+1798267028.469 loading_screen_update_msg: Loading databases...
+1798267028.469 pump_events first entry
+1798267028.470 render_current_regions entry
+1798267028.471 swap #1
+1798267028.471 first SDL_GL_SwapWindow call
+1798267028.476 first SDL_GL_SwapWindow returned (void API; no result code)
+1798267028.476 ui render painted
+1798267028.476 event SDL_WINDOWEVENT subtype=10 data=0,0
+1798267028.537 startup databaseSystemInit complete
+1798267028.537 loading_screen_update_msg: Loading spells and features...
+1798267028.539 swap #2
+1798267028.541 ui render painted
+1798267028.541 event SDL_WINDOWEVENT subtype=12 data=0,0
+1798267028.541 loading_screen_update_msg: Loading maps...
+1798267028.542 swap #3
+1798267028.542 ui render painted
+1798267028.542 event SDL_MOUSEMOTION x=0 y=0
+1798267028.543 event SDL_WINDOWEVENT subtype=1 data=0,0
+1798267028.543 main window shown (appearance begin/end observed by SDL)
+1798267030.610 startup read_maps complete
+1798267030.611 loading_screen_close entry done=0 skip_title=0
+1798267030.611 loading_screen_update_msg: Loading complete, press any key to start.
+1798267030.630 swap #4
+1798267030.633 ui render painted
+1798267030.633 event SDL_WINDOWEVENT subtype=5 data=1373,954
+1798267030.633 ui render skipped needs_paint=0
+1798267030.633 wait_event blocking wait entered
+1798267030.633 wait_event blocking wait returned
+1798267030.633 event SDL_WINDOWEVENT subtype=6 data=1373,954
+1798267030.634 swap #5
+1798267030.635 ui render painted
+1798267030.635 wait_event blocking wait entered
+1798267030.635 wait_event blocking wait returned
+1798267030.635 event SDL_MOUSEMOTION x=0 y=0
+1798267030.635 ui render skipped needs_paint=0
+1798267030.635 wait_event blocking wait entered
+1798267030.635 wait_event blocking wait returned
+1798267030.635 event SDL_APP type=262
+1798267030.635 wait_event blocking wait entered
+1798267031.265 wait_event blocking wait returned
+1798267031.267 event SDL_MOUSEMOTION x=120 y=120
+1798267031.267 ui render skipped needs_paint=0
+1798267031.268 wait_event blocking wait entered
+1798267037.267 wait_event blocking wait returned
+1798267037.269 event SDL_MOUSEMOTION x=120 y=120
+1798267037.271 ui render skipped needs_paint=0
+1798267037.272 wait_event blocking wait entered
+1798267045.979 wait_event blocking wait returned
+1798267045.979 event SDL_WINDOWEVENT subtype=13 data=0,0
+1798267045.980 ui render skipped needs_paint=0
+1798267045.980 wait_event blocking wait entered
+1798267045.981 wait_event blocking wait returned
+1798267045.981 event SDL_WINDOWEVENT subtype=5 data=954,1373
+1798267045.982 ui render skipped needs_paint=0
+1798267045.982 wait_event blocking wait entered
+1798267045.982 wait_event blocking wait returned
+1798267045.983 event SDL_WINDOWEVENT subtype=6 data=954,1373
+1798267045.986 swap #6
+1798267045.992 ui render painted
+1798267045.992 wait_event blocking wait entered
+1798267045.993 wait_event blocking wait returned
+1798267045.993 event SDL_WINDOWEVENT subtype=7 data=0,0
+1798267045.993 ui render skipped needs_paint=0
+1798267045.994 wait_event blocking wait entered
+1798267045.994 wait_event blocking wait returned
+1798267045.994 event SDL_APP type=259
+1798267045.994 wait_event blocking wait entered
+1798267301.370 build=9 revision=ab450f2831 process-main SDL_main entry
+1798267301.372 startup storage preparation complete
+1798267301.401 SDL window creation success
+1798267301.412 GL context creation success
+1798267301.421 SDL window created drawable=1908x2746
+1798267301.588 tiles initialise: textures loaded
+1798267301.592 tiles initialise: fonts loaded
+1798267301.593 tiles initialise: regions created
+1798267301.594 tiles initialise: complete
+1798267301.594 startup_step entry
+1798267301.594 startup _initialize entry
+1798267301.627 startup init_dungeon_lua complete
+1798267301.627 loading_screen_open entry
+1798267301.630 loading_screen_open exit after push_layout
+1798267301.630 loading_screen_update_msg: Loading databases...
+1798267301.630 pump_events first entry
+1798267301.641 render_current_regions entry
+1798267301.643 swap #1
+1798267301.643 first SDL_GL_SwapWindow call
+1798267301.652 first SDL_GL_SwapWindow returned (void API; no result code)
+1798267301.652 ui render painted
+1798267301.653 event SDL_WINDOWEVENT subtype=10 data=0,0
+1798267301.669 startup databaseSystemInit complete
+1798267301.670 loading_screen_update_msg: Loading spells and features...
+1798267301.671 swap #2
+1798267301.676 ui render painted
+1798267301.676 event SDL_WINDOWEVENT subtype=12 data=0,0
+1798267301.676 loading_screen_update_msg: Loading maps...
+1798267301.677 swap #3
+1798267301.677 ui render painted
+1798267301.677 event SDL_MOUSEMOTION x=0 y=0
+1798267301.677 event SDL_WINDOWEVENT subtype=1 data=0,0
+1798267301.677 main window shown (appearance begin/end observed by SDL)
+1798267301.782 startup read_maps complete
+1798267301.798 loading_screen_close entry done=0 skip_title=0
+1798267301.799 loading_screen_update_msg: Loading complete, press any key to start.
+1798267301.799 swap #4
+1798267301.799 ui render painted
+1798267301.799 event SDL_WINDOWEVENT subtype=5 data=954,1373
+1798267301.799 ui render skipped needs_paint=0
+1798267301.799 wait_event blocking wait entered
+1798267301.800 wait_event blocking wait returned
+1798267301.800 event SDL_WINDOWEVENT subtype=6 data=954,1373
+1798267301.801 swap #5
+1798267301.801 ui render painted
+1798267301.801 wait_event blocking wait entered
+1798267301.802 wait_event blocking wait returned
+1798267301.802 event SDL_MOUSEMOTION x=0 y=0
+1798267301.802 ui render skipped needs_paint=0
+1798267301.802 wait_event blocking wait entered
+1798267301.802 wait_event blocking wait returned
+1798267301.802 event SDL_APP type=262
+1798267301.802 wait_event blocking wait entered
+1798267304.391 wait_event blocking wait returned
+1798267304.393 event SDL_MOUSEMOTION x=120 y=120
+1798267304.394 ui render skipped needs_paint=0
+1798267304.394 wait_event blocking wait entered
+1798267306.443 wait_event blocking wait returned
+1798267306.443 event SDL_WINDOWEVENT subtype=13 data=0,0
+1798267306.444 ui render skipped needs_paint=0
+1798267306.445 wait_event blocking wait entered
+1798267306.445 wait_event blocking wait returned
+1798267306.445 event SDL_WINDOWEVENT subtype=6 data=954,1373
+1798267306.448 swap #6
+1798267306.457 ui render painted
+1798267306.458 wait_event blocking wait entered
+1798267306.458 wait_event blocking wait returned
+1798267306.458 event SDL_WINDOWEVENT subtype=7 data=0,0
+1798267306.458 ui render skipped needs_paint=0
+1798267306.459 wait_event blocking wait entered
+1798267306.459 wait_event blocking wait returned
+1798267306.459 event SDL_APP type=259
+1798267306.459 wait_event blocking wait entered
+1798267310.796 build=9 revision=ab450f2831 process-main SDL_main entry
+1798267310.797 startup storage preparation complete
+1798267310.824 SDL window creation success
+1798267310.833 GL context creation success
+1798267310.840 SDL window created drawable=1908x2746
+1798267310.992 tiles initialise: textures loaded
+1798267310.995 tiles initialise: fonts loaded
+1798267310.996 tiles initialise: regions created
+1798267310.996 tiles initialise: complete
+1798267310.996 startup_step entry
+1798267310.996 startup _initialize entry
+1798267311.022 startup init_dungeon_lua complete
+1798267311.022 loading_screen_open entry
+1798267311.030 loading_screen_open exit after push_layout
+1798267311.030 loading_screen_update_msg: Loading databases...
+1798267311.030 pump_events first entry
+1798267311.041 render_current_regions entry
+1798267311.043 swap #1
+1798267311.043 first SDL_GL_SwapWindow call
+1798267311.046 first SDL_GL_SwapWindow returned (void API; no result code)
+1798267311.046 ui render painted
+1798267311.047 event SDL_WINDOWEVENT subtype=10 data=0,0
+1798267311.054 startup databaseSystemInit complete
+1798267311.055 loading_screen_update_msg: Loading spells and features...
+1798267311.056 swap #2
+1798267311.058 ui render painted
+1798267311.058 event SDL_WINDOWEVENT subtype=12 data=0,0
+1798267311.058 loading_screen_update_msg: Loading maps...
+1798267311.059 swap #3
+1798267311.059 ui render painted
+1798267311.059 event SDL_MOUSEMOTION x=0 y=0
+1798267311.059 event SDL_WINDOWEVENT subtype=1 data=0,0
+1798267311.059 main window shown (appearance begin/end observed by SDL)
+1798267311.112 startup read_maps complete
+1798267311.121 loading_screen_close entry done=0 skip_title=0
+1798267311.121 loading_screen_update_msg: Loading complete, press any key to start.
+1798267311.122 swap #4
+1798267311.122 ui render painted
+1798267311.122 event SDL_WINDOWEVENT subtype=5 data=954,1373
+1798267311.122 ui render skipped needs_paint=0
+1798267311.122 wait_event blocking wait entered
+1798267311.122 wait_event blocking wait returned
+1798267311.123 event SDL_WINDOWEVENT subtype=6 data=954,1373
+1798267311.124 swap #5
+1798267311.124 ui render painted
+1798267311.124 wait_event blocking wait entered
+1798267311.124 wait_event blocking wait returned
+1798267311.124 event SDL_MOUSEMOTION x=0 y=0
+1798267311.124 ui render skipped needs_paint=0
+1798267311.124 wait_event blocking wait entered
+1798267311.124 wait_event blocking wait returned
+1798267311.124 event SDL_APP type=262
+1798267311.125 wait_event blocking wait entered
+1798267313.814 wait_event blocking wait returned
+1798267313.815 event SDL_MOUSEMOTION x=120 y=120
+1798267313.816 ui render skipped needs_paint=0
+1798267313.816 wait_event blocking wait entered
+1798267317.678 wait_event blocking wait returned
+1798267317.679 event SDL_WINDOWEVENT subtype=13 data=0,0
+1798267317.680 ui render skipped needs_paint=0
+1798267317.680 wait_event blocking wait entered
+1798267317.681 wait_event blocking wait returned
+1798267317.681 event SDL_WINDOWEVENT subtype=6 data=954,1373
+1798267317.685 swap #6
+1798267317.694 ui render painted
+1798267317.694 wait_event blocking wait entered
+1798267317.695 wait_event blocking wait returned
+1798267317.695 event SDL_WINDOWEVENT subtype=7 data=0,0
+1798267317.695 ui render skipped needs_paint=0
+1798267317.696 wait_event blocking wait entered
+1798267317.696 wait_event blocking wait returned
+1798267317.696 event SDL_APP type=259
+1798267317.697 wait_event blocking wait entered
+1798268203.429 build=10 revision=e327025b42 process-main SDL_main entry
+1798268203.430 startup storage preparation complete
+1798268203.585 SDL window creation success
+1798268203.603 GL context creation success
+1798268203.623 SDL window created drawable=1908x2746
+1798268203.768 tiles initialise: textures loaded
+1798268203.772 tiles initialise: fonts loaded
+1798268203.772 tiles initialise: regions created
+1798268203.774 tiles initialise: complete
+1798268203.774 startup_step entry
+1798268203.774 startup _initialize entry
+1798268203.798 startup init_dungeon_lua complete
+1798268203.798 loading_screen_open entry
+1798268203.800 loading_screen_open exit after push_layout
+1798268203.800 loading_screen_update_msg: Loading databases...
+1798268203.800 pump_events first entry
+1798268203.842 render_current_regions entry
+1798268203.846 swap #1
+1798268203.846 first SDL_GL_SwapWindow call
+1798268203.852 first SDL_GL_SwapWindow returned (void API; no result code)
+1798268203.852 ui render painted
+1798268203.852 event SDL_WINDOWEVENT subtype=10 data=0,0
+1798268203.915 startup databaseSystemInit complete
+1798268203.915 loading_screen_update_msg: Loading spells and features...
+1798268203.916 swap #2
+1798268203.921 ui render painted
+1798268203.921 event SDL_WINDOWEVENT subtype=12 data=0,0
+1798268203.922 loading_screen_update_msg: Loading maps...
+1798268203.922 swap #3
+1798268203.923 ui render painted
+1798268203.923 event SDL_MOUSEMOTION x=0 y=0
+1798268203.923 event SDL_WINDOWEVENT subtype=1 data=0,0
+1798268203.924 main window shown (appearance begin/end observed by SDL)
+1798268206.116 startup read_maps complete
+1798268206.117 loading_screen_close entry done=0 skip_title=0
+1798268206.117 loading_screen_update_msg: Loading complete, press any key to start.
+1798268206.119 swap #4
+1798268206.121 ui render painted
+1798268206.121 event SDL_WINDOWEVENT subtype=5 data=954,1373
+1798268206.122 ui render skipped needs_paint=0
+1798268206.122 wait_event blocking wait entered
+1798268206.122 wait_event blocking wait returned
+1798268206.122 event SDL_WINDOWEVENT subtype=6 data=954,1373
+1798268206.123 swap #5
+1798268206.123 ui render painted
+1798268206.123 wait_event blocking wait entered
+1798268206.123 wait_event blocking wait returned
+1798268206.123 event SDL_MOUSEMOTION x=0 y=0
+1798268206.123 ui render skipped needs_paint=0
+1798268206.123 wait_event blocking wait entered
+1798268206.124 wait_event blocking wait returned
+1798268206.124 event SDL_APP type=262
+1798268206.124 wait_event blocking wait entered
+1798268206.568 wait_event blocking wait returned
+1798268206.569 event SDL_MOUSEMOTION x=120 y=120
+1798268206.570 ui render skipped needs_paint=0
+1798268206.571 wait_event blocking wait entered
+1798268212.569 wait_event blocking wait returned
+1798268212.569 event SDL_MOUSEMOTION x=120 y=120
+1798268212.570 ui render skipped needs_paint=0
+1798268212.571 wait_event blocking wait entered
+1798268228.374 wait_event blocking wait returned
+1798268228.374 event SDL_WINDOWEVENT subtype=13 data=0,0
+1798268228.374 ui render skipped needs_paint=0
+1798268228.374 wait_event blocking wait entered
+1798268228.375 wait_event blocking wait returned
+1798268228.375 event SDL_WINDOWEVENT subtype=6 data=954,1373
+1798268228.376 swap #6
+1798268228.380 ui render painted
+1798268228.380 wait_event blocking wait entered
+1798268228.380 wait_event blocking wait returned
+1798268228.380 event SDL_WINDOWEVENT subtype=7 data=0,0
+1798268228.381 ui render skipped needs_paint=0
+1798268228.381 wait_event blocking wait entered
+1798268228.381 wait_event blocking wait returned
+1798268228.381 event SDL_APP type=259
+1798268228.382 wait_event blocking wait entered
+1798268234.716 build=10 revision=e327025b42 process-main SDL_main entry
+1798268234.716 startup storage preparation complete
+1798268234.743 SDL window creation success
+1798268234.751 GL context creation success
+1798268234.758 SDL window created drawable=1908x2746
+1798268234.902 tiles initialise: textures loaded
+1798268234.905 tiles initialise: fonts loaded
+1798268234.906 tiles initialise: regions created
+1798268234.906 tiles initialise: complete
+1798268234.906 startup_step entry
+1798268234.906 startup _initialize entry
+1798268234.930 startup init_dungeon_lua complete
+1798268234.930 loading_screen_open entry
+1798268234.932 loading_screen_open exit after push_layout
+1798268234.932 loading_screen_update_msg: Loading databases...
+1798268234.933 pump_events first entry
+1798268234.933 render_current_regions entry
+1798268234.934 swap #1
+1798268234.935 first SDL_GL_SwapWindow call
+1798268234.942 first SDL_GL_SwapWindow returned (void API; no result code)
+1798268234.942 ui render painted
+1798268234.942 event SDL_WINDOWEVENT subtype=10 data=0,0
+1798268234.949 startup databaseSystemInit complete
+1798268234.950 loading_screen_update_msg: Loading spells and features...
+1798268234.961 swap #2
+1798268234.963 ui render painted
+1798268234.963 event SDL_WINDOWEVENT subtype=12 data=0,0
+1798268234.964 loading_screen_update_msg: Loading maps...
+1798268234.964 swap #3
+1798268234.965 ui render painted
+1798268234.965 event SDL_MOUSEMOTION x=0 y=0
+1798268234.965 event SDL_WINDOWEVENT subtype=1 data=0,0
+1798268234.965 main window shown (appearance begin/end observed by SDL)
+1798268235.018 startup read_maps complete
+1798268235.027 loading_screen_close entry done=0 skip_title=0
+1798268235.027 loading_screen_update_msg: Loading complete, press any key to start.
+1798268235.027 swap #4
+1798268235.028 ui render painted
+1798268235.028 event SDL_WINDOWEVENT subtype=5 data=954,1373
+1798268235.028 ui render skipped needs_paint=0
+1798268235.028 wait_event blocking wait entered
+1798268235.028 wait_event blocking wait returned
+1798268235.028 event SDL_WINDOWEVENT subtype=6 data=954,1373
+1798268235.029 swap #5
+1798268235.029 ui render painted
+1798268235.029 wait_event blocking wait entered
+1798268235.029 wait_event blocking wait returned
+1798268235.030 event SDL_MOUSEMOTION x=0 y=0
+1798268235.030 ui render skipped needs_paint=0
+1798268235.030 wait_event blocking wait entered
+1798268235.030 wait_event blocking wait returned
+1798268235.030 event SDL_APP type=262
+1798268235.030 wait_event blocking wait entered
+1798268237.734 wait_event blocking wait returned
+1798268237.735 event SDL_MOUSEMOTION x=120 y=120
+1798268237.737 ui render skipped needs_paint=0
+1798268237.737 wait_event blocking wait entered
+1798268243.737 wait_event blocking wait returned
+1798268243.738 event SDL_MOUSEMOTION x=120 y=120
+1798268243.740 ui render skipped needs_paint=0
+1798268243.741 wait_event blocking wait entered
+1798268248.715 wait_event blocking wait returned
+1798268248.715 event SDL_WINDOWEVENT subtype=13 data=0,0
+1798268248.716 ui render skipped needs_paint=0
+1798268248.716 wait_event blocking wait entered
+1798268248.716 wait_event blocking wait returned
+1798268248.717 event SDL_WINDOWEVENT subtype=6 data=954,1373
+1798268248.721 swap #6
+1798268248.731 ui render painted
+1798268248.731 wait_event blocking wait entered
+1798268248.731 wait_event blocking wait returned
+1798268248.731 event SDL_WINDOWEVENT subtype=7 data=0,0
+1798268248.732 ui render skipped needs_paint=0
+1798268248.732 wait_event blocking wait entered
+1798268248.732 wait_event blocking wait returned
+1798268248.732 event SDL_APP type=259
+1798268248.732 wait_event blocking wait entered
+1798270350.928 build=11 revision=fd6b3765cb process-main SDL_main entry
+1798270350.929 startup storage preparation complete
+1798270350.957 SDL window creation success
+1798270350.957 UIKit hierarchy dump: after SDL window creation
+1798270350.957 UIKit key window not found
+1798270350.971 GL context creation success
+1798270350.980 SDL window created drawable=1908x2746
+1798270351.126 tiles initialise: textures loaded
+1798270351.131 tiles initialise: fonts loaded
+1798270351.132 tiles initialise: regions created
+1798270351.132 tiles initialise: complete
+1798270351.132 startup_step entry
+1798270351.132 startup _initialize entry
+1798270351.156 startup init_dungeon_lua complete
+1798270351.157 loading_screen_open entry
+1798270351.190 loading_screen_open exit after push_layout
+1798270351.191 loading_screen_update_msg: Loading databases...
+1798270351.191 pump_events first entry
+1798270351.192 render_current_regions entry
+1798270351.194 swap #1
+1798270351.194 first SDL_GL_SwapWindow call
+1798270351.197 first SDL_GL_SwapWindow returned (void API; no result code)
+1798270351.197 ui render painted
+1798270351.197 event SDL_WINDOWEVENT subtype=10 data=0,0
+1798270351.260 startup databaseSystemInit complete
+1798270351.260 loading_screen_update_msg: Loading spells and features...
+1798270351.261 swap #2
+1798270351.262 ui render painted
+1798270351.262 event SDL_WINDOWEVENT subtype=12 data=0,0
+1798270351.263 loading_screen_update_msg: Loading maps...
+1798270351.263 swap #3
+1798270351.264 ui render painted
+1798270351.264 event SDL_MOUSEMOTION x=0 y=0
+1798270351.264 event SDL_WINDOWEVENT subtype=1 data=0,0
+1798270351.264 main window shown (appearance begin/end observed by SDL)
+1798270353.636 startup read_maps complete
+1798270353.637 loading_screen_close entry done=0 skip_title=0
+1798270353.637 UIKit hierarchy dump: loading_screen_close entry
+1798270353.637 UIKit key window not found
+1798270353.637 loading_screen_update_msg: Loading complete, press any key to start.
+1798270353.649 swap #4
+1798270353.653 ui render painted
+1798270353.653 event SDL_WINDOWEVENT subtype=5 data=954,1373
+1798270353.654 ui render skipped needs_paint=0
+1798270353.654 wait_event blocking wait entered
+1798270353.654 wait_event blocking wait returned
+1798270353.654 event SDL_WINDOWEVENT subtype=6 data=954,1373
+1798270353.655 swap #5
+1798270353.655 ui render painted
+1798270353.656 wait_event blocking wait entered
+1798270353.656 wait_event blocking wait returned
+1798270353.656 event SDL_MOUSEMOTION x=0 y=0
+1798270353.656 ui render skipped needs_paint=0
+1798270353.656 wait_event blocking wait entered
+1798270353.656 wait_event blocking wait returned
+1798270353.657 event SDL_APP type=262
+1798270353.657 wait_event blocking wait entered
+1798270353.948 wait_event blocking wait returned
+1798270353.949 event SDL_MOUSEMOTION x=120 y=120
+1798270353.950 ui render skipped needs_paint=0
+1798270353.952 wait_event blocking wait entered
+1798270359.949 wait_event blocking wait returned
+1798270359.950 event SDL_MOUSEMOTION x=120 y=120
+1798270359.952 ui render skipped needs_paint=0
+1798270359.953 wait_event blocking wait entered
+1798270363.166 wait_event blocking wait returned
+1798270363.166 event SDL_WINDOWEVENT subtype=13 data=0,0
+1798270363.166 ui render skipped needs_paint=0
+1798270363.167 wait_event blocking wait entered
+1798270363.167 wait_event blocking wait returned
+1798270363.168 event SDL_WINDOWEVENT subtype=6 data=954,1373
+1798270363.171 swap #6
+1798270363.180 ui render painted
+1798270363.180 wait_event blocking wait entered
+1798270363.181 wait_event blocking wait returned
+1798270363.181 event SDL_WINDOWEVENT subtype=7 data=0,0
+1798270363.181 ui render skipped needs_paint=0
+1798270363.182 wait_event blocking wait entered
+1798270363.182 wait_event blocking wait returned
+1798270363.182 event SDL_APP type=259
+1798270363.182 wait_event blocking wait entered
+1798270368.659 build=11 revision=fd6b3765cb process-main SDL_main entry
+1798270368.660 startup storage preparation complete
+1798270368.688 SDL window creation success
+1798270368.689 UIKit hierarchy dump: after SDL window creation
+1798270368.689 UIKit key window not found
+1798270368.697 GL context creation success
+1798270368.705 SDL window created drawable=1908x2746
+1798270368.857 tiles initialise: textures loaded
+1798270368.861 tiles initialise: fonts loaded
+1798270368.861 tiles initialise: regions created
+1798270368.862 tiles initialise: complete
+1798270368.862 startup_step entry
+1798270368.862 startup _initialize entry
+1798270368.894 startup init_dungeon_lua complete
+1798270368.894 loading_screen_open entry
+1798270368.897 loading_screen_open exit after push_layout
+1798270368.898 loading_screen_update_msg: Loading databases...
+1798270368.898 pump_events first entry
+1798270368.908 render_current_regions entry
+1798270368.910 swap #1
+1798270368.910 first SDL_GL_SwapWindow call
+1798270368.916 first SDL_GL_SwapWindow returned (void API; no result code)
+1798270368.916 ui render painted
+1798270368.916 event SDL_WINDOWEVENT subtype=10 data=0,0
+1798270368.924 startup databaseSystemInit complete
+1798270368.924 loading_screen_update_msg: Loading spells and features...
+1798270368.926 swap #2
+1798270368.928 ui render painted
+1798270368.928 event SDL_WINDOWEVENT subtype=12 data=0,0
+1798270368.928 loading_screen_update_msg: Loading maps...
+1798270368.929 swap #3
+1798270368.929 ui render painted
+1798270368.929 event SDL_MOUSEMOTION x=0 y=0
+1798270368.929 event SDL_WINDOWEVENT subtype=1 data=0,0
+1798270368.929 main window shown (appearance begin/end observed by SDL)
+1798270369.034 startup read_maps complete
+1798270369.048 loading_screen_close entry done=0 skip_title=0
+1798270369.048 UIKit hierarchy dump: loading_screen_close entry
+1798270369.048 UIKit window key=0 level=10.0 root=UITrackingElementWindowController
+1798270369.049 UIKit view UITextEffectsWindow frame=0.0,0.0,1373.0,954.0 hidden=0 userInteractionEnabled=1
+1798270369.049 UIKit view   UITrackingWindowView frame=0.0,0.0,1373.0,954.0 hidden=0 userInteractionEnabled=1
+1798270369.049 UIKit view     UIKeyboardItemContainerView frame=0.0,954.0,1373.0,0.0 hidden=0 userInteractionEnabled=1
+1798270369.049 UIKit view     UIEditingOverlayGestureView frame=0.0,0.0,1373.0,954.0 hidden=0 userInteractionEnabled=1
+1798270369.049 UIKit view       PKPencilSqueezeContainerViewOverlay frame=0.0,0.0,1373.0,954.0 hidden=1 userInteractionEnabled=1
+1798270369.049 UIKit view       PKTContainerView frame=0.0,0.0,1373.0,954.0 hidden=1 userInteractionEnabled=1
+1798270369.049 UIKit key window not found
+1798270369.049 loading_screen_update_msg: Loading complete, press any key to start.
+1798270369.050 swap #4
+1798270369.050 ui render painted
+1798270369.050 event SDL_WINDOWEVENT subtype=5 data=954,1373
+1798270369.050 ui render skipped needs_paint=0
+1798270369.050 wait_event blocking wait entered
+1798270369.050 wait_event blocking wait returned
+1798270369.050 event SDL_WINDOWEVENT subtype=6 data=954,1373
+1798270369.051 swap #5
+1798270369.051 ui render painted
+1798270369.051 wait_event blocking wait entered
+1798270369.051 wait_event blocking wait returned
+1798270369.051 event SDL_MOUSEMOTION x=0 y=0
+1798270369.052 ui render skipped needs_paint=0
+1798270369.052 wait_event blocking wait entered
+1798270369.052 wait_event blocking wait returned
+1798270369.052 event SDL_APP type=262
+1798270369.052 wait_event blocking wait entered
+1798270371.678 wait_event blocking wait returned
+1798270371.679 event SDL_MOUSEMOTION x=120 y=120
+1798270371.680 ui render skipped needs_paint=0
+1798270371.681 wait_event blocking wait entered
+1798270377.680 wait_event blocking wait returned
+1798270377.681 event SDL_MOUSEMOTION x=120 y=120
+1798270377.682 ui render skipped needs_paint=0
+1798270377.682 wait_event blocking wait entered
+1798270381.981 wait_event blocking wait returned
+1798270381.981 event SDL_WINDOWEVENT subtype=13 data=0,0
+1798270381.982 ui render skipped needs_paint=0
+1798270381.982 wait_event blocking wait entered
+1798270381.982 wait_event blocking wait returned
+1798270381.983 event SDL_WINDOWEVENT subtype=6 data=954,1373
+1798270381.986 swap #6
+1798270381.993 ui render painted
+1798270381.993 wait_event blocking wait entered
+1798270381.994 wait_event blocking wait returned
+1798270381.994 event SDL_WINDOWEVENT subtype=7 data=0,0
+1798270381.995 ui render skipped needs_paint=0
+1798270381.995 wait_event blocking wait entered
+1798270381.995 wait_event blocking wait returned
+1798270381.995 event SDL_APP type=259
+1798270381.996 wait_event blocking wait entered
+1798270382.186 wait_event blocking wait returned
+1798270382.193 event SDL_APP type=262
+1798270382.193 wait_event blocking wait entered
+1798270382.193 wait_event blocking wait returned
+1798270382.194 event SDL_WINDOWEVENT subtype=12 data=0,0
+1798270382.196 ui render skipped needs_paint=0
+1798270382.197 wait_event blocking wait entered
+1798270382.197 wait_event blocking wait returned
+1798270382.197 event SDL_WINDOWEVENT subtype=6 data=954,1373
+1798270382.200 swap #7
+1798270382.201 ui render painted
+1798270382.201 wait_event blocking wait entered
+1798270382.202 wait_event blocking wait returned
+1798270382.202 event SDL_MOUSEMOTION x=0 y=0
+1798270382.202 ui render skipped needs_paint=0
+1798270382.203 wait_event blocking wait entered
+1798270382.204 wait_event blocking wait returned
+1798270382.204 event SDL_WINDOWEVENT subtype=9 data=0,0
+1798270382.205 ui render skipped needs_paint=0
+1798270382.205 wait_event blocking wait entered
+1798270382.876 wait_event blocking wait returned
+1798270382.877 event SDL_WINDOWEVENT subtype=13 data=0,0
+1798270382.877 ui render skipped needs_paint=0
+1798270382.877 wait_event blocking wait entered
+1798270382.878 wait_event blocking wait returned
+1798270382.878 event SDL_WINDOWEVENT subtype=6 data=954,1373
+1798270382.881 swap #8
+1798270382.881 ui render painted
+1798270382.882 wait_event blocking wait entered
+1798270382.882 wait_event blocking wait returned
+1798270382.882 event SDL_WINDOWEVENT subtype=7 data=0,0
+1798270382.883 ui render skipped needs_paint=0
+1798270382.883 wait_event blocking wait entered
+1798270382.883 wait_event blocking wait returned
+1798270382.884 event SDL_APP type=259
+1798270382.884 wait_event blocking wait entered
