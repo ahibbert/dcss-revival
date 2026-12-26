@@ -73,6 +73,7 @@
 #include <vector>
 
 #import "ios_controls.h"
+#include "ios_stage1_trace.h"
 #include "../crawl-ref/source/RevivalMovement.h"
 #include "../crawl-ref/source/RevivalPanelGeometry.h"
 #include "../crawl-ref/source/RevivalSwipeGeometry.h"
@@ -174,7 +175,20 @@ static void RevivalReturnToMainMenuCommand()
 static void RevivalPushMovement(SDL_Keycode sym, revival_movement::token token,
                                 revival_movement::token repeat = 0)
 {
-    if (!revival_movement::context().can_emit(token))
+    const bool canEmit = revival_movement::context().can_emit(token);
+#ifdef REVIVAL_STAGE1_TRACE
+    static unsigned int tracedPushes = 0;
+    if (tracedPushes < 100)
+    {
+        ++tracedPushes;
+        char line[160];
+        snprintf(line, sizeof(line), "swipe push attempt token=%llu snapshot=%llu can_emit=%d",
+            (unsigned long long)token,
+            (unsigned long long)revival_movement::context().snapshot(), canEmit ? 1 : 0);
+        REVIVAL_STAGE1_MARK(line);
+    }
+#endif
+    if (!canEmit)
         return;
     int direction = 0;
     switch (sym) {
@@ -354,6 +368,15 @@ static inline void RevivalMovementOverlayVisibility(
         return;
     _movementToken = (snapshot & 1) ? snapshot : 0;
     _gestureToken = snapshot;
+#ifdef REVIVAL_STAGE1_TRACE
+    {
+        char line[160];
+        snprintf(line, sizeof(line), "swipe began snapshot=%llu token=%llu ready=%d",
+            (unsigned long long)snapshot, (unsigned long long)_movementToken,
+            (snapshot & 1) ? 1 : 0);
+        REVIVAL_STAGE1_MARK(line);
+    }
+#endif
     // Keep short taps working in menus; travel requires an eligible begin.
     _tracking = YES;
     _moved = NO;
@@ -382,7 +405,13 @@ static inline void RevivalMovementOverlayVisibility(
     double dy = p.y - _anchor.y;
     if (hypot(dx, dy) >= 30.0)
     {
-        RevivalPushMovement(RevivalKeyForVector(dx, dy), _movementToken);
+        // Readiness is scoped to one physical getch read and briefly clears
+        // between reads. Reacquire it at threshold crossing, but only while
+        // the uninterrupted gesture generation still matches its begin.
+        const auto current = revival_movement::context().snapshot();
+        const auto token = revival_movement::context().same(_gestureToken)
+            && (current & 1) ? current : 0;
+        RevivalPushMovement(RevivalKeyForVector(dx, dy), token);
         _anchor = p;
         _moved = YES;
     }

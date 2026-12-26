@@ -6,6 +6,21 @@ import tempfile
 
 root = Path(__file__).resolve().parents[2]
 src = (root / "ios/ios_controls.mm").read_text()
+tiles = (root / "crawl-ref/source/tilesdl.cc").read_text()
+macro = (root / "crawl-ref/source/macro.cc").read_text()
+
+# Keep this regression tied to the production eligibility gates and the real
+# command-read scope instead of replacing them with a looser source contract.
+eligible = tiles[tiles.index("const bool native_eligible ="):tiles.index(
+    "revival_movement::context().ready(native_eligible)")]
+for gate in ("context().slot", "MOUSE_MODE_COMMAND", "!ui::has_layout()",
+             "m_active_layer == LAYER_NORMAL", "!m_map_mode_enabled",
+             "crawl_state.game_started", "crawl_state.need_save",
+             "!crawl_state.saving_game", "!crawl_state.seen_hups",
+             "!crawl_state.title_screen"):
+    assert gate in eligible, f"production swipe eligibility lost gate: {gate}"
+assert "physical_read native_read(native_command && first_physical)" in macro
+assert "_getch_mul(true)" in macro
 
 
 def part(start, end):
@@ -109,7 +124,10 @@ int main() {
         begin(); move(32,0); end(93,0); expect("no extra step after sampled swipe",{6});
         begin(); panel = YES; end(1,0); expect("panel dismissal",{},0,1);
         begin(false); end(2,2); expect("short menu tap",{},1);
-        begin(false); context.ready(true); end(80,0); expect("ineligible begin",{});
+        // Model the real command-read cadence: a touch can begin between
+        // physical reads (ready=false), then cross the threshold after the
+        // next command wait republishes readiness in the same generation.
+        begin(false); context.ready(true); end(80,0); expect("readiness reacquired at threshold",{6});
         begin(); context.ready(false); end(80,0); expect("unready at release",{});
         begin(); context.interrupt(true); end(50,0); expect("context change",{});
         begin(); [view touchesCancelled:set withEvent:event]; end(45,0); expect("cancel",{});

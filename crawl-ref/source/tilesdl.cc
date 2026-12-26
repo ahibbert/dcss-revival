@@ -887,6 +887,25 @@ int TilesFramework::getch_ck()
             && !m_map_mode_enabled && crawl_state.game_started
             && crawl_state.need_save && !crawl_state.saving_game
             && !crawl_state.seen_hups && !crawl_state.title_screen;
+#ifdef REVIVAL_STAGE1_TRACE
+        static bool traceEligibilityInitialized = false;
+        static bool traceLastEligibility = false;
+        if (!traceEligibilityInitialized || native_eligible != traceLastEligibility)
+        {
+            traceEligibilityInitialized = true;
+            traceLastEligibility = native_eligible;
+            char line[192];
+            snprintf(line, sizeof(line),
+                "swipe eligibility ready=%d slot=%d mode=%d layout=%d layer=%d map=%d game=%d need_save=%d saving=%d hups=%d title=%d",
+                native_eligible ? 1 : 0, revival_movement::context().slot ? 1 : 0,
+                mouse_control::current_mode(), ui::has_layout() ? 1 : 0,
+                static_cast<int>(m_active_layer), m_map_mode_enabled ? 1 : 0,
+                crawl_state.game_started ? 1 : 0, crawl_state.need_save ? 1 : 0,
+                crawl_state.saving_game ? 1 : 0, crawl_state.seen_hups ? 1 : 0,
+                crawl_state.title_screen ? 1 : 0);
+            REVIVAL_STAGE1_MARK(line);
+        }
+#endif
         revival_movement::context().ready(native_eligible);
 #endif
         if (wm->wait_event(&event, INT_MAX))
@@ -918,13 +937,29 @@ int TilesFramework::getch_ck()
                     CK_NUMPAD_3, CK_NUMPAD_4, CK_NUMPAD_5, CK_NUMPAD_6,
                     CK_NUMPAD_7, CK_NUMPAD_8, CK_NUMPAD_9 };
                 const bool eligible_now = revival_movement::context().slot
-            && mouse_control::current_mode() == MOUSE_MODE_COMMAND
-            && !ui::has_layout() && m_active_layer == LAYER_NORMAL
-            && !m_map_mode_enabled && crawl_state.game_started
-            && crawl_state.need_save && !crawl_state.saving_game
-            && !crawl_state.seen_hups && !crawl_state.title_screen;
-                if (direction >= 1 && direction <= 9
-                    && revival_movement::context().consume(token, eligible_now, repeat))
+                    && mouse_control::current_mode() == MOUSE_MODE_COMMAND
+                    && !ui::has_layout() && m_active_layer == LAYER_NORMAL
+                    && !m_map_mode_enabled && crawl_state.game_started
+                    && crawl_state.need_save && !crawl_state.saving_game
+                    && !crawl_state.seen_hups && !crawl_state.title_screen;
+                const bool accepted = direction >= 1 && direction <= 9
+                    && revival_movement::context().consume(token, eligible_now, repeat);
+#ifdef REVIVAL_STAGE1_TRACE
+                static unsigned int tracedConsumes = 0;
+                if (tracedConsumes < 100)
+                {
+                    ++tracedConsumes;
+                    char line[160];
+                    snprintf(line, sizeof(line),
+                        "swipe consume token=%llu snapshot=%llu eligible=%d slot=%d accepted=%d direction=%d",
+                        (unsigned long long)token,
+                        (unsigned long long)revival_movement::context().snapshot(),
+                        eligible_now ? 1 : 0, revival_movement::context().slot ? 1 : 0,
+                        accepted ? 1 : 0, direction);
+                    REVIVAL_STAGE1_MARK(line);
+                }
+#endif
+                if (accepted)
                     return keypad[direction];
                 continue;
             }
