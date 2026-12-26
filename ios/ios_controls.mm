@@ -645,6 +645,7 @@ static inline void RevivalMovementOverlayVisibility(
 @property (nonatomic, strong) UILabel *settingsHelp;
 @property (nonatomic, strong) UIButton *settingsDone;
 @property (nonatomic, strong) UIButton *settingsReturnToMenu;
+@property (nonatomic, strong) UIButton *settingsShareDiagnostics;
 @property (nonatomic, assign) CGRect settingsSafeBounds;
 @property (nonatomic, assign) CGSize settingsLineHeights;
 @property (nonatomic, strong) NSMutableArray<UIButton *> *schemeButtons;
@@ -676,6 +677,7 @@ static inline void RevivalMovementOverlayVisibility(
 - (void)relayoutForWindowBounds;
 - (void)layoutSettingsPanel;
 - (void)returnToMainMenu;
+- (void)shareDiagnostics;
 - (void)cancelMovementInput;
 - (void)attachToWindow:(UIWindow *)window;
 - (void)detachFromWindow;
@@ -1428,6 +1430,19 @@ static NSInteger RevivalReadMovementMode(NSUserDefaults *defaults)
         forControlEvents:UIControlEventTouchUpInside];
     [_settingsBody addSubview:_settingsReturnToMenu];
 
+    self.settingsShareDiagnostics = [UIButton buttonWithType:UIButtonTypeCustom];
+    _settingsShareDiagnostics.backgroundColor = [UIColor colorWithWhite:0.25 alpha:1];
+    [_settingsShareDiagnostics setTitle:@"Share diagnostics" forState:UIControlStateNormal];
+    [_settingsShareDiagnostics setTitleColor:[UIColor whiteColor] forState:UIControlStateNormal];
+    _settingsShareDiagnostics.titleLabel.font = [UIFont preferredFontForTextStyle:UIFontTextStyleHeadline];
+    _settingsShareDiagnostics.titleLabel.adjustsFontForContentSizeCategory = YES;
+    _settingsShareDiagnostics.titleLabel.adjustsFontSizeToFitWidth = YES;
+    _settingsShareDiagnostics.layer.cornerRadius = 10;
+    _settingsShareDiagnostics.accessibilityIdentifier = @"revival.settings.share-diagnostics";
+    [_settingsShareDiagnostics addTarget:self action:@selector(shareDiagnostics)
+        forControlEvents:UIControlEventTouchUpInside];
+    [_settingsBody addSubview:_settingsShareDiagnostics];
+
     self.settingsDone = [UIButton buttonWithType:UIButtonTypeCustom];
     _settingsDone.backgroundColor = [UIColor colorWithWhite:0.25 alpha:1];
     [_settingsDone setTitle:@"Done" forState:UIControlStateNormal];
@@ -1453,7 +1468,8 @@ static NSInteger RevivalReadMovementMode(NSUserDefaults *defaults)
     // Safe insets and text size may change without a rotation. Leave scroll
     // position and accessibility focus alone on ordinary timer ticks.
     const CGSize lines = CGSizeMake(_settingsTitle.font.lineHeight,
-        _settingsHelp.font.lineHeight + _settingsReturnToMenu.titleLabel.font.lineHeight);
+        _settingsHelp.font.lineHeight + _settingsReturnToMenu.titleLabel.font.lineHeight
+        + _settingsShareDiagnostics.titleLabel.font.lineHeight);
     if (CGRectEqualToRect(safe, _settingsSafeBounds) && CGSizeEqualToSize(lines, _settingsLineHeights))
         return;
     _settingsSafeBounds = safe;
@@ -1481,6 +1497,9 @@ static NSInteger RevivalReadMovementMode(NSUserDefaults *defaults)
     y += h + 12;
     h = MAX(48, ceil(_settingsReturnToMenu.titleLabel.font.lineHeight) + 16);
     _settingsReturnToMenu.frame = CGRectMake(12, y, inner, h);
+    y += h + 8;
+    h = MAX(48, ceil(_settingsShareDiagnostics.titleLabel.font.lineHeight) + 16);
+    _settingsShareDiagnostics.frame = CGRectMake(12, y, inner, h);
     const CGFloat content = y + h + 12;
     const CGFloat height = MIN(maxHeight, content + doneH + 32);
     _settingsCard.frame = CGRectMake(CGRectGetMidX(safe) - width / 2,
@@ -1539,6 +1558,49 @@ static NSInteger RevivalReadMovementMode(NSUserDefaults *defaults)
 {
     [self closeSettings];
     RevivalReturnToMainMenuCommand();
+}
+
+- (void)shareDiagnostics
+{
+    if (![NSThread isMainThread])
+    {
+        dispatch_async(dispatch_get_main_queue(), ^{ [self shareDiagnostics]; });
+        return;
+    }
+    NSURL *documents = [[[NSFileManager defaultManager]
+        URLsForDirectory:NSDocumentDirectory inDomains:NSUserDomainMask] firstObject];
+    NSArray<NSURL *> *entries = [[NSFileManager defaultManager]
+        contentsOfDirectoryAtURL:documents includingPropertiesForKeys:@[
+            NSURLIsRegularFileKey] options:NSDirectoryEnumerationSkipsHiddenFiles error:nil];
+    NSMutableArray<NSURL *> *logs = [NSMutableArray array];
+    for (NSURL *url in entries)
+    {
+        NSString *name = url.lastPathComponent.lowercaseString;
+        NSNumber *regular = nil;
+        [url getResourceValue:&regular forKey:NSURLIsRegularFileKey error:nil];
+        if (regular.boolValue && ([name hasSuffix:@".log"]
+            || [name containsString:@"trace"]))
+            [logs addObject:url];
+    }
+    if (logs.count == 0)
+        return;
+
+    UIActivityViewController *share = [[UIActivityViewController alloc]
+        initWithActivityItems:logs applicationActivities:nil];
+    UIPopoverPresentationController *popover = share.popoverPresentationController;
+    if (popover)
+    {
+        popover.sourceView = _settingsShareDiagnostics;
+        popover.sourceRect = _settingsShareDiagnostics.bounds;
+        popover.permittedArrowDirections = UIPopoverArrowDirectionAny;
+    }
+    UIViewController *presenter = _hostWindow.rootViewController;
+    while (presenter.presentedViewController && !presenter.presentedViewController.isBeingDismissed)
+        presenter = presenter.presentedViewController;
+    [presenter presentViewController:share animated:YES completion:nil];
+#if !__has_feature(objc_arc)
+    [share release];
+#endif
 }
 
 - (void)schemeChosen:(UIButton *)sender
@@ -1818,6 +1880,7 @@ static NSInteger RevivalReadMovementMode(NSUserDefaults *defaults)
 #if !__has_feature(objc_arc)
     [_settingsDone release];
     [_settingsReturnToMenu release];
+    [_settingsShareDiagnostics release];
     [_settingsHelp release];
     [_settingsTitle release];
     [_settingsBody release];

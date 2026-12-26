@@ -73,7 +73,7 @@ typedef Control UILabel;
 ''' + key + "\n" + reader + r'''
 @interface Controller:NSObject {
 @public
-    Control *_hostWindow,*_settingsCard,*_settingsTitle,*_settingsHelp,*_settingsDone,*_settingsBody,*_settingsReturnToMenu;
+    Control *_hostWindow,*_settingsCard,*_settingsTitle,*_settingsHelp,*_settingsDone,*_settingsBody,*_settingsReturnToMenu,*_settingsShareDiagnostics;
     NSArray<UIButton*> *_schemeButtons;
     CGRect _settingsSafeBounds;
     CGSize _settingsLineHeights;
@@ -109,7 +109,7 @@ int main(){@autoreleasepool{
     }
     Controller *c=[Controller new];
     c->_hostWindow=[Control new];c->_settingsCard=[Control new];c->_settingsBody=[Control new];
-    c->_settingsTitle=[Control new];c->_settingsHelp=[Control new];c->_settingsDone=[Control new];c->_settingsReturnToMenu=[Control new];
+    c->_settingsTitle=[Control new];c->_settingsHelp=[Control new];c->_settingsDone=[Control new];c->_settingsReturnToMenu=[Control new];c->_settingsShareDiagnostics=[Control new];
     c->_schemeButtons=@[[Control new],[Control new],[Control new]];
     for(int i=0;i<3;++i){
         Control *b=c->_schemeButtons[i];b.tag=(i+2)%3;b.caption=[Control new];
@@ -125,6 +125,7 @@ int main(){@autoreleasepool{
         CGRect safe=UIEdgeInsetsInsetRect(w.bounds,w.safeAreaInsets);
         for(CGFloat scale:{1.,1.5,3.}){
             c->_settingsDone.lineHeight=c->_settingsTitle.lineHeight=22*scale;
+            c->_settingsShareDiagnostics.lineHeight=22*scale;
             c->_settingsTitle.preferredWidth=165*scale;
             c->_settingsHelp.lineHeight=18*scale;c->_settingsHelp.preferredWidth=2250*scale;
             for(Control *b in c->_schemeButtons){b.caption.lineHeight=18*scale;b.caption.preferredWidth=660*scale;}
