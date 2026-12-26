@@ -491,3 +491,14 @@ Built with `STAGE1_TRACE=1` from source revision `c1529ecfba`. Bundle identity i
 Apple upload succeeded; ASC build / delivery id `f66464e5-ab0a-4a1f-ab2d-c1c2814332d6` is `VALID` and `IN_BETA_TESTING`. `usesNonExemptEncryption=false` was set. A fresh API read confirmed build 13 is in private internal Household group `020f9b5f-c40f-4a19-b725-6acd6dfac967`. No external/public group or App Store submission was used.
 
 **Aydin's device test:** install build 13 on the iPad; confirm the loading screen is visible; tap to release the gate; confirm the startup menu appears. **Whose move:** Aydin.
+## Build 13 LAUNCHES on device — black-screen arc CLOSED · 26 Dec 2026
+
+**Milestone (19:55 AEDT):** Aydin installed build 13 on his iPhone and it WORKS — "Finally working!" His screenshot is the device proof: the Stone Soup startup menu fully rendered — welcome text ("Hello, welcome to Dungeon Crawl Stone Soup 0.35"), name entry (Yhuulixu), the Choices menu with icons (Dungeon Crawl, Choose Game Seed, Tutorial, Hints Mode, Dungeon Sprint, Instructions, The Arena, High Scores), saved games listed (Spike, a level 1 Minotaur Fighter; Resume: Yhuulixu, a level 1 Mountain Dwarf Berserker of Trog), and the port's touch control bar (+, −, KB, backpack, gear). The app launches, presents, releases the loading gate and reaches its menu on a real device.
+
+**Build 13 is the first launching build.** The scene-adoption fix (build 12 crash verdict entry above: manifest restored + SDL 2.32.10 rebuilt with the vendored 0005 uiscene-lifecycle patch, so the SDL window is assigned to the connected scene) is confirmed on device. This closes the black-screen arc that ran builds 7–13: window never presented (builds ≤11) → lifecycle trap (build 12) → scene adoption (build 13).
+
+**Trace status:** the build-13 on-device trace confirmation is PENDING — at record time the iPhone was unreachable (CoreDevice 1011) and the iPad still has build 11 installed (verified via `devicectl device info apps`), so no build-13 trace exists on a reachable device. Aydin's screenshot stands as the device proof; the trace pull (window in the UIKit dump, gate release, menu entry markers) happens on next phone contact — the armed watcher may catch it.
+
+**Stage 2 is now UNBLOCKED** — it was gated on a launching build, which now exists. The DCSS iCloud-saves task (sequenced after a launching build) is likewise unblocked.
+
+**Whose move:** Muse — Stage 2 planning next.
