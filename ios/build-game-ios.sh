@@ -103,7 +103,7 @@ clang++ -target "$TARGET_TRIPLE" -isysroot "$SDK" -std=c++14 -O2 -g \
 
 echo "== compile iOS touch controls =="
 clang++ -target "$TARGET_TRIPLE" -isysroot "$SDK" -std=c++14 -O2 -g \
-  $INCLUDES -c "$IOSDIR/ios_controls.mm" -o "$OBJ/ios_controls.o" >"$SYMBOLS_DIR/ios_controls.log" 2>&1
+  $DEFINES $INCLUDES -c "$IOSDIR/ios_controls.mm" -o "$OBJ/ios_controls.o" >"$SYMBOLS_DIR/ios_controls.log" 2>&1
 
 LINK_OBJS=()
 while IFS= read -r rel; do LINK_OBJS+=("$OBJ/game/$rel.o"); done < "$LIST"

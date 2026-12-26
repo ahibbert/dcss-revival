@@ -8,6 +8,7 @@ root = Path(__file__).resolve().parents[2]
 src = (root / "ios/ios_controls.mm").read_text()
 tiles = (root / "crawl-ref/source/tilesdl.cc").read_text()
 macro = (root / "crawl-ref/source/macro.cc").read_text()
+build_script = (root / "ios/build-game-ios.sh").read_text()
 
 # Keep this regression tied to the production eligibility gates and the real
 # command-read scope instead of replacing them with a looser source contract.
@@ -21,6 +22,7 @@ for gate in ("context().slot", "MOUSE_MODE_COMMAND", "!ui::has_layout()",
     assert gate in eligible, f"production swipe eligibility lost gate: {gate}"
 assert "physical_read native_read(native_command && first_physical)" in macro
 assert "_getch_mul(true)" in macro
+assert "$DEFINES $INCLUDES -c \"$IOSDIR/ios_controls.mm\"" in build_script
 
 
 def part(start, end):
