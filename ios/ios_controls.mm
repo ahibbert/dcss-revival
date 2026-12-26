@@ -19,9 +19,7 @@
 //           swipe-and-hold does NOT repeat — a stationary finger never
 //           moves the character. In a game where one wrong step can be
 //           fatal, steps should cost deliberate finger travel. A quick
-//           tap inside the swipe layer is forwarded to the game as a
-//           synthetic mouse click, so tap-to-move and menu taps still
-//           work in SWIPE mode.
+//           tap is wait; a hold describes the tile under the finger.
 //
 // All schemes drive the game exactly the way a keyboard/mouse does: by
 // pushing SDL events (SDL_PushEvent). The game's SDL window manager
@@ -29,9 +27,9 @@
 // movement commands; zoom uses the game's own Ctrl+'=' / Ctrl+'-'
 // bindings (CMD_ZOOM_IN / CMD_ZOOM_OUT in cmd-keys.h).
 //
-// A small always-visible cluster at the bottom-right zooms (+/-),
-// toggles the on-screen keyboard (KB), pulls up the bag (🎒), and
-// opens settings (⚙). The keyboard toggle exists because upstream
+// A small always-visible cluster at the bottom-right has gear, bag,
+// keyboard, Character, and Auto-explore controls. Pinching the dungeon
+// zooms with the game's Ctrl bindings. The keyboard toggle exists because upstream
 // only calls SDL_StartTextInput() on Android (windowmanager-sdl.cc),
 // so on iOS the system keyboard could never appear at text prompts
 // (name entry, search fields); with text input started, the game's
@@ -59,6 +57,7 @@
 #import <Foundation/Foundation.h>
 #import <UIKit/UIKit.h>
 #include "RevivalControlsLayout.h"
+#include "../crawl-ref/source/RevivalPinchZoom.h"
 
 #include <SDL.h>
 #include "../crawl-ref/source/RevivalMore.h"
@@ -625,6 +624,12 @@ static inline void RevivalMovementOverlayVisibility(
 @property (nonatomic, strong) UIButton *kbButton;
 @property (nonatomic, strong) UIButton *bagButton;
 @property (nonatomic, strong) UIButton *gearButton;
+@property (nonatomic, strong) UIButton *characterButton;
+@property (nonatomic, strong) UIButton *exploreButton;
+@property (nonatomic, strong) UIPinchGestureRecognizer *pinchRecognizer;
+@property (nonatomic, assign) double pinchLastScale;
+@property (nonatomic, assign) double pinchRemainder;
+@property (nonatomic, assign) BOOL pinchEligible;
 @property (nonatomic, strong) UIButton *stripButton;   // phone only
 @property (nonatomic, strong) UIButton *dismissButton; // panel catcher
 @property (nonatomic, strong) UIView *settingsDim;
@@ -670,6 +675,9 @@ static inline void RevivalMovementOverlayVisibility(
 - (void)detachFromWindow;
 - (void)toggleBag;
 - (void)toggleStats;
+- (void)showCharacterInfo;
+- (void)startAutoExplore;
+- (void)handlePinch:(UIPinchGestureRecognizer *)recognizer;
 - (BOOL)dungeonTapped; // folds any open panel; YES if one was open
 - (void)aimDown:(RevivalMoreButton *)button;
 - (void)aimUp:(RevivalMoreButton *)button;
@@ -1071,7 +1079,7 @@ static NSInteger RevivalReadMovementMode(NSUserDefaults *defaults)
     _lastWindowSize = bounds.size;
     _padOwnerKey = SDLK_UNKNOWN;
 
-    // Bottom-right cluster, right to left: [⚙] [🎒] [KB] [-] [+].
+    // Bottom-right cluster, right to left: [⚙] [🎒] [KB] [Char] [Auto].
     // The MOVE: cycling button is gone — scheme lives in settings.
     _gearButton = [RevivalControls clusterButton:@"⚙"];
     _gearButton.frame = CGRectZero;
@@ -1101,21 +1109,25 @@ static NSInteger RevivalReadMovementMode(NSUserDefaults *defaults)
         forControlEvents:UIControlEventTouchUpInside];
     [window addSubview:_kbButton];
 
-    UIButton *zoomOut = [RevivalControls clusterButton:@"-"];
-    zoomOut.frame = CGRectZero;
-    zoomOut.autoresizingMask = UIViewAutoresizingFlexibleLeftMargin
-                             | UIViewAutoresizingFlexibleTopMargin;
-    [zoomOut addTarget:self action:@selector(zoomOut)
+    _characterButton = [RevivalControls clusterButton:@"Char"];
+    _characterButton.frame = CGRectZero;
+    _characterButton.accessibilityLabel = @"Character information and aptitudes";
+    _characterButton.titleLabel.font = [UIFont systemFontOfSize:13 weight:UIFontWeightSemibold];
+    _characterButton.autoresizingMask = UIViewAutoresizingFlexibleLeftMargin
+                                      | UIViewAutoresizingFlexibleTopMargin;
+    [_characterButton addTarget:self action:@selector(showCharacterInfo)
         forControlEvents:UIControlEventTouchUpInside];
-    [window addSubview:zoomOut];
+    [window addSubview:_characterButton];
 
-    UIButton *zoomIn = [RevivalControls clusterButton:@"+"];
-    zoomIn.frame = CGRectZero;
-    zoomIn.autoresizingMask = UIViewAutoresizingFlexibleLeftMargin
-                            | UIViewAutoresizingFlexibleTopMargin;
-    [zoomIn addTarget:self action:@selector(zoomIn)
+    _exploreButton = [RevivalControls clusterButton:@"Auto"];
+    _exploreButton.frame = CGRectZero;
+    _exploreButton.accessibilityLabel = @"Auto-explore";
+    _exploreButton.titleLabel.font = [UIFont systemFontOfSize:13 weight:UIFontWeightSemibold];
+    _exploreButton.autoresizingMask = UIViewAutoresizingFlexibleLeftMargin
+                                    | UIViewAutoresizingFlexibleTopMargin;
+    [_exploreButton addTarget:self action:@selector(startAutoExplore)
         forControlEvents:UIControlEventTouchUpInside];
-    [window addSubview:zoomIn];
+    [window addSubview:_exploreButton];
 
     // Keyboard avoidance (Aydin, 23 Dec): the system keyboard lives
     // in its own window ABOVE this one and covers the bottom of the
@@ -1127,7 +1139,7 @@ static NSInteger RevivalReadMovementMode(NSUserDefaults *defaults)
     // the keyboard.
     // REVIVAL: this file is compiled without ARC; own the array explicitly.
     _clusterViews = [[NSArray alloc] initWithObjects:_gearButton,
-                     _bagButton, _kbButton, zoomOut, zoomIn, nil];
+                     _bagButton, _kbButton, _characterButton, _exploreButton, nil];
     _hostWindow = window;
     [[NSNotificationCenter defaultCenter]
         addObserver:self
@@ -1216,6 +1228,10 @@ static NSInteger RevivalReadMovementMode(NSUserDefaults *defaults)
     _swipe.backgroundColor = [UIColor clearColor];
     _swipe.autoresizingMask = UIViewAutoresizingFlexibleHeight;
     [window addSubview:_swipe];
+    _pinchRecognizer = [[UIPinchGestureRecognizer alloc]
+        initWithTarget:self action:@selector(handlePinch:)];
+    _pinchRecognizer.cancelsTouchesInView = YES;
+    [_swipe addGestureRecognizer:_pinchRecognizer];
 
     // The transparent phone stats button sits above Swipe. Its bounds
     // follow the SDL strip or expanded panel, including portrait.
@@ -1801,6 +1817,7 @@ static NSInteger RevivalReadMovementMode(NSUserDefaults *defaults)
     [_settingsBody release];
     [_settingsCard release];
     [_settingsDim release];
+    [_pinchRecognizer release];
     [_schemeButtons release];
     [_aimButtons release];
     [_ownedViews release];
@@ -1808,17 +1825,55 @@ static NSInteger RevivalReadMovementMode(NSUserDefaults *defaults)
 #endif
 }
 
-- (void)zoomIn
+- (void)showCharacterInfo
 {
-    // The game's own bindings: Ctrl+'=' / Ctrl+'+' = CMD_ZOOM_IN.
-    RevivalPushKey(SDLK_EQUALS, KMOD_CTRL);
-    RevivalLogControls(@"zoom in");
+    // cmd-keys.h maps '@' to CMD_DISPLAY_CHARACTER_STATUS. '%' is the
+    // resistance screen (CMD_RESISTS_SCREEN), so do not send Shift+5.
+    RevivalPushKey(SDLK_2, KMOD_SHIFT);
 }
 
-- (void)zoomOut
+- (void)startAutoExplore
 {
-    RevivalPushKey(SDLK_MINUS, KMOD_CTRL);
-    RevivalLogControls(@"zoom out");
+    // cmd-keys.h maps 'o' to CMD_EXPLORE.
+    RevivalPushKey(SDLK_o);
+}
+
+- (void)handlePinch:(UIPinchGestureRecognizer *)recognizer
+{
+    if (recognizer.state == UIGestureRecognizerStateBegan)
+    {
+        _pinchLastScale = recognizer.scale;
+        _pinchRemainder = 0;
+        const auto state = revival_movement::context().snapshot();
+        _pinchEligible = self.mode == 2 && !_bagOpen && _settingsCard.hidden
+            && !_swipe.hidden && (state & 1);
+        [_swipe resetTrackingWithReason:@"pinch"];
+        return;
+    }
+    if (recognizer.state == UIGestureRecognizerStateChanged)
+    {
+        const double delta = recognizer.scale - _pinchLastScale;
+        _pinchLastScale = recognizer.scale;
+        if (!_pinchEligible || !(revival_movement::context().snapshot() & 1))
+            return;
+        revival_pinch_zoom::accumulator steps;
+        steps.remainder = _pinchRemainder;
+        const int count = steps.add(delta);
+        _pinchRemainder = steps.remainder;
+        for (int i = 0; i < count; ++i)
+            RevivalPushKey(SDLK_EQUALS, KMOD_CTRL);
+        for (int i = 0; i > count; --i)
+            RevivalPushKey(SDLK_MINUS, KMOD_CTRL);
+        return;
+    }
+    if (recognizer.state == UIGestureRecognizerStateEnded
+        || recognizer.state == UIGestureRecognizerStateCancelled
+        || recognizer.state == UIGestureRecognizerStateFailed)
+    {
+        _pinchEligible = NO;
+        _pinchRemainder = 0;
+        _pinchLastScale = 1;
+    }
 }
 
 - (void)publishControlGeometry
