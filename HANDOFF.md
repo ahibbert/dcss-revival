@@ -481,3 +481,13 @@ The reproducible entry point is `ios/build-sdl-scene.sh`; it verifies the source
 **Build and tests:** `ios/build-game-ios.sh` completed through unsigned `.app` packaging at `../dist/StoneSoupRevival.app`, including the vcpkg iPhoneOS archive verification. `ios/tests/*.py` with `TMPDIR` on the external Mac-Development volume: 56 total, 56 passed, 0 failed. No signing, install, shipment, or upload was performed.
 
 **Whose move:** Muse's parent ships build 13; Aydin's device test follows. Stage 2 remains gated on the device launch result.
+
+## Build 13 ship record · 26 Dec 2026
+
+Built with `STAGE1_TRACE=1` from source revision `c1529ecfba`. Bundle identity is `com.pebblerocket.dcssrevival`, marketing version `0.35.0`, bundle version `13`. Host suite: 56 scripts, 56 passed, 0 failed, with `TMPDIR` on the external Mac-Development volume. `codesign --verify --deep --strict` and the full package audit passed.
+
+**Verification in the shipped IPA:** payload `Info.plist` reports `CFBundleVersion=13` and contains `UIApplicationSceneManifest`; its delegate class is `SDLUIKitSceneDelegate`. `strings` on the executable extracted from the IPA contains `SDLUIKitSceneDelegate`, `build=13 revision=c1529ecfba`, and `loading screen released by mousedown`. The signed executable SHA-256 is `24803b1aaede858b42f4bff7ecfd8cd6b1722ebd43f9af966a0497b92ba87e73`; IPA SHA-256 is `268a3996c332621e2382b6021f7a463e5f86fec8cef2643f5d9a98215dbb10bd`.
+
+Apple upload succeeded; ASC build / delivery id `f66464e5-ab0a-4a1f-ab2d-c1c2814332d6` is `VALID` and `IN_BETA_TESTING`. `usesNonExemptEncryption=false` was set. A fresh API read confirmed build 13 is in private internal Household group `020f9b5f-c40f-4a19-b725-6acd6dfac967`. No external/public group or App Store submission was used.
+
+**Aydin's device test:** install build 13 on the iPad; confirm the loading screen is visible; tap to release the gate; confirm the startup menu appears. **Whose move:** Aydin.
