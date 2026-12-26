@@ -78,7 +78,7 @@ static int SDL_PushEvent(SDL_Event *e){
  directions.push_back((int)reinterpret_cast<uintptr_t>(e->user.data1));return 1;
 }
 ''' + part("static const double kPi =", ";") + ";\n" + part(
-    "static void RevivalPushMovement(", "// A tap,") + part(
+    "static bool RevivalPushMovement(", "// A tap,") + part(
     "static const SDL_Keycode kDirKeys", "// -----") + part(
     "@interface RevivalSwipeView", "// Explicit acknowledgement") + r'''
 @interface Panels:NSObject {

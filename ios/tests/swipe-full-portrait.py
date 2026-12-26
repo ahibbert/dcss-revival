@@ -9,7 +9,7 @@ controls = (root / "ios/ios_controls.mm").read_text()
 header = root / "crawl-ref/source/RevivalSwipeGeometry.h"
 assert "revival_swipe::hit_width(size.height > size.width," in controls
 assert "const auto token = revival_movement::context().same(_gestureToken)" in controls
-assert "RevivalPushMovement(RevivalKeyForVector(dx, dy), token);" in controls
+assert "if (RevivalPushMovement(RevivalKeyForVector(dx, dy), token))" in controls
 assert "RevivalPushKey(SDLK_PERIOD);" in controls
 assert "RevivalPushTap(" in controls  # TAP-mode / menu forwarding remains available.
 assert "revival_swipe::keep_hit_frame(failed == 0" in controls

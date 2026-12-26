@@ -22,7 +22,7 @@ def method(name):
 visibility_start = ios.index("static inline void RevivalMovementOverlayVisibility(")
 visibility_end = ios.index("\n}", visibility_start) + 2
 visibility = ios[visibility_start:visibility_end]
-push_start = ios.index("static void RevivalPushMovement(")
+push_start = ios.index("static bool RevivalPushMovement(")
 push_end = ios.index("\n}", push_start) + 2
 push = ios[push_start:push_end]
 branch_start = tiles.index("if (event.type == WME_CUSTOMEVENT\n                && event.custom.code == revival_movement::event_code)")
