@@ -165,6 +165,8 @@ int main() {
         begin(); context.interrupt(true); end(50,0); expect("context change",{});
         begin(); [view touchesCancelled:set withEvent:event]; end(45,0); expect("cancel",{});
         begin(); [view resetTracking]; end(50,0); expect("relayout reset",{});
+        begin(); [view resetTrackingWithReason:@"pinch"]; end(2,2);
+        expect("two-finger pinch cancels in-flight tap",{});
         begin(); end(50,0); end(60,0); expect("duplicate end",{6});
         view.panelGuardPassed = YES; view.overlayEligible = YES;
         view.controlMode = 2; view.frame = CGRectMake(0,0,440,956);

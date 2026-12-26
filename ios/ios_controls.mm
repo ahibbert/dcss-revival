@@ -19,7 +19,8 @@
 //           swipe-and-hold does NOT repeat — a stationary finger never
 //           moves the character. In a game where one wrong step can be
 //           fatal, steps should cost deliberate finger travel. A quick
-//           tap is wait; a hold describes the tile under the finger.
+//           a quick tap waits only on the live map; elsewhere it remains a
+//           normal click. A hold describes only an eligible live-map tile.
 //
 // All schemes drive the game exactly the way a keyboard/mouse does: by
 // pushing SDL events (SDL_PushEvent). The game's SDL window manager

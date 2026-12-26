@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Contract and host arithmetic tests for build-17 bottom controls/pinch."""
+"""Contract and host arithmetic tests for build-18 bottom controls/pinch."""
 from pathlib import Path
 import subprocess
 import tempfile
@@ -20,6 +20,11 @@ assert 'initWithTarget:self action:@selector(handlePinch:)' in controls
 assert '_pinchRecognizer.cancelsTouchesInView = YES;' in controls
 assert '[_swipe resetTrackingWithReason:@"pinch"];' in controls
 assert '&& !_swipe.hidden && (state & 1)' in controls
+pinch_start = controls.index('- (void)handlePinch:', controls.index('@implementation RevivalControls'))
+pinch = controls[pinch_start:controls.index('- (void)publishControlGeometry', pinch_start)]
+assert pinch.index('UIGestureRecognizerStateBegan') < pinch.index('[_swipe resetTrackingWithReason:@"pinch"]')
+assert pinch.index('[_swipe resetTrackingWithReason:@"pinch"]') < pinch.index('return;')
+assert 'self.mode == 2' in pinch and '!_bagOpen && _settingsCard.hidden' in pinch
 assert 'RevivalPushKey(SDLK_EQUALS, KMOD_CTRL);' in controls
 assert 'RevivalPushKey(SDLK_MINUS, KMOD_CTRL);' in controls
 
