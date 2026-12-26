@@ -597,3 +597,17 @@ Packaged from the staged `dist/StoneSoupRevival.app` (build identity `4d7787a548
 **Aydin's device test:** install build 17. FIRST: taps - the startup menu, popups and buttons should respond to taps exactly as build 15 did. THEN in SWIPE mode on the map: a swipe should move; a short tap should wait one turn; a press-and-hold on a tile should describe it. Force-quit afterwards so the trace completes - it now covers builds 15, 16 and 17 in one file and discriminates the remaining swipe suspects.
 
 **Whose move:** Aydin - the device test above. The bottom-bar build (Character button, pinch zoom, Auto-explore) follows as build 18, rebased onto this fix.
+
+## Build 18 — bottom bar rebased onto tap fix · 26 Dec 2026
+
+**Aydin's asks (26 Dec, verbatim):** (5) 20:21 “We need a button in the bottom right for character info right? Like aptitudes etc”; (6) 20:21 “Can we remove the zoom buttons and change it to finger pinch? Then we can add more to that lower menu buttons”; (7) 20:29 “Probably add button for auto explore to the row”. Build 17 is the tap-restoration and scoped-gesture fix. This build brings the preserved bottom-bar feature commit onto that fix; the superseded build-17 identity commit from `dcss-bar-wip` was not used.
+
+**Bottom cluster:** before: Gear, Bag, KB, zoom minus, zoom plus. After: Gear, Bag, KB, Character, Auto-explore. Character sends Shift+2, the game's `@` character-status command; Auto sends `o` for `CMD_EXPLORE`. The explicit plus/minus zoom buttons are removed and pinch uses the same Ctrl+= / Ctrl+- key bindings.
+
+**Pinch and gesture composition:** pinch zoom is available in SWIPE mode only. It starts only while the swipe layer is visible, game movement readiness is published, and Bag and Settings are closed. Scale deltas accumulate in 0.30 increments and each completed increment emits one existing Ctrl zoom key event in the corresponding direction. The recognizer has `cancelsTouchesInView=YES`; at pinch begin it resets the in-flight single-finger swipe tracking and its movement token. Therefore a pinch cannot finish as a scoped wait, hold describe, or forwarded click. Build-17 tap and hold scopes, startup zero-frame behavior, movement token/revision checks, and trace instrumentation are retained. TAP and PAD do not receive pinch zoom.
+
+**Host verification:** full `ios/tests/*.py` suite: **57 scripts, 57 passed, 0 failed**, with `TMPDIR` on the Mac-Development volume. `bottom-bar-gesture17.py` covers cluster membership, removed zoom buttons, Character/Auto command bindings, SWIPE-only pinch eligibility, cancellation, and cumulative zoom steps. `swipe-release.py` passes 43 synthetic callback cases including pinch cancellation alongside build-17 menu/popup forwarding and scoped wait/describe behavior. These are host/source-contract results; Aydin's device test remains the runtime proof.
+
+**Build 18 host stage:** built with `STAGE1_TRACE=1` from source commit `277f92051a739dfe45b348c7ed146531731dd539`. The unsigned app is `../dist/StoneSoupRevival.app`, bundle `com.pebblerocket.dcssrevival`, version `0.35.0` / build `18`. Executable SHA-256: `0801a6af3aa992769a9ebdf0ac8c0f4732402c3895881fc8f71b9ab64186d823`. Executable strings include `build=18 revision=277f92051a`, the trace log path, and swipe frame/touch/reset/consume markers. This is a host build only; it was not signed, packaged, uploaded, or installed.
+
+**Whose move:** coordinator ships build 18; Aydin's device test follows.
