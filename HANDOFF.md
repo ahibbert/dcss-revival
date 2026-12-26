@@ -345,6 +345,10 @@ Aydin directed a second trace-only TestFlight build to distinguish the black sta
 **Aydin's device test (verbatim):**
 > Install build 9 from TestFlight. Launch it and wait about 5 seconds WITHOUT touching anything — note whether it is still black. Then tap the screen once and note whether anything renders. Leave it a few seconds more, then force-quit the app so the trace is complete.
 
+## Build 9 visual report · 26 Dec 2026
+
+Aydin reported his build-9 iPad test at 17:46 AEDT: “Pure black the whole time” — he never saw a loading screen or any text, even though the trace proves frames were painted and swapped, including swap #4 after the window was shown. The loading gate is a proven blocker, but may not be the whole story: painted frames apparently never became visible on the glass. Build 10 distinguishes both layers: before any tap, whether the loading screen is visible or still pure black; after the tap, whether the startup menu appears or the glass stays black while the trace shows the menu running. The latter would put the next fault in frame content/presentation (textures/GL), one level down.
+
 ## Build 9 trace verdict + loading-gate fix \u00b7 26 Dec 2026
 
 Retrieved 17:38 AEDT from the physical iPad Air M3 (same `devicectl` route; evidence copy [build9-ipad-trace.log](ios/evidence/stage1-black-20261226/build9-ipad-trace.log); the trace file appends, so it also contains the build-8 run). Aydin ran the prescribed test: launch, ~5 s untouched, one tap, a few seconds, force-quit. The build-9 run spans 17.75 s of trace time.
