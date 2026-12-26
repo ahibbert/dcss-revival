@@ -1,0 +1,9 @@
+archive=/Volumes/Mac-Development/MacMini/dcss-revival/sim-vcpkg/installed/arm64-iphoneos-dcss17/lib/libSDL2.a
+SDLUIKitSceneDelegate implementation symbols (SDL_uikitappdelegate.m.o):
+0000000000001448 S _OBJC_CLASS_$_SDLUIKitSceneDelegate
+0000000000001420 S _OBJC_METACLASS_$_SDLUIKitSceneDelegate
+0000000000000c60 T _SDL_UIKitGetConnectedScene
+scene adoption call (SDL_uikitwindow.m.o):
+                 (undefined) external _SDL_UIKitGetConnectedScene
+windowScene source reference:
+216:            uiwindow.windowScene = SDL_UIKitGetConnectedScene();
