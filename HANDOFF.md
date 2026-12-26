@@ -315,3 +315,17 @@ The final signed package is `tf-swarm/out/DCSS-Revival-0.35.0-build8.ipa`; its S
 ASC build `89d6826e-de32-4639-86e3-511f4712574a` is `VALID`; its internal build state is `IN_BETA_TESTING` and it is attached only to the private internal `Household` group. Initial tester attachment used a stale tester ID and returned 409; the existing installed Aydin tester record was looked up and attached successfully with its correct ID. No external/public group or App Store review submission was used.
 
 After Aydin installs build 8 from TestFlight on iPhone and iPad: launch, note whether the title or black screen appears, leave the app open several seconds, then force-quit. At the next device contact Muse should retrieve only `Documents/dcss-stage1-trace.log` with `devicectl device copy app-data` for `com.pebblerocket.dcssrevival`; do not copy or inspect saves.
+
+## Build 8 trace retrieval · 26 Dec 2026
+
+Retrieved 17:07 AEDT from the physical iPad Air M3 via `devicectl` (app container `com.pebblerocket.dcssrevival`, `Documents/dcss-stage1-trace.log`; evidence copy [build8-ipad-trace.log](ios/evidence/stage1-black-20261226/build8-ipad-trace.log)). The file was written at Aydin's 13:51 test: build 8 launched on iPhone and iPad, black on both, left open several seconds, then force-quit. The 13:51 analysis run recorded no findings in this file or on the task; this section is the recovered verdict.
+
+**iPad markers present, in order:** `build=8 revision=dd6cb51436` SDL_main entry; startup storage preparation complete; SDL window creation success; GL context creation success; `drawable=1908x2746`; first `SDL_GL_SwapWindow` call and return; main window shown. No early-exit marker fired.
+
+**First missing marker:** `first DungeonCellBuffer tile draw entry` (`tiledgnbuf.cc`) — never written during the whole run, although every presentation marker completed within ~0.34 s of entry and the app stayed open several seconds afterwards. No `main window exposed` event was recorded either.
+
+**Verdict:** on the iPad the presentation chain is intact end to end — window, GL context, drawable, first swap and the shown event all succeeded, so SDL presented exactly what it was given: an empty frame. On this evidence the black screen is not an SDL window/GL or appearance-transition failure. The fault is narrowed to the segment between window-shown and the first tile draw: the game's own startup/render path never produced a first content frame. This rhymes with the 23 Dec observation (black until the first real input event, after which everything rendered), which makes first-draw gating in the startup/event path the lead hypothesis — a rhyme, not proof; Aydin's build-8 test involved no input.
+
+**iPhone trace:** not yet retrieved — the phone still reports CoreDevice 1011 (unavailable) as at 17:07, so its trace remains on the device for first contact. Both devices behaved identically (black), so the iPad trace carries the verdict meanwhile.
+
+**Next step (Muse's):** extend tracing into the segment between window creation and the first redraw (tiles/font loading and title-loop entry) and test whether an input event releases the first draw. No build 9 ships on this evidence alone. Stage 2 remains gated.

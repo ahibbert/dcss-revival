@@ -1,0 +1,8 @@
+1798253473.398 build=8 revision=dd6cb51436 process-main SDL_main entry
+1798253473.398 startup storage preparation complete
+1798253473.425 SDL window creation success
+1798253473.444 GL context creation success
+1798253473.454 SDL window created drawable=1908x2746
+1798253473.660 first SDL_GL_SwapWindow call
+1798253473.664 first SDL_GL_SwapWindow returned (void API; no result code)
+1798253473.736 main window shown (appearance begin/end observed by SDL)
