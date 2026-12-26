@@ -225,7 +225,7 @@ const char *RevivalResourceRoot()
 extern "C" int SDL_main(int argc, char *argv[])
 {
 #ifdef REVIVAL_STAGE1_TRACE
-    RevivalStage1Trace("build=15 revision="
+    RevivalStage1Trace("build=16 revision="
         REVIVAL_STAGE1_STRINGIFY(REVIVAL_STAGE1_TRACE_REV)
         " process-main SDL_main entry");
 #endif
