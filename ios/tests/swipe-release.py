@@ -24,6 +24,9 @@ assert "physical_read native_read(native_command && first_physical)" in macro
 assert "_getch_mul(true)" in macro
 assert "$DEFINES $INCLUDES -c \"$IOSDIR/ios_controls.mm\"" in build_script
 assert "RevivalPushKey(SDLK_PERIOD);" in src
+assert "static bool RevivalPushMovement(" in src
+assert "return SDL_PushEvent(&event) > 0;" in src
+assert "if (RevivalPushMovement(RevivalKeyForVector(dx, dy), token))" in src
 assert "if ([event timestamp] - _start < 0.35)" in src
 assert "else\n            RevivalPushTap((int)lrint(p.x), (int)lrint(p.y));" in src
 assert "return self.controlMode == 2 && revival_game_in_progress()" in src
@@ -99,7 +102,7 @@ static int SDL_PushEvent(SDL_Event *e) {
     return 1;
 }
 ''' + part("static const double kPi =", ";") + ";\n" + part(
-    "static void RevivalPushMovement(", "// A tap,") + part(
+    "static bool RevivalPushMovement(", "// A tap,") + part(
     "static const SDL_Keycode kDirKeys", "// -----") + part(
     "@interface RevivalSwipeView", "// Explicit acknowledgement") + r'''
 int main() {
@@ -174,6 +177,10 @@ int main() {
         eligibleBegin(); end(2,2); expect("in-game SWIPE tap waits",{},1);
         eligibleBegin(); end(0,0,0.6); expect("in-game SWIPE hold describes",{},0,1);
         eligibleBegin(); move(31,0); end(31,0,0.6); expect("in-game swipe cancels hold",{6});
+        eligibleBegin(); move(31,0); context.ready(false); context.ready(true);
+        move(62,0); end(62,0); expect("accepted step then chained step",{6,6});
+        eligibleBegin(); context.ready(false); move(31,0); context.ready(true);
+        move(32,0); end(32,0); expect("rejected threshold retries without losing travel",{6});
         eligibleBegin(); view.controlMode=0; end(2,2); expect("TAP mode forwards click",{},0,0,0,1);
         eligibleBegin(); view.controlMode=2; revival_popup_state::context().publish(true);
         end(2,2); expect("popup tap forwards click",{},0,0,0,1);

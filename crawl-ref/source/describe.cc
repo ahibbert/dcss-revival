@@ -4892,6 +4892,9 @@ command_type describe_item_popup(const item_def &item,
                 text->set_text(fs_desc.trim());
         }));
     }
+    touch_controls->add_child(add_touch_target("Close", [&]() {
+        done = true;
+    }));
     vbox->add_child(touch_controls);
     vbox->add_child(add_touch_target("Cancel", [&]() {
         action = CMD_NO_CMD;
@@ -8300,13 +8303,23 @@ int describe_monster(const monster_info &mi, const string& /*footer*/)
     if (!inf.quote.empty() || !status_desc.empty())
         vbox->add_child(more_sw);
 
+    bool done = false;
+#if defined(REVIVAL_IOS) && defined(USE_TILE_LOCAL)
+    auto touch_targets = make_shared<revival_touch_target_state>();
+    touch_targets->done = &done;
+    auto close_row = make_shared<Box>(Widget::HORZ);
+    close_row->add_child(touch_targets->add("Close", [&]() {
+        done = true;
+    }));
+    vbox->add_child(close_row);
+#endif
+
 #ifdef USE_TILE_LOCAL
     vbox->max_size().width = tiles.get_crt_font()->char_width()*80;
 #endif
 
     auto popup = make_shared<ui::Popup>(std::move(vbox));
 
-    bool done = false;
     int lastch;
     popup->on_keydown_event([&](const KeyEvent& ev) {
         const auto key = ev.key();
@@ -8336,6 +8349,18 @@ int describe_monster(const monster_info &mi, const string& /*footer*/)
         describe_spell(entry->first, &mi, nullptr);
         return true;
     });
+
+#if defined(REVIVAL_IOS) && defined(USE_TILE_LOCAL)
+    popup->on_mousedown_event([&](const MouseEvent& ev) {
+        return ev.button() == MouseEvent::Button::Left;
+    });
+    popup->on_mouseup_event([&](const MouseEvent& ev) {
+        if (ev.button() != MouseEvent::Button::Left)
+            return false;
+        touch_targets->disarm();
+        return true;
+    });
+#endif
 
 #ifdef USE_TILE_WEB
     tiles.json_open_object();

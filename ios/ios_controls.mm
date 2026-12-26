@@ -173,7 +173,7 @@ static void RevivalReturnToMainMenuCommand()
 }
 
 // Tagged native input retains its gesture generation until the engine read.
-static void RevivalPushMovement(SDL_Keycode sym, revival_movement::token token,
+static bool RevivalPushMovement(SDL_Keycode sym, revival_movement::token token,
                                 revival_movement::token repeat = 0)
 {
     const bool canEmit = revival_movement::context().can_emit(token);
@@ -190,7 +190,7 @@ static void RevivalPushMovement(SDL_Keycode sym, revival_movement::token token,
     }
 #endif
     if (!canEmit)
-        return;
+        return false;
     int direction = 0;
     switch (sym) {
     case SDLK_KP_1: direction = 1; break;
@@ -202,14 +202,14 @@ static void RevivalPushMovement(SDL_Keycode sym, revival_movement::token token,
     case SDLK_KP_7: direction = 7; break;
     case SDLK_KP_8: direction = 8; break;
     case SDLK_KP_9: direction = 9; break;
-    default: return;
+    default: return false;
     }
     SDL_Event event{};
     event.type = SDL_USEREVENT;
     event.user.code = revival_movement::event_code;
     event.user.data1 = reinterpret_cast<void *>(static_cast<uintptr_t>(direction) | repeat);
     event.user.data2 = reinterpret_cast<void *>(token);
-    SDL_PushEvent(&event);
+    return SDL_PushEvent(&event) > 0;
 }
 
 // A tap, as SDL touch-to-mouse would deliver it: motion, button down,
@@ -470,9 +470,14 @@ static inline void RevivalMovementOverlayVisibility(
             && (current & 1) ? current : 0;
         [_holdTimer invalidate];
         _holdTimer = nil;
-        RevivalPushMovement(RevivalKeyForVector(dx, dy), token);
-        _anchor = p;
         _moved = YES;
+        [_holdTimer invalidate];
+        _holdTimer = nil;
+        // A not-ready/filtered event is not a step. Keep the previous anchor
+        // so a later moved/lift sample can retry the same threshold with a
+        // fresh token; never let a failed push consume finger travel.
+        if (RevivalPushMovement(RevivalKeyForVector(dx, dy), token))
+            _anchor = p;
     }
 }
 - (void)touchesEnded:(NSSet<UITouch *> *)touches withEvent:(UIEvent *)event
