@@ -23,6 +23,12 @@ for gate in ("context().slot", "MOUSE_MODE_COMMAND", "!ui::has_layout()",
 assert "physical_read native_read(native_command && first_physical)" in macro
 assert "_getch_mul(true)" in macro
 assert "$DEFINES $INCLUDES -c \"$IOSDIR/ios_controls.mm\"" in build_script
+assert "RevivalPushKey(SDLK_PERIOD);" in src
+assert "RevivalPushRightTap((int)lrint(_lastPoint.x), (int)lrint(_lastPoint.y));" in src
+assert "SDL_BUTTON_RIGHT" in src
+assert "scheduledTimerWithTimeInterval:0.5" in src
+assert "? @\"revision\" : @\"frame-sync\"]" in src
+assert "swipe consume token=%llu snapshot=%llu slot=%d eligible=%d can_emit=%d accepted=%d" in tiles
 
 
 def part(start, end):
@@ -57,14 +63,16 @@ program = r'''
 @end
 using SDL_Keycode = int;
 enum { SDL_USEREVENT = 100, SDLK_KP_1=31, SDLK_KP_2, SDLK_KP_3, SDLK_KP_4,
-    SDLK_KP_5, SDLK_KP_6, SDLK_KP_7, SDLK_KP_8, SDLK_KP_9 };
+    SDLK_KP_5, SDLK_KP_6, SDLK_KP_7, SDLK_KP_8, SDLK_KP_9, SDLK_PERIOD };
 struct SDL_Event { int type; struct { int code; void *data1, *data2; } user; };
 static std::vector<int> directions;
-static int taps, dxTap, dyTap, dismissals, errors, cases;
+static int taps, waits, describes, dxTap, dyTap, dismissals, errors, cases;
 static BOOL panel;
 static BOOL RevivalBagOpenOverlay() { return NO; }
 static BOOL RevivalDungeonTap() { ++dismissals; return panel; }
 static void RevivalPushTap(int x, int y) { ++taps; dxTap=x; dyTap=y; }
+static void RevivalPushRightTap(int x, int y) { ++describes; dxTap=x; dyTap=y; }
+static void RevivalPushKey(SDL_Keycode key) { if (key == SDLK_PERIOD) ++waits; }
 static int SDL_PushEvent(SDL_Event *e) {
     if (e->type != SDL_USEREVENT || e->user.code != revival_movement::event_code
         || reinterpret_cast<uintptr_t>(e->user.data2) != revival_movement::context().snapshot())
@@ -85,7 +93,7 @@ int main() {
         UIEvent *event = [UIEvent new];
         auto begin = [&](bool ready = true) {
             directions.clear();
-            taps = dismissals = 0;
+            taps = waits = describes = dismissals = 0;
             panel = NO;
             context.interrupt();
             context.ready(ready);
@@ -103,12 +111,14 @@ int main() {
             event.timestamp = time;
             [view touchesEnded:set withEvent:event];
         };
-        auto expect = [&](const char *label, std::vector<int> want, int clicks=0, int folds=0) {
+        auto expect = [&](const char *label, std::vector<int> want, int waitCount=0,
+                          int descCount=0, int folds=0, int descX=100, int descY=100) {
             ++cases;
-            if (directions != want || taps != clicks || dismissals != clicks+folds
-                || (clicks && (dxTap != touch.point.x || dyTap != touch.point.y))) {
-                fprintf(stderr,"FAIL %s (steps=%zu taps=%d panel checks=%d)\n",
-                        label, directions.size(), taps, dismissals);
+            if (directions != want || waits != waitCount || describes != descCount
+                || taps || dismissals != waitCount + folds
+                || (descCount && (dxTap != descX || dyTap != descY))) {
+                fprintf(stderr,"FAIL %s (steps=%zu waits=%d describe=%d panel checks=%d)\n",
+                        label, directions.size(), waits, describes, dismissals);
                 ++errors;
             }
         };
@@ -119,13 +129,15 @@ int main() {
         }
         begin(); move(20,0); end(35,0); expect("last sample crosses threshold",{6});
         begin(); end(18,24); expect("diagonal at threshold",{3});
-        begin(); end(29,0); expect("below threshold",{},1);
+        begin(); end(29,0); expect("quick lift is wait",{},1);
         begin(); move(20,0); end(31,0,0.8); expect("slow threshold crossing",{6});
-        begin(); end(0,0,0.35); expect("hold is not a tap",{});
+        begin(); end(0,0,0.6); expect("hold describes once",{},0,1);
+        begin(); move(7,0); end(7,0,0.6); expect("hold describes under finger",{},0,1,0,107,100);
+        begin(); move(31,0); end(31,0,0.6); expect("swipe cancels hold",{6});
         begin(); move(33,0); move(0,0); end(0,0); expect("quick reversal",{6,4});
-        begin(); move(32,0); end(93,0); expect("no extra step after sampled swipe",{6});
-        begin(); panel = YES; end(1,0); expect("panel dismissal",{},0,1);
-        begin(false); end(2,2); expect("short menu tap",{},1);
+        begin(); move(32,0); end(32,0); expect("lift after step adds nothing",{6});
+        begin(); panel = YES; end(1,0); expect("panel dismissal",{},0,0,1);
+        begin(false); panel = YES; end(2,2); expect("menu tap remains a panel action",{},0,0,1);
         // Model the real command-read cadence: a touch can begin between
         // physical reads (ready=false), then cross the threshold after the
         // next command wait republishes readiness in the same generation.

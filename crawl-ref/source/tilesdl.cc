@@ -942,6 +942,7 @@ int TilesFramework::getch_ck()
                     && !m_map_mode_enabled && crawl_state.game_started
                     && crawl_state.need_save && !crawl_state.saving_game
                     && !crawl_state.seen_hups && !crawl_state.title_screen;
+                const bool can_emit = revival_movement::context().can_emit(token);
                 const bool accepted = direction >= 1 && direction <= 9
                     && revival_movement::context().consume(token, eligible_now, repeat);
 #ifdef REVIVAL_STAGE1_TRACE
@@ -951,10 +952,11 @@ int TilesFramework::getch_ck()
                     ++tracedConsumes;
                     char line[160];
                     snprintf(line, sizeof(line),
-                        "swipe consume token=%llu snapshot=%llu eligible=%d slot=%d accepted=%d direction=%d",
+                        "swipe consume token=%llu snapshot=%llu slot=%d eligible=%d can_emit=%d accepted=%d direction=%d",
                         (unsigned long long)token,
                         (unsigned long long)revival_movement::context().snapshot(),
-                        eligible_now ? 1 : 0, revival_movement::context().slot ? 1 : 0,
+                        revival_movement::context().slot ? 1 : 0,
+                        eligible_now ? 1 : 0, can_emit ? 1 : 0,
                         accepted ? 1 : 0, direction);
                     REVIVAL_STAGE1_MARK(line);
                 }

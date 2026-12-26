@@ -57,7 +57,7 @@ static void (*onSample)()=nullptr;
 @implementation UIEvent @end
 using SDL_Keycode=int;
 enum {SDL_USEREVENT=100,SDLK_KP_1=31,SDLK_KP_2,SDLK_KP_3,SDLK_KP_4,SDLK_KP_5,
-      SDLK_KP_6,SDLK_KP_7,SDLK_KP_8,SDLK_KP_9};
+      SDLK_KP_6,SDLK_KP_7,SDLK_KP_8,SDLK_KP_9,SDLK_PERIOD};
 struct SDL_Event {int type;struct {int code;void *data1,*data2;} user;};
 static std::vector<int> directions;
 static int taps,errors;
@@ -65,6 +65,8 @@ static BOOL panel;
 static BOOL RevivalBagOpenOverlay(){return NO;}
 static BOOL RevivalDungeonTap(){return NO;}
 static void RevivalPushTap(int,int){++taps;}
+static void RevivalPushRightTap(int,int){}
+static void RevivalPushKey(SDL_Keycode){}
 static int SDL_PushEvent(SDL_Event *e){
  if(e->type!=SDL_USEREVENT||e->user.code!=revival_movement::event_code
     ||reinterpret_cast<uintptr_t>(e->user.data2)!=revival_movement::context().snapshot())++errors;
@@ -78,9 +80,14 @@ static int SDL_PushEvent(SDL_Event *e){
 @public
     UIView *_hostWindow;
     UIButton *_stripButton,*_dismissButton;
+    UIView *_settingsCard;
     RevivalSwipeView *_swipe;
     BOOL _bagOpen,_statsOpen;
 }
+@property (nonatomic) CGRect lastGoodSwipeFrame,lastTracedSwipeFrame;
+@property (nonatomic) BOOL hasLastGoodSwipeFrame,hasSwipeTraceState,lastTracedSwipeHidden;
+@property (nonatomic) uint64_t lastGoodSwipePanelRevision;
+@property (nonatomic) NSInteger lastSwipeGuardMask,lastTracedSwipeMode,mode;
 @end
 @implementation Panels
 ''' + layout + r'''
@@ -238,16 +245,16 @@ int main(){@autoreleasepool{
  a=drag({300,100},{335,100});
  check(directions.empty(),"stale frame cannot acquire swipe");
  [controls layoutPanelTargets];
- check(CGRectIsEmpty(swipe.frame)&&CGRectIsEmpty(strip.frame),"state mismatch");
+ check(!CGRectIsEmpty(swipe.frame)&&CGRectIsEmpty(strip.frame),"state mismatch retains swipe frame");
  controls->_statsOpen=YES;[controls layoutPanelTargets];
  check(topHit({300,100})==HIT_STRIP,"stats expansion delivered");
  controls->_hostWindow.bounds=CGRectMake(0,0,320,568);
  [controls layoutPanelTargets];
- check(CGRectIsEmpty(swipe.frame)&&CGRectIsEmpty(strip.frame),"rotation mismatch");
+ check(!CGRectIsEmpty(swipe.frame)&&CGRectIsEmpty(strip.frame),"rotation mismatch retains swipe frame");
  controls->_bagOpen=YES;publishLayout(320,568,320,0,70,true,true);
  [controls layoutPanelTargets];
- check(CGRectIsEmpty(swipe.frame)&&CGRectIsEmpty(strip.frame)&&CGRectIsEmpty(dismiss.frame),
-       "bag retains its own targets");
+ check(!CGRectIsEmpty(swipe.frame)&&CGRectIsEmpty(strip.frame)&&!CGRectIsEmpty(dismiss.frame),
+       "bag state retains nonzero swipe geometry without stat geometry");
  if(failures){fprintf(stderr,"%d/%d panel hit-order checks failed\n",failures,checks);return 1;}
  printf("PASS %d panel hit-order checks\n",checks);return errors?1:0;
 }}
