@@ -99,7 +99,7 @@ find "$OBJ" -name "*.err" -size +0c | head -5 || true
 
 echo "== compile iOS entry shim =="
 clang++ -target "$TARGET_TRIPLE" -isysroot "$SDK" -std=c++14 -O2 -g \
-  $INCLUDES -c "$IOSDIR/ios_main.mm" -o "$OBJ/ios_main.o" >"$SYMBOLS_DIR/ios_main.log" 2>&1
+  $DEFINES $INCLUDES -c "$IOSDIR/ios_main.mm" -o "$OBJ/ios_main.o" >"$SYMBOLS_DIR/ios_main.log" 2>&1
 
 echo "== compile iOS touch controls =="
 clang++ -target "$TARGET_TRIPLE" -isysroot "$SDK" -std=c++14 -O2 -g \
