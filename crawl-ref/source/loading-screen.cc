@@ -97,6 +97,16 @@ void loading_screen_close()
         REVIVAL_STAGE1_MARK("loading screen released by keydown");
         return done = true;
     });
+    // Revival (iOS): the loading gate must also release on pointer input.
+    // iOS has no keyboard; touches reach the UI as mouse events
+    // (SDL_HINT_TOUCH_MOUSE_EVENTS=1 in ios_main.mm), and the keydown-only
+    // handler above can never fire on a touch-only device, which parked
+    // every launch at this splash (build 9 iPad trace, 26 Dec 2026:
+    // loading_screen_close entered and never exited).
+    popup->on_mousedown_event([&](const MouseEvent&) {
+        REVIVAL_STAGE1_MARK("loading screen released by mousedown");
+        return done = true;
+    });
     if (!done)
         loading_screen_update_msg(load_complete_msg);
     while (!done && !crawl_state.seen_hups)

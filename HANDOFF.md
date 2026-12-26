@@ -344,3 +344,27 @@ Aydin directed a second trace-only TestFlight build to distinguish the black sta
 
 **Aydin's device test (verbatim):**
 > Install build 9 from TestFlight. Launch it and wait about 5 seconds WITHOUT touching anything — note whether it is still black. Then tap the screen once and note whether anything renders. Leave it a few seconds more, then force-quit the app so the trace is complete.
+
+## Build 9 trace verdict + loading-gate fix \u00b7 26 Dec 2026
+
+Retrieved 17:38 AEDT from the physical iPad Air M3 (same `devicectl` route; evidence copy [build9-ipad-trace.log](ios/evidence/stage1-black-20261226/build9-ipad-trace.log); the trace file appends, so it also contains the build-8 run). Aydin ran the prescribed test: launch, ~5 s untouched, one tap, a few seconds, force-quit. The build-9 run spans 17.75 s of trace time.
+
+**Marker timeline (offsets from SDL_main entry):**
+- +0.00 entry; storage preparation; window + GL success; drawable 2746x1908.
+- +0.19 tiles initialise complete (textures, fonts, regions).
+- +0.22 `loading_screen_open`; `pump_events` first entry; swaps #1\u2013#3 each followed by "ui render painted" (loading messages: databases / spells and features / maps); window shown +0.30.
+- +2.36 `read_maps` complete; `loading_screen_close` entry done=0 skip_title=0; "Loading complete, press any key to start."; swap #4 painted.
+- +2.39 to +17.75: the close wait loop. Every later pump reports "ui render skipped needs_paint=0" (correct \u2014 nothing new to paint). The only pointer events in the whole wait are the two synthetic MOUSEMOTION wakes (120,120) at +3.02 and +9.02. A window resize/focus cluster with swaps #5/#6 at +17.7 ends in app backgrounding (the force-quit).
+- **Never in the run:** "loading screen released by keydown", `loading_screen_close` exit, startup-menu entry, any KEYDOWN, any FINGERDOWN or MOUSEBUTTONDOWN.
+
+**Verdict:**
+- Not stuck before the first pump (first pump at +0.22 s). Not painting empty frames on a loop and not skip-starved: it painted the loading sequence and the completed splash, then correctly idled.
+- **The app is parked in `loading_screen_close()`.** By source, its only release is `popup->on_keydown_event`. iOS has no keyboard; touches are delivered as mouse events (`SDL_HINT_TOUCH_MOUSE_EVENTS=1`, `ios/ios_main.mm`) and no touch-to-keydown translation exists in the window manager. The gate is therefore un-releasable on a touch-only device \u2014 every launch parks at the splash forever. This is a proven blocker, independent of the black-frame question.
+- **The tap:** no touch/button event appears anywhere in the trace during the wait, and no tap could have released the gate in any case (no mousedown handler was registered). The two synthetic wakes are the only pointer events recorded.
+- **Still open:** whether the painted splash frame is visibly non-black on the glass. The trace proves render + swap executed; it carries no pixel readback, and Aydin reported black on builds 5/7/8. Build 10's test discriminates: if a tap releases the gate and the menu appears, the gate was the whole fault; if the trace shows the menu running while the screen stays black, the fault is in frame content (textures/GL), one level down.
+
+**Fix implemented (NOT shipped \u2014 no build 10):** `crawl-ref/source/loading-screen.cc` \u2014 `loading_screen_close()` now also registers `popup->on_mousedown_event` setting done=true (trace marker "loading screen released by mousedown"), alongside the unchanged keydown handler. Host suite `ios/tests/*.py`: 56/56 passed. Verification is source-level; the first compile is build 10's build.
+
+**iPhone trace:** still not retrieved \u2014 three `devicectl` attempts this run (17:38 / 17:39 / 17:41) all returned CoreDevice 1011, although Aydin completed the phone test at 17:38. The phone's trace file appends, so it should hold both its build-8 and build-9 runs; pull at first contact and compare marker patterns.
+
+**Whose move:** Aydin's \u2014 his visual report of the build-9 test (splash seen vs pure black) sharpens the remaining question. Muse's \u2014 ship build 10 carrying the gate fix for his device test. Stage 2 remains gated on a launching build.
