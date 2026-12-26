@@ -7,6 +7,7 @@
 #ifdef USE_SDL
 
 #include "windowmanager-sdl.h"
+#include "../../ios/ios_stage1_trace.h"
 
 #include "sound.h"      // Needs to be here because WINMM_PLAY_SOUNDS is used below
 
@@ -601,6 +602,10 @@ int SDLWrapper::init(coord_def *m_windowsz)
                                 SDL_WINDOWPOS_CENTERED_DISPLAY(cur_display),
                                 SDL_WINDOWPOS_CENTERED_DISPLAY(cur_display),
                                 m_windowsz->x, m_windowsz->y, flags);
+#if defined(__APPLE__) && TARGET_OS_IPHONE
+    REVIVAL_STAGE1_MARK(m_window ? "SDL window creation success"
+                                 : "SDL window creation failure");
+#endif
     glDebug("SDL_CreateWindow");
     if (!m_window)
     {
@@ -613,6 +618,10 @@ int SDLWrapper::init(coord_def *m_windowsz)
     }
 
     m_context = SDL_GL_CreateContext(m_window);
+#if defined(__APPLE__) && TARGET_OS_IPHONE
+    REVIVAL_STAGE1_MARK(m_context ? "GL context creation success"
+                                  : "GL context creation failure");
+#endif
 
     // The following two lines are a part of the magical dance needed to get
     // Mojave to work with the version of SDL2 we are using.
@@ -637,6 +646,12 @@ int SDLWrapper::init(coord_def *m_windowsz)
     init_hidpi();
 
     SDL_GL_GetDrawableSize(m_window, &x, &y);
+#if defined(__APPLE__) && TARGET_OS_IPHONE && defined(REVIVAL_STAGE1_TRACE)
+    char drawableMarker[96];
+    snprintf(drawableMarker, sizeof(drawableMarker),
+             "SDL window created drawable=%dx%d", x, y);
+    REVIVAL_STAGE1_MARK(drawableMarker);
+#endif
 #if defined(__APPLE__) && TARGET_OS_IPHONE
     // The bridge learns identity only after successful SDL window/context setup.
     // GL/rendering remain on this owner thread; UIKit only queues an expose.
@@ -1022,6 +1037,17 @@ int SDLWrapper::wait_event(wm_event *event, int timeout)
     switch (sdlevent.type)
     {
     case SDL_WINDOWEVENT:
+#if defined(__APPLE__) && TARGET_OS_IPHONE
+        if (sdlevent.window.windowID == SDL_GetWindowID(m_window))
+        {
+            if (sdlevent.window.event == SDL_WINDOWEVENT_SHOWN)
+                REVIVAL_STAGE1_MARK("main window shown (appearance begin/end observed by SDL)");
+            else if (sdlevent.window.event == SDL_WINDOWEVENT_HIDDEN)
+                REVIVAL_STAGE1_MARK("main window hidden (disappearance begin/end observed by SDL)");
+            else if (sdlevent.window.event == SDL_WINDOWEVENT_EXPOSED)
+                REVIVAL_STAGE1_MARK("main window exposed");
+        }
+#endif
         SDL_SetModState(KMOD_NONE);
 #if defined(__APPLE__) && TARGET_OS_IPHONE
         // Revalidate exact native identity on SDL's existing presentation events.
@@ -1140,6 +1166,17 @@ void SDLWrapper::remove_timer(unsigned int& timer_id)
 
 void SDLWrapper::swap_buffers()
 {
+#if defined(__APPLE__) && TARGET_OS_IPHONE && defined(REVIVAL_STAGE1_TRACE)
+    static bool firstPresent = true;
+    if (firstPresent)
+    {
+        firstPresent = false;
+        REVIVAL_STAGE1_MARK("first SDL_GL_SwapWindow call");
+        SDL_GL_SwapWindow(m_window);
+        REVIVAL_STAGE1_MARK("first SDL_GL_SwapWindow returned (void API; no result code)");
+        return;
+    }
+#endif
 #if defined(__APPLE__) && TARGET_OS_IPHONE && defined(REVIVAL_VERBOSE_DIAGNOSTICS)
     // A swap is a render-attempt timestamp, never proof of a visible frame.
     static unsigned revival_swap_count = 0;

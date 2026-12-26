@@ -1,6 +1,7 @@
 #include "AppHdr.h"
 #ifdef USE_TILE_LOCAL
 #include "tiledgnbuf.h"
+#include "../../ios/ios_stage1_trace.h"
 
 #include "mpr.h"
 #include "tile-flags.h"
@@ -227,6 +228,14 @@ void DungeonCellBuffer::clear()
 
 void DungeonCellBuffer::draw()
 {
+#if defined(__APPLE__) && TARGET_OS_IPHONE && defined(REVIVAL_STAGE1_TRACE)
+    static bool firstTileDraw = true;
+    if (firstTileDraw)
+    {
+        firstTileDraw = false;
+        REVIVAL_STAGE1_MARK("first DungeonCellBuffer tile draw entry");
+    }
+#endif
     // normal tiles draw cycle: no glyphs
     draw_tiles();
     draw_icons();

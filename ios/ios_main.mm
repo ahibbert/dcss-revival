@@ -17,20 +17,49 @@
 
 #import "ios_controls.h"
 #include "RevivalResources.h"
+#include "ios_stage1_trace.h"
 
 #include <cerrno>
 #include <chrono>
 #include <cstdio>
 #include <cstring>
+#include <ctime>
+#include <mutex>
 #include <string>
 #include <sys/stat.h>
 #include <thread>
 #include <vector>
+#include <unistd.h>
+#include <unistd.h>
 
 // The game's entry point (main.cc, renamed at compile time).
 int crawl_main(int argc, char *argv[]);
 
 static std::string resourceRoot;
+
+#ifdef REVIVAL_STAGE1_TRACE
+static std::mutex revivalTraceMutex;
+extern "C" void RevivalStage1Trace(const char *marker)
+{
+    std::lock_guard<std::mutex> lock(revivalTraceMutex);
+    @autoreleasepool {
+        NSString *docs = [NSSearchPathForDirectoriesInDomains(
+            NSDocumentDirectory, NSUserDomainMask, YES) firstObject];
+        NSString *path = [docs stringByAppendingPathComponent:
+            @"dcss-stage1-trace.log"];
+        FILE *file = fopen([path fileSystemRepresentation], "a");
+        if (!file)
+            return;
+        struct timespec now{};
+        clock_gettime(CLOCK_REALTIME, &now);
+        fprintf(file, "%lld.%03ld %s\n", (long long)now.tv_sec,
+                now.tv_nsec / 1000000, marker ? marker : "(null)");
+        fflush(file);
+        fsync(fileno(file));
+        fclose(file);
+    }
+}
+#endif
 
 // Used by files.cc only on this port. The path stays alive through crawl_main.
 const char *RevivalResourceRoot()
@@ -40,6 +69,9 @@ const char *RevivalResourceRoot()
 
 extern "C" int SDL_main(int argc, char *argv[])
 {
+#ifdef REVIVAL_STAGE1_TRACE
+    RevivalStage1Trace("build=8 revision=" REVIVAL_STAGE1_TRACE_REV " process-main SDL_main entry");
+#endif
     @autoreleasepool {
         NSString *docs = [NSSearchPathForDirectoriesInDomains(
             NSDocumentDirectory, NSUserDomainMask, YES) firstObject];
@@ -52,6 +84,9 @@ extern "C" int SDL_main(int argc, char *argv[])
         if (!player || RevivalPreparePlayerDirectory(bundle,
                 [docs fileSystemRepresentation], error, sizeof(error)) != 0)
         {
+#ifdef REVIVAL_STAGE1_TRACE
+            RevivalStage1Trace("startup early-exit player-directory preparation failed");
+#endif
             fprintf(stderr, "Cannot prepare game storage: %s\n", error);
             SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "Unable to start",
                 "Game data or storage is unavailable. Your existing saves were "
@@ -59,6 +94,9 @@ extern "C" int SDL_main(int argc, char *argv[])
             return 1;
         }
         resourceRoot = bundle;
+#ifdef REVIVAL_STAGE1_TRACE
+        RevivalStage1Trace("startup storage preparation complete");
+#endif
         int width = 0, height = 0;
         RevivalConfigurePanels();
 
@@ -82,6 +120,9 @@ extern "C" int SDL_main(int argc, char *argv[])
                             : "LandscapeLeft LandscapeRight");
         if (SDL_InitSubSystem(SDL_INIT_VIDEO) != 0)
         {
+#ifdef REVIVAL_STAGE1_TRACE
+            RevivalStage1Trace("startup early-exit SDL video init failed");
+#endif
             fprintf(stderr, "SDL video startup failed: %s\n", SDL_GetError());
             SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "Unable to start",
                 "The game display could not start. Reopen the app.", nullptr);
@@ -93,6 +134,9 @@ extern "C" int SDL_main(int argc, char *argv[])
             || SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK,
                                    SDL_GL_CONTEXT_PROFILE_ES) != 0)
         {
+#ifdef REVIVAL_STAGE1_TRACE
+            RevivalStage1Trace("startup early-exit GL context attributes failed");
+#endif
             fprintf(stderr, "SDL GL setup failed: %s\n", SDL_GetError());
             SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "Unable to start",
                 "The game display could not be configured. Reopen the app.", nullptr);
@@ -154,6 +198,10 @@ extern "C" int SDL_main(int argc, char *argv[])
         // themselves once the game's window exists.
         RevivalInstallControlsAsync(dest);
 
-        return crawl_main(static_cast<int>(args.size()) - 1, args.data());
+        int result = crawl_main(static_cast<int>(args.size()) - 1, args.data());
+#ifdef REVIVAL_STAGE1_TRACE
+        RevivalStage1Trace("startup early-exit crawl_main returned");
+#endif
+        return result;
     }
 }

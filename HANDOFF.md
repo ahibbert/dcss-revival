@@ -299,3 +299,13 @@ For a positive source comparison, exact build 5 source `125793b8f8` was independ
 **Bisection result: not narrowed.** Since exact build 5 is also black in this simulator, this run has no simulator-known-good baseline and cannot identify the first failing revision in 5→7. The black surface may be simulator/runtime-specific or reflect a defect already present by build 5; these captures do not decide between those cases. The physical build-5 presentation report does not turn this simulator comparison into a positive control. Full metadata and screenshot hashes are in [simulator-comparison.json](ios/evidence/stage1-black-20261226/simulator-comparison.json).
 
 No physical device, player app/container, or real save was accessed. No build 8 was created and Stage 2 did not start. The remaining discriminating action is an interactive presentation comparison on the paired iPad when Aydin can unlock it, with source/runtime logging around SDL window-controller appearance transitions, drawable creation, first draw and present; this simulator pass does not authorize a source fix or build 8.
+
+## Build 8 · Stage 1 device tracing · 26 Dec 2026
+
+Aydin directed at 13:14 AEDT to send a TestFlight build for his own iPhone and iPad test. This direction overrides the Stage 1 rule requiring cause reproduction before build 8. Build 8 carries tracing so Aydin's device test replaces the blocked devicectl presentation test. Stage 2 remains gated and is not part of this chunk.
+
+Delta check: HEAD `41b3aad74a` versus build 7 source `60f1682854` changes only `HANDOFF.md` and `ios/evidence`; no source/presentation-path changes. The build-8 chunk adds tracing-only source changes and `CFBundleVersion` 8; marketing version stays 0.35.0. `STAGE1_TRACE=1` enables tracing in `ios/build-game-ios.sh`, and the current source short hash is compiled into the first log line.
+
+Trace path: `Documents/dcss-stage1-trace.log` inside the app container. Muse will retrieve only this named file after Aydin's test via `devicectl device copy app-data` for `com.pebblerocket.dcssrevival` on the next device contact. Markers cover build/revision and SDL main entry; startup storage and early exits; SDL window creation, drawable dimensions and GL context result; first `DungeonCellBuffer` draw; first `SDL_GL_SwapWindow` and its return (void API, no result code); and SDL shown, hidden and exposed events. These events do not expose UIKit view-controller begin/end callbacks; additional SDL UIKit bridge plumbing was not added.
+
+**ASC outcome: PENDING SHIP.**
