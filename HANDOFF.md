@@ -567,3 +567,11 @@ ASC upload delivery/build id `b95d4f55-7bff-4100-9872-014c34bbf4d5` is `VALID` a
 **Staged build:** unsigned app at `../dist/StoneSoupRevival.app`, bundle `com.pebblerocket.dcssrevival`, version `0.35.0` / build `16`. Stage-1 tracing is enabled; executable strings include `build=16 revision=78727a8272`, `swipe frame guard=`, `swipe resetTracking reason=`, `swipe touchesMoved receipt`, and consume slot/eligible/`can_emit` fields. Executable SHA-256: `e7712027df9d6bfb4ebae8a7edbda4ddd785854f6c252469287564722d664f57`. This is a host-staged unsigned app only; no package or upload was made.
 
 **Whose move:** coordinator ships build 16; Aydin's device test follows (swipe moves, tap waits, hold describes). The build-16 trace should distinguish the frame guard from the remaining visibility/revision/consume suspects.
+
+## Build 16 ship record · 26 Dec 2026
+
+Packaged from the staged `dist/StoneSoupRevival.app` (build identity `78727a8272`) via the tf-swarm GUI packager route: package audit `AUDIT: ALL PASS`, IPA `DCSS-Revival-0.35.0-build16.ipa`. Apple upload succeeded; ASC build / delivery id `8945f67a-5096-425e-b645-79ee865808c8` is `VALID` and `IN_BETA_TESTING`; `usesNonExemptEncryption=false` set via the API. An independent API read confirms build 16 in the private internal Household group `020f9b5f-c40f-4a19-b725-6acd6dfac967` (group builds now 8-16). No external/public group or App Store submission was used.
+
+**Aydin's device test:** install build 16, then in SWIPE mode: a swipe should move; a short tap should wait one turn; a press-and-hold on a tile should describe it. Force-quit afterwards so the build-16 trace is complete - its frame-guard, reset-reason and RVMV-consume markers will convict or clear each remaining suspect from the diagnosis above.
+
+**Whose move:** Aydin - the device test above. Build 17 (items 5-7: Character button, pinch zoom, Auto-explore button) follows in the same queue.
