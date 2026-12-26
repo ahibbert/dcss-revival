@@ -1403,6 +1403,131 @@ static string _desc_attack_delay(const item_def &item)
     return make_stringf("\n    Current attack delay: %.1f.", cur_delay / 10);
 }
 
+#if defined(USE_TILE_LOCAL) && defined(REVIVAL_IOS)
+// Keep the long description's data intact while making the item popup easier
+// to scan. The game builds a single formatted string, so these are render-only
+// line-class adjustments rather than semantic description changes.
+static string _format_item_popup_description(string desc)
+{
+    vector<string> lines;
+    vector<string> technical;
+    vector<string> output;
+    string line;
+    istringstream input(desc);
+    while (getline(input, line))
+    {
+        if (line.compare(0, 22, "Stash search prefixes:") == 0
+            || line.compare(0, 22, "Menu/colouring prefixes:") == 0)
+            technical.push_back(line);
+        else
+            lines.push_back(line);
+    }
+
+    bool in_stats = false;
+    for (size_t i = 0; i < lines.size(); ++i)
+    {
+        const bool stat = lines[i].find("Damage rating:") != string::npos
+            || lines[i].find("Current attack delay:") != string::npos
+            || lines[i].find("Base attack delay:") != string::npos
+            || lines[i].find("Base damage:") != string::npos
+            || lines[i].find("Base armour rating:") != string::npos
+            || lines[i].find("Base shield rating:") != string::npos;
+        if (stat && !in_stats && !output.empty() && !output.back().empty())
+            output.push_back("");
+        if (!stat && in_stats && !lines[i].empty())
+            output.push_back("");
+        output.push_back(lines[i]);
+        in_stats = stat;
+    }
+
+    string formatted;
+    for (const string &entry : output)
+    {
+        if (!formatted.empty())
+            formatted += "\n";
+        formatted += entry;
+    }
+    if (!technical.empty())
+    {
+        formatted += "\n\n<darkgrey>";
+        for (size_t i = 0; i < technical.size(); ++i)
+        {
+            if (i)
+                formatted += "\n";
+            formatted += technical[i];
+        }
+        formatted += "</darkgrey>";
+    }
+    return formatted;
+}
+
+static void _append_item_popup_equipment_comparison(string &desc,
+                                                     const item_def &item)
+{
+    if (item.base_type == OBJ_WEAPONS && !item_is_equipped(item))
+    {
+        const item_def *equipped = you.weapon();
+        if (!equipped || !equipped->defined() || equipped == &item)
+            return;
+
+        // Reuse the popup's own calculations so skill, form, and brand
+        // handling match the viewed weapon exactly.
+        const string equipped_delay = _desc_attack_delay(*equipped);
+        const size_t delay_value = equipped_delay.find(':');
+        const size_t delay_end = equipped_delay.rfind('.');
+        const string delay = delay_value == string::npos
+            ? string() : equipped_delay.substr(delay_value + 1,
+                delay_end == string::npos ? string::npos
+                    : delay_end - delay_value - 1);
+        const string damage = damage_rating(equipped);
+
+        size_t pos = desc.find("Current attack delay:");
+        if (pos != string::npos && !delay.empty())
+        {
+            size_t end = desc.find('\n', pos);
+            if (end == string::npos)
+                end = desc.size();
+            if (end > pos && desc[end - 1] == '.')
+                --end;
+            desc.insert(end, " [equipped:" + delay + "]");
+        }
+        pos = desc.find("Damage rating:");
+        if (pos != string::npos)
+        {
+            string figure = damage;
+            while (!figure.empty() && figure.back() == '.')
+                figure.pop_back();
+            size_t end = desc.find('\n', pos);
+            if (end == string::npos)
+                end = desc.size();
+            if (end > pos && desc[end - 1] == '.')
+                --end;
+            desc.insert(end, " [equipped: " + figure + "]");
+        }
+    }
+    else if (item.base_type == OBJ_ARMOUR)
+    {
+        const equipment_slot slot = get_armour_slot(item);
+        const item_def *equipped = you.equipment.get_first_slot_item(slot);
+        if (!equipped || !equipped->defined() || equipped == &item)
+            return;
+
+        const bool shield = is_shield(item);
+        const string label = shield ? "Base shield rating: "
+                                    : "Base armour rating: ";
+        const size_t pos = desc.find(label);
+        if (pos == string::npos)
+            return;
+        const size_t value = pos + label.size();
+        size_t end = value;
+        while (end < desc.size() && isdigit(static_cast<unsigned char>(desc[end])))
+            ++end;
+        if (end > value)
+            desc.insert(end, " [worn: " + to_string(property(*equipped, PARM_AC)) + "]");
+    }
+}
+#endif
+
 static string _describe_missile_dmg_brand(const item_def &item)
 {
     switch (item.brand)
@@ -4579,6 +4704,11 @@ command_type describe_item_popup(const item_def &item,
     if (fixup_desc)
         fixup_desc(desc);
 
+#if defined(USE_TILE_LOCAL) && defined(REVIVAL_IOS)
+    _append_item_popup_equipment_comparison(desc, item);
+    desc = _format_item_popup_description(std::move(desc));
+#endif
+
     formatted_string fs_desc = formatted_string::parse_string(desc);
 
     spellset spells = item_spellset(item);
@@ -4733,6 +4863,16 @@ command_type describe_item_popup(const item_def &item,
         scroller->set_scroll(scroller->get_scroll()
             + max(44, scroller->get_region().height - 44));
     }));
+    if (find(actions.begin(), actions.end(), CMD_PICKUP) != actions.end())
+    {
+        touch_controls->add_child(add_touch_target("Pick up", [&]() {
+            if (find(actions.begin(), actions.end(), CMD_PICKUP) != actions.end())
+            {
+                action = CMD_PICKUP;
+                done = true;
+            }
+        }));
+    }
     if ((is_equippable_item(item) || is_usable_talisman(item))
         && item.is_identified())
     {

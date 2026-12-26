@@ -20,6 +20,20 @@ assert "text->set_wrap_text(true);" in describe[describe.index("command_type des
 assert "auto scroller = make_shared<Scroller>();" in describe[describe.index("command_type describe_item_popup") :]
 assert 'add_touch_target("Scroll up"' in describe and 'add_touch_target("Scroll down"' in describe
 assert '"Wield"' in describe and '"Wear armour"' in describe
+popup = describe[describe.index("command_type describe_item_popup") :]
+assert 'add_touch_target("Pick up"' in popup
+assert 'find(actions.begin(), actions.end(), CMD_PICKUP) != actions.end()' in popup
+assert 'action = CMD_PICKUP;' in popup
+assert 'desc = _format_item_popup_description(std::move(desc));' in popup
+assert 'Stash search prefixes:' in describe and 'Menu/colouring prefixes:' in describe
+assert 'formatted += "\\n\\n<darkgrey>";' in describe
+assert 'lines[i].find("Damage rating:")' in describe
+assert 'lines[i].find("Current attack delay:")' in describe
+assert 'const string equipped_delay = _desc_attack_delay(*equipped);' in describe
+assert 'const string damage = damage_rating(equipped);' in describe
+assert 'desc.insert(end, " [equipped:" + delay + "]");' in describe
+assert 'you.equipment.get_first_slot_item(slot)' in describe
+assert 'property(*equipped, PARM_AC)' in describe
 assert "m_revival_layout_bag_open = !m_map_mode_enabled && revival_panels_bag_open();" in tiles
 assert "m_revival_bag_layout = revival_bag_layout::plan_bag_layout(" in tiles
 
@@ -49,3 +63,6 @@ with tempfile.TemporaryDirectory(prefix="dcss-portrait-menus-") as directory:
     subprocess.run([str(exe)],check=True,timeout=10)
 print("PASS: 440pt portrait bag sheet fits safe width and cluster-bounded height")
 print("PASS: spell/ability rows wrap; item description wraps, scrolls and has touch actions")
+print("PASS: ground pickup is present in the fixed popup action cluster")
+print("PASS: popup formatting separates stat lines and de-emphasises search metadata")
+print("PASS: like-for-like weapon and worn-armour comparisons are conditional")
