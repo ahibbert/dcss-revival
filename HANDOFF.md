@@ -541,3 +541,13 @@ Aydin's live-play requests (26 Dec 2026):
 ASC upload delivery/build id `b95d4f55-7bff-4100-9872-014c34bbf4d5` is `VALID` and `IN_BETA_TESTING`; `usesNonExemptEncryption=false`. A fresh beta-group read confirms it is attached to the private internal Household group `020f9b5f-c40f-4a19-b725-6acd6dfac967` (`hasAccessToAllBuilds=false`). No external/public group or App Store submission was used.
 
 **Aydin's check:** install build 15, open the description for a ground item, and confirm (1) `Pick up` is in the bottom fixed cluster without scrolling, (2) the description has readable separated sections with the technical prefix lines de-emphasised below the quote, and (3) equipped weapon/armour figures appear in brackets when a comparable equipped item exists.
+
+## Build 15 gesture verification and build 16 scope · 26 Dec 2026
+
+**Aydin's verdict (20:47, verbatim):** “Tap to wait works but swipe still doesn't work and hold to describe doesn't work plus bottom menu changes haven't gone through?” Aydin confirmed at 20:49 that he is on **build 15**.
+
+**Build identity resolution:** build 15 contains the three item-description popup changes (fixed bottom `Pick up`, popup formatting, equipped comparison). Aydin's tap=wait ruling (20:35) and hold=describe ruling (20:37) postdate build 15's scope, so neither behavior is in build 15; build 16 was held pending the phone trace. The tap-to-wait he observed is incidental: build 15 forwards a native left-click (`RevivalPushTap`), and a click on/near the player's own tile invokes the game's click-on-self wait behavior. That is not the requested tap=wait implementation. The bottom-bar changes (items 5–7) are not in any shipped build; this observation is correct. Build 15 also carries build 14's swipe readiness fix, now confirmed broken on device a second time.
+
+**Trace availability:** repeated iPhone `devicectl` pulls from 20:40–20:55 AEDT failed with CoreDevice 1011 (device unavailable). The iPad carries build 11 only and cannot evidence this behavior. The build-16 diagnosis therefore proceeds from source evidence; build 16 will carry bounded instrumentation so its trace can identify or clear the remaining swipe suspects on Aydin's next play.
+
+**Whose move:** coordinator implements and stages build 16; Aydin's device play follows. No phone trace from build 15 was available for this record.
