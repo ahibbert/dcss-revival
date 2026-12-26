@@ -519,3 +519,25 @@ Aydin's device reports (verbatim, 26 Dec 2026):
 **Build 14 shipment:** built with `STAGE1_TRACE=1` from source revision `ab619344da`, bundle `com.pebblerocket.dcssrevival`, version `0.35.0` / build 14. The signed executable SHA-256 is `a7ff805243bb0401be59cd8fde99d3d6b9094bbfc367862f5b6f6eff66380ad9`; IPA SHA-256 is `8afb6aece3a76a3ec90ef34e65bac93ac35b59df0db127148ba061aee58dd9aa`. `codesign --verify --deep --strict` and package audit passed. Packaged executable strings contain `swipe began snapshot=`, `swipe push attempt token=`, `swipe eligibility ready=`, `swipe consume token=`, and `build=14 revision=ab619344da`. ASC build / delivery id `09966a73-2e19-42f4-9088-c2a12ba2f85d` is `VALID` and `IN_BETA_TESTING`, attached only to private internal Household. No external group or App Store submission was used.
 
 **Aydin's move:** check SWIPE mode in-game on the phone: a quick tap should still target/tap-to-move; a swipe should take steps in its direction at the established 30pt cadence, with no extra step on lift. PAD and TAP behavior are unchanged.
+
+## Build 15 — item-description popup improvements · 26 Dec 2026
+
+Aydin's live-play requests (26 Dec 2026):
+
+1. **20:09 AEDT:** “Can we move pick up into the bottom bit so you don't have to scroll to find it”
+2. **20:10 AEDT:** “Can we also format the info to make it easier to read.”
+3. **20:15 AEDT:** “Can we add in how to compares to the currently equipped in brackets or something as well?”
+
+**Item 2 — fixed Pick up action:** the iOS item-description popup now adds `Pick up` to its fixed bottom touch-action row whenever `CMD_PICKUP` is in the popup's allowed actions. Its callback returns the same `CMD_PICKUP` as the existing inline link; the inline link remains. The gate is the same actions list, which offers pickup for a non-stationary item on the player's current square, so off-square/remote items and stationary items do not gain a button. The button stays available without scrolling the long description.
+
+**Item 3 — readability:** the popup presentation layer inserts whitespace around the key stat block, keeps the flavour quote in its existing separated dark-grey treatment, and moves stash-search and menu/colouring prefix metadata below the quote in dark grey. The popup receives a single preformatted description string and uses monospaced text; this pass does not change game data or rewrite description prose, and cannot apply independent font sizing or rich layout to each source paragraph. The achievable presentation changes are spacing and line-class colour/emphasis.
+
+**Item 4 — equipped comparison:** weapon comparison figures are appended in brackets beside the popup's existing `Current attack delay` and `Damage rating` lines. The equipped weapon's values are generated with the same `_desc_attack_delay` and `damage_rating` routines as the viewed weapon, preserving skill/form/brand handling. Armour and shield base-rating lines include the corresponding worn slot item's `PARM_AC` figure, using the same property lookup as the viewed item's base-rating line. Comparisons appear only where a distinct equipped/worn item and corresponding displayed figure exist. Armour comparison is the displayed raw base armour/shield rating; it does not attempt a separate full-player-stat delta for the worn item.
+
+**Verification:** `ios/tests/portrait-inventory-spells-descriptions.py` covers the fixed pickup cluster membership and `CMD_PICKUP` callback, stat/metadata formatting decisions, and conditional like-for-like comparison paths. Full host suite: **56 scripts, 56 passed, 0 failed**, with `TMPDIR` on the Mac-Development volume. `ios/build-game-ios.sh` completed from the committed source with `STAGE1_TRACE=1`; its executable contains the trace log path, swipe markers, and `build=15 revision=add3d546d1`.
+
+**Build 15:** bundle `com.pebblerocket.dcssrevival`, version `0.35.0` / build `15`; source identity `add3d546d1`. The signed IPA passed `codesign --verify --deep --strict` and the packager audit (`AUDIT: ALL PASS`). Extracted executable SHA-256: `bb56f7417dd5ad60e896007d18875c7e6fdadf16495d6919d1f7bd655b187bc4`. IPA SHA-256: `7350df333e78c4e67139ef8590dbac58b22fba207a349c1083695e030952ae7a`.
+
+ASC upload delivery/build id `b95d4f55-7bff-4100-9872-014c34bbf4d5` is `VALID` and `IN_BETA_TESTING`; `usesNonExemptEncryption=false`. A fresh beta-group read confirms it is attached to the private internal Household group `020f9b5f-c40f-4a19-b725-6acd6dfac967` (`hasAccessToAllBuilds=false`). No external/public group or App Store submission was used.
+
+**Aydin's check:** install build 15, open the description for a ground item, and confirm (1) `Pick up` is in the bottom fixed cluster without scrolling, (2) the description has readable separated sections with the technical prefix lines de-emphasised below the quote, and (3) equipped weapon/armour figures appear in brackets when a comparable equipped item exists.
