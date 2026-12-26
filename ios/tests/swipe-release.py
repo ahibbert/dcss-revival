@@ -12,14 +12,24 @@ build_script = (root / "ios/build-game-ios.sh").read_text()
 
 # Keep this regression tied to the production eligibility gates and the real
 # command-read scope instead of replacing them with a looser source contract.
-eligible = tiles[tiles.index("const bool native_eligible ="):tiles.index(
-    "revival_movement::context().ready(native_eligible)")]
+eligible_start = tiles.index("const bool native_eligible =")
+eligible = tiles[eligible_start:tiles.index("#ifdef REVIVAL_STAGE1_TRACE", eligible_start)]
 for gate in ("context().slot", "MOUSE_MODE_COMMAND", "!ui::has_layout()",
              "m_active_layer == LAYER_NORMAL", "!m_map_mode_enabled",
              "crawl_state.game_started", "crawl_state.need_save",
              "!crawl_state.saving_game", "!crawl_state.seen_hups",
-             "!crawl_state.title_screen"):
+             ):
     assert gate in eligible, f"production swipe eligibility lost gate: {gate}"
+assert "crawl_state.title_screen" not in eligible
+consume_start = tiles.index("const bool eligible_now =")
+consume_end = tiles.index("const bool can_emit", consume_start)
+consume_eligible = tiles[consume_start:consume_end]
+for gate in ("context().slot", "MOUSE_MODE_COMMAND", "!ui::has_layout()",
+             "m_active_layer == LAYER_NORMAL", "!m_map_mode_enabled",
+             "crawl_state.game_started", "crawl_state.need_save",
+             "!crawl_state.saving_game", "!crawl_state.seen_hups"):
+    assert gate in consume_eligible, f"movement consume lost gate: {gate}"
+assert "crawl_state.title_screen" not in consume_eligible
 assert "physical_read native_read(native_command && first_physical)" in macro
 assert "_getch_mul(true)" in macro
 assert "$DEFINES $INCLUDES -c \"$IOSDIR/ios_controls.mm\"" in build_script
@@ -54,6 +64,7 @@ program = r'''
 #import <Foundation/Foundation.h>
 #import <CoreGraphics/CoreGraphics.h>
 #include <cmath>
+#include <algorithm>
 #include <cstdio>
 #include <vector>
 #include "RevivalMovement.h"
@@ -123,14 +134,29 @@ int main() {
             event.timestamp = 0;
             [view touchesBegan:set withEvent:event];
         };
+        CGPoint point = CGPointMake(100,100);
+        auto beginAt = [&](CGPoint p, bool ready) {
+            directions.clear(); taps = waits = describes = dismissals = 0;
+            panel = NO; gameInProgress = true; context.interrupt();
+            context.ready(ready); point = p; touch.point = p; event.timestamp = 0;
+            [view touchesBegan:set withEvent:event];
+        };
         auto move = [&](int dx, int dy) {
             touch.point = CGPointMake(100+dx,100+dy);
             event.timestamp += 0.02;
             [view touchesMoved:set withEvent:event];
         };
+        auto moveTo = [&](CGPoint p) {
+            point = p; touch.point = p; event.timestamp += 0.02;
+            [view touchesMoved:set withEvent:event];
+        };
         auto end = [&](int dx, int dy, double time = 0.15) {
             touch.point = CGPointMake(100+dx,100+dy);
             event.timestamp = time;
+            [view touchesEnded:set withEvent:event];
+        };
+        auto endAt = [&](CGPoint p) {
+            point = p; touch.point = p; event.timestamp += 0.02;
             [view touchesEnded:set withEvent:event];
         };
         auto expect = [&](const char *label, std::vector<int> want, int waitCount=0,
@@ -196,6 +222,35 @@ int main() {
         expect("tap outside published dungeon forwards click",{},0,0,0,1);
         view.frame=CGRectMake(0,0,440,956);
         eligibleBegin(); end(1,1,0.4); expect("middle-duration press has no action",{});
+        // Replay Aydin's build-19 swipe verbatim. The engine state recorded
+        // by the trace is live game + title_screen=true, with every other
+        // eligibility signal passing. After the production veto is removed,
+        // readiness is true and the recorded northward samples emit KP_8.
+        const CGPoint trace[] = {
+            {283.3,723.3}, {287.0,716.0}, {287.0,708.3}, {287.0,697.7},
+            {287.0,682.7}, {287.0,666.0}, {287.0,650.7}, {288.7,638.0},
+            {290.0,628.0}, {292.7,619.3}, {297.7,606.0}, {311.3,583.3},
+            {313.0,581.3}
+        };
+        const bool titleScreen = true, slot = true, commandMode = true;
+        const bool hasLayout = false, normalLayer = true, mapMode = false;
+        const bool gameStarted = true, needSave = true, saving = false, hups = false;
+        const bool recordedEligibility = slot && commandMode && !hasLayout
+            && normalLayer && !mapMode && gameStarted && needSave && !saving && !hups;
+        beginAt(trace[0], recordedEligibility);
+        for (size_t i = 1; i < sizeof(trace)/sizeof(trace[0]) - 1; ++i)
+            moveTo(trace[i]);
+        endAt(trace[sizeof(trace)/sizeof(trace[0]) - 1]);
+        ++cases;
+        if (directions.empty() || waits || describes || taps
+            || !std::all_of(directions.begin(), directions.end(), [](int d) { return d == 8 || d == 9; })) {
+            fprintf(stderr,"FAIL trace replay emits northward movement (steps=%zu)\n",directions.size());
+            ++errors;
+        }
+        // The same gates still reject the title/menu when there is no game.
+        beginAt(CGPointMake(140,240), false);
+        moveTo(CGPointMake(140,200)); endAt(CGPointMake(140,200));
+        expect("trace eligibility keeps startup menu gated",{});
         if (errors) { fprintf(stderr, "%d failures across %d cases\n", errors, cases); return 1; }
         printf("PASS %d Swipe cases including eight directions, flicks, taps and interruptions\n", cases);
     }

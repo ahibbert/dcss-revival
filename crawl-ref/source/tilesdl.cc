@@ -886,7 +886,7 @@ int TilesFramework::getch_ck()
             && !ui::has_layout() && m_active_layer == LAYER_NORMAL
             && !m_map_mode_enabled && crawl_state.game_started
             && crawl_state.need_save && !crawl_state.saving_game
-            && !crawl_state.seen_hups && !crawl_state.title_screen;
+            && !crawl_state.seen_hups;
 #ifdef REVIVAL_STAGE1_TRACE
         static bool traceEligibilityInitialized = false;
         static bool traceLastEligibility = false;
@@ -941,7 +941,7 @@ int TilesFramework::getch_ck()
                     && !ui::has_layout() && m_active_layer == LAYER_NORMAL
                     && !m_map_mode_enabled && crawl_state.game_started
                     && crawl_state.need_save && !crawl_state.saving_game
-                    && !crawl_state.seen_hups && !crawl_state.title_screen;
+                    && !crawl_state.seen_hups;
                 const bool can_emit = revival_movement::context().can_emit(token);
                 const bool accepted = direction >= 1 && direction <= 9
                     && revival_movement::context().consume(token, eligible_now, repeat);
