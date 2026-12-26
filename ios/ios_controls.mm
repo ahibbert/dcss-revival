@@ -735,13 +735,15 @@ static NSInteger RevivalReadMovementMode(NSUserDefaults *defaults)
     }
     const BOOL modeVisible = self.mode == 2 && !_bagOpen && _settingsCard.hidden;
 #ifdef REVIVAL_STAGE1_TRACE
+    static unsigned int tracedLayouts = 0;
     const BOOL traceChanged = !self.hasSwipeTraceState
         || self.lastSwipeGuardMask != failed
         || !CGRectEqualToRect(self.lastTracedSwipeFrame, dungeon)
         || self.lastTracedSwipeHidden != _swipe.hidden
         || self.lastTracedSwipeMode != self.mode;
-    if (traceChanged)
+    if (traceChanged && tracedLayouts < 100)
     {
+        ++tracedLayouts;
         char line[360];
         snprintf(line, sizeof(line),
             "swipe frame guard=%s failed=0x%x panel=%dx%d right=%d stats=%d,%d expanded=%d/%d bag=%d/%d win=%.0fx%.0f frame=%.0f,%.0f,%.0f,%.0f hidden=%d mode=%ld visible=%d",
