@@ -4,6 +4,7 @@
 **/
 
 #include "AppHdr.h"
+#include "../../ios/ios_stage1_trace.h"
 #ifdef REVIVAL_IOS
 #include "RevivalMore.h"
 #endif
@@ -2705,7 +2706,17 @@ void UIRoot::render()
 #endif
 
     if (!needs_paint || in_headless_mode())
+    {
+#ifdef REVIVAL_STAGE1_TRACE
+        static unsigned int skipped = 0;
+        if (!needs_paint && skipped < 30)
+        {
+            ++skipped;
+            REVIVAL_STAGE1_MARK("ui render skipped needs_paint=0");
+        }
+#endif
         return;
+    }
 
 #ifdef USE_TILE_LOCAL
     glmanager->reset_view_for_redraw();
@@ -2763,6 +2774,15 @@ void UIRoot::swap_buffers()
         wm->swap_buffers();
 #else
     update_screen();
+#endif
+
+#ifdef REVIVAL_STAGE1_TRACE
+    static unsigned int painted = 0;
+    if (painted < 30)
+    {
+        ++painted;
+        REVIVAL_STAGE1_MARK("ui render painted");
+    }
 #endif
 }
 
@@ -3330,6 +3350,12 @@ void render()
 
 void pump_events(int wait_event_timeout)
 {
+    static bool traced_pump = false;
+    if (!traced_pump)
+    {
+        traced_pump = true;
+        REVIVAL_STAGE1_MARK("pump_events first entry");
+    }
     int macro_key = macro_buf_get();
 
 #ifdef USE_TILE_LOCAL
@@ -3505,11 +3531,13 @@ void pump_events(int wait_event_timeout)
 void run_layout(shared_ptr<Widget> root, const bool& done,
         shared_ptr<Widget> initial_focus)
 {
+    REVIVAL_STAGE1_MARK("run_layout entry");
     push_layout(root);
     set_focused_widget(initial_focus.get());
     while (!done && !crawl_state.seen_hups)
         pump_events();
     pop_layout();
+    REVIVAL_STAGE1_MARK("run_layout exit");
 }
 
 bool has_layout()

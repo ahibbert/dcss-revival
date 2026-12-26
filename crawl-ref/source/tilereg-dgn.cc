@@ -3,6 +3,7 @@
 #ifdef USE_TILE_LOCAL
 
 #include "tilereg-dgn.h"
+#include "../../ios/ios_stage1_trace.h"
 
 #include <algorithm> // any_of
 
@@ -233,6 +234,12 @@ void DungeonRegion::pack_buffers()
 // #define DEBUG_TILES_REDRAW
 void DungeonRegion::render()
 {
+    static bool traced_dungeon_render = false;
+    if (!traced_dungeon_render)
+    {
+        traced_dungeon_render = true;
+        REVIVAL_STAGE1_MARK("dungeon region render entry");
+    }
 #ifdef DEBUG_TILES_REDRAW
     cprintf("rendering DungeonRegion\n");
 #endif

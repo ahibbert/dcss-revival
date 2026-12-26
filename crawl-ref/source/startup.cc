@@ -4,6 +4,7 @@
 **/
 
 #include "AppHdr.h"
+#include "../../ios/ios_stage1_trace.h"
 
 #include "startup.h"
 
@@ -82,6 +83,7 @@ static void _loading_message(string m)
 // Initialise a whole lot of stuff...
 static void _initialize()
 {
+    REVIVAL_STAGE1_MARK("startup _initialize entry");
     Options.fixup_options();
 
     you.symbol = MONS_PLAYER;
@@ -127,6 +129,7 @@ static void _initialize()
 
     // Set up the Lua interpreter for the dungeon builder.
     init_dungeon_lua();
+    REVIVAL_STAGE1_MARK("startup init_dungeon_lua complete");
 
 #ifdef USE_TILE_LOCAL
     // Draw the splash screen before the database gets initialised as that
@@ -138,6 +141,7 @@ static void _initialize()
     // Initialise internal databases.
     _loading_message("Loading databases...");
     databaseSystemInit();
+    REVIVAL_STAGE1_MARK("startup databaseSystemInit complete");
 
     _loading_message("Loading spells and features...");
     init_feat_desc_cache();
@@ -149,6 +153,7 @@ static void _initialize()
     // Read special levels and vaults.
     _loading_message("Loading maps...");
     read_maps();
+    REVIVAL_STAGE1_MARK("startup read_maps complete");
     run_map_global_preludes();
 
     if (crawl_state.build_db)
@@ -1014,6 +1019,7 @@ void UIStartupMenu::menu_item_activated(int id)
 static void _show_startup_menu(newgame_def& ng_choice,
                                const newgame_def& defaults)
 {
+    REVIVAL_STAGE1_MARK("startup _show_startup_menu entry");
     unwind_bool no_more(crawl_state.show_more_prompt, false);
 
 #ifdef USE_TILE_WEB
@@ -1024,6 +1030,7 @@ static void _show_startup_menu(newgame_def& ng_choice,
     auto popup = make_shared<ui::Popup>(startup_ui);
 
     ui::run_layout(std::move(popup), startup_ui->done);
+    REVIVAL_STAGE1_MARK("startup ui::run_layout returned");
 
     if (startup_ui->end_game || crawl_state.seen_hups)
     {

@@ -1,4 +1,5 @@
 #include "AppHdr.h"
+#include "../../ios/ios_stage1_trace.h"
 
 #ifdef USE_TILE_LOCAL
 
@@ -8,6 +9,7 @@
 #include "random.h"
 #include "state.h"
 #include "ui.h"
+#include <cstdio>
 
 using namespace ui;
 
@@ -63,6 +65,7 @@ static const string _get_title_image()
 
 void loading_screen_open()
 {
+    REVIVAL_STAGE1_MARK("loading_screen_open entry");
     if (!crawl_state.title_screen || in_headless_mode())
         return;
     auto splash = make_shared<UIShrinkableImage>(_get_title_image());
@@ -76,15 +79,24 @@ void loading_screen_open()
     vbox->min_size().width = font->string_width(load_complete_msg.c_str());
     popup = make_shared<ui::Popup>(std::move(vbox));
     ui::push_layout(popup);
+    REVIVAL_STAGE1_MARK("loading_screen_open exit after push_layout");
 }
 
 void loading_screen_close()
 {
+    char initialDone[96];
+    snprintf(initialDone, sizeof(initialDone), "loading_screen_close entry done=%d skip_title=%d",
+             (Options.tile_skip_title || crawl_state.test || crawl_state.script) ? 1 : 0,
+             Options.tile_skip_title ? 1 : 0);
+    REVIVAL_STAGE1_MARK(initialDone);
     if (!crawl_state.title_screen || in_headless_mode())
         return;
     bool done = Options.tile_skip_title
         || crawl_state.test || crawl_state.script;
-    popup->on_keydown_event([&](const KeyEvent&) { return done = true; });
+    popup->on_keydown_event([&](const KeyEvent&) {
+        REVIVAL_STAGE1_MARK("loading screen released by keydown");
+        return done = true;
+    });
     if (!done)
         loading_screen_update_msg(load_complete_msg);
     while (!done && !crawl_state.seen_hups)
@@ -92,6 +104,7 @@ void loading_screen_close()
     ui::pop_layout();
     loading_text = nullptr;
     popup = nullptr;
+    REVIVAL_STAGE1_MARK("loading_screen_close exit after wait loop");
 }
 
 void loading_screen_update_msg(string message)
@@ -99,6 +112,10 @@ void loading_screen_update_msg(string message)
     if (!crawl_state.title_screen || in_headless_mode())
         return;
     loading_text->set_text(message);
+#ifdef REVIVAL_STAGE1_TRACE
+    string marker = "loading_screen_update_msg: " + message;
+    RevivalStage1Trace(marker.c_str());
+#endif
     ui::pump_events(0);
 }
 

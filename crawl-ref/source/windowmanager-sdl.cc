@@ -1010,8 +1010,81 @@ int SDLWrapper::wait_event(wm_event *event, int timeout)
         // event below.
     }
 
+    static unsigned int blocking_wait_pairs = 0;
+    const bool trace_blocking_wait = timeout == INT_MAX && blocking_wait_pairs < 20;
+    if (trace_blocking_wait)
+    {
+        ++blocking_wait_pairs;
+        REVIVAL_STAGE1_MARK("wait_event blocking wait entered");
+    }
     if (!SDL_WaitEventTimeout(&sdlevent, timeout))
+    {
+        if (trace_blocking_wait)
+            REVIVAL_STAGE1_MARK("wait_event blocking wait returned");
         return 0;
+    }
+    if (trace_blocking_wait)
+        REVIVAL_STAGE1_MARK("wait_event blocking wait returned");
+
+#ifdef REVIVAL_STAGE1_TRACE
+    static unsigned int event_lines = 0;
+    static bool event_cap_reported = false;
+    if (event_lines < 300)
+    {
+        char line[256] = {};
+        switch (sdlevent.type)
+        {
+        case SDL_WINDOWEVENT:
+            snprintf(line, sizeof(line), "event SDL_WINDOWEVENT subtype=%u data=%d,%d",
+                     sdlevent.window.event, sdlevent.window.data1, sdlevent.window.data2);
+            break;
+        case SDL_MOUSEMOTION:
+            snprintf(line, sizeof(line), "event SDL_MOUSEMOTION x=%d y=%d",
+                     sdlevent.motion.x, sdlevent.motion.y);
+            break;
+        case SDL_MOUSEBUTTONDOWN: case SDL_MOUSEBUTTONUP:
+            snprintf(line, sizeof(line), "event %s x=%d y=%d button=%u",
+                     sdlevent.type == SDL_MOUSEBUTTONDOWN ? "SDL_MOUSEBUTTONDOWN" : "SDL_MOUSEBUTTONUP",
+                     sdlevent.button.x, sdlevent.button.y, sdlevent.button.button);
+            break;
+        case SDL_FINGERDOWN: case SDL_FINGERUP: case SDL_FINGERMOTION:
+            snprintf(line, sizeof(line), "event %s x=%.4f y=%.4f",
+                     sdlevent.type == SDL_FINGERDOWN ? "SDL_FINGERDOWN" :
+                     sdlevent.type == SDL_FINGERUP ? "SDL_FINGERUP" : "SDL_FINGERMOTION",
+                     sdlevent.tfinger.x, sdlevent.tfinger.y);
+            break;
+        case SDL_KEYDOWN: case SDL_KEYUP:
+            snprintf(line, sizeof(line), "event %s keysym=%s(%d)",
+                     sdlevent.type == SDL_KEYDOWN ? "SDL_KEYDOWN" : "SDL_KEYUP",
+                     SDL_GetKeyName(sdlevent.key.keysym.sym), sdlevent.key.keysym.sym);
+            break;
+        case SDL_TEXTINPUT:
+            snprintf(line, sizeof(line), "event SDL_TEXTINPUT text=%.64s", sdlevent.text.text);
+            break;
+        case SDL_APP_WILLENTERBACKGROUND: case SDL_APP_DIDENTERBACKGROUND:
+        case SDL_APP_WILLENTERFOREGROUND: case SDL_APP_DIDENTERFOREGROUND:
+        case SDL_APP_TERMINATING: case SDL_APP_LOWMEMORY:
+            snprintf(line, sizeof(line), "event SDL_APP type=%u", sdlevent.type);
+            break;
+        case (SDL_USEREVENT):
+            snprintf(line, sizeof(line), "event SDL_USEREVENT code=%d", sdlevent.user.code);
+            break;
+        case SDL_QUIT:
+            snprintf(line, sizeof(line), "event SDL_QUIT");
+            break;
+        default:
+            snprintf(line, sizeof(line), "event type=%u", sdlevent.type);
+            break;
+        }
+        RevivalStage1Trace(line);
+        ++event_lines;
+    }
+    else if (!event_cap_reported)
+    {
+        event_cap_reported = true;
+        REVIVAL_STAGE1_MARK("event log cap reached");
+    }
+#endif
 
 #ifdef REVIVAL_IOS
     // Invalidate before translating any lifecycle/geometry event. UIKit also
@@ -1166,6 +1239,21 @@ void SDLWrapper::remove_timer(unsigned int& timer_id)
 
 void SDLWrapper::swap_buffers()
 {
+#ifdef REVIVAL_STAGE1_TRACE
+    static unsigned int swap_count = 0;
+    static bool swap_cap_reported = false;
+    if (swap_count < 30)
+    {
+        char line[48];
+        snprintf(line, sizeof(line), "swap #%u", ++swap_count);
+        REVIVAL_STAGE1_MARK(line);
+    }
+    else if (!swap_cap_reported)
+    {
+        swap_cap_reported = true;
+        REVIVAL_STAGE1_MARK("swap log cap reached");
+    }
+#endif
 #if defined(__APPLE__) && TARGET_OS_IPHONE && defined(REVIVAL_STAGE1_TRACE)
     static bool firstPresent = true;
     if (firstPresent)

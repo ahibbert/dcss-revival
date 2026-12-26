@@ -22,6 +22,7 @@
 #ifdef USE_TILE_LOCAL
 
 #include "tilesdl.h"
+#include "../../ios/ios_stage1_trace.h"
 #include "RevivalBagLayout.h"
 
 #include "ability.h"
@@ -416,6 +417,7 @@ bool TilesFramework::initialise()
     bool need_mips = (m_windowsz.y < 32 * VIEW_MIN_HEIGHT);
     if (!m_image->load_textures(need_mips))
         return false;
+    REVIVAL_STAGE1_MARK("tiles initialise: textures loaded");
 
     calculate_default_options();
 
@@ -435,6 +437,7 @@ bool TilesFramework::initialise()
 
     if (!fonts_initialized())
         return false;
+    REVIVAL_STAGE1_MARK("tiles initialise: fonts loaded");
 
     const auto font = tiles.is_using_small_layout() ? m_crt_font : m_lbl_font;
     m_init = TileRegionInit(m_image, font, Options.tile_sidebar_pixels,
@@ -480,6 +483,7 @@ bool TilesFramework::initialise()
     m_layers[LAYER_NORMAL].m_regions.push_back(m_region_tab);
 
     m_layers[LAYER_CRT].m_regions.push_back(m_region_crt);
+    REVIVAL_STAGE1_MARK("tiles initialise: regions created");
 
     cgotoxy(1, 1, GOTO_CRT);
 
@@ -488,6 +492,7 @@ bool TilesFramework::initialise()
                        m_windowsz.x, m_windowsz.y, m_region_crt->wx, m_region_crt->wy,
                        revival_portrait() ? 1 : 0);
 
+    REVIVAL_STAGE1_MARK("tiles initialise: complete");
     return true;
 }
 
@@ -833,6 +838,12 @@ static unsigned int _timer_callback(unsigned int ticks, void *param)
 
 int TilesFramework::getch_ck()
 {
+    static bool traced_getch = false;
+    if (!traced_getch)
+    {
+        traced_getch = true;
+        REVIVAL_STAGE1_MARK("getch_ck entry");
+    }
 #ifdef REVIVAL_IOS
     revival_movement::ready_scope native_ready;
 #endif
@@ -2483,6 +2494,12 @@ void TilesFramework::set_cursor_region(GotoRegion region)
 // #define DEBUG_TILES_REDRAW
 void TilesFramework::redraw()
 {
+    static bool traced_redraw = false;
+    if (!traced_redraw)
+    {
+        traced_redraw = true;
+        REVIVAL_STAGE1_MARK("tiles redraw entry");
+    }
 #ifdef DEBUG_TILES_REDRAW
     cprintf("\nredrawing tiles");
 #endif
@@ -2657,6 +2674,12 @@ void TilesFramework::revival_render_sheet()
 
 void TilesFramework::render_current_regions()
 {
+    static bool traced_region_render = false;
+    if (!traced_region_render)
+    {
+        traced_region_render = true;
+        REVIVAL_STAGE1_MARK("render_current_regions entry");
+    }
     for (Region *region : m_layers[m_active_layer].m_regions)
     {
 #ifdef REVIVAL_IOS

@@ -4,6 +4,7 @@
 **/
 
 #include "AppHdr.h"
+#include "../../ios/ios_stage1_trace.h"
 
 #include <algorithm>
 #include <cerrno>
@@ -423,6 +424,7 @@ static void _launch_game_loop()
 
 NORETURN static void _launch_game()
 {
+    REVIVAL_STAGE1_MARK("startup_step entry");
     const bool game_start = startup_step();
 
     // Attach the macro key recorder

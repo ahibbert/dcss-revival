@@ -329,3 +329,18 @@ Retrieved 17:07 AEDT from the physical iPad Air M3 via `devicectl` (app containe
 **iPhone trace:** not yet retrieved — the phone still reports CoreDevice 1011 (unavailable) as at 17:07, so its trace remains on the device for first contact. Both devices behaved identically (black), so the iPad trace carries the verdict meanwhile.
 
 **Next step (Muse's):** extend tracing into the segment between window creation and the first redraw (tiles/font loading and title-loop entry) and test whether an input event releases the first draw. No build 9 ships on this evidence alone. Stage 2 remains gated.
+
+## Build 9 · Stage 1 tracing round 2 · 26 Dec 2026
+
+Aydin directed a second trace-only TestFlight build to distinguish the black startup path after build 8. No speculative startup or input fix was made. Source inspection confirms that `ui::pump_events()` lays out, renders, and swaps before its event wait; `loading_screen_close()` waits for keydown to advance, but its loading splash is already eligible to render. The input wait is therefore not proven to cause the black frame. `DungeonCellBuffer::draw` is only the dungeon-region/grid draw endpoint; the title splash and startup menu do not use that endpoint. The trace instruments the interval through startup and the first dungeon draw without changing behavior.
+
+**Tracing added:** bounded SDL event receipt records (including window lifecycle, mouse/touch coordinates, key events, text, app lifecycle, user, quit, and numeric fallback); up to 20 blocking-wait enter/return pairs; first 30 buffer swaps; tile texture/font/region initialization milestones; first redraw, region render, and getch entry; startup, loading-screen, UI render/pump/layout, and dungeon-region markers. The first app trace line says build 9 and embeds the build source revision. `STAGE1_TRACE=1` enables the tracing build path. `CFBundleVersion` is 9; marketing version remains 0.35.0.
+
+**Host verification:** `ios/tests/*.py` ran with development-volume `TMPDIR`: 56 total, 56 passed, 0 failed.
+
+**iPhone build-8 trace retry:** one `devicectl device copy from` attempt requested only `Documents/dcss-stage1-trace.log` from the player app container on UDID `00008140-000C31683A01801C`. CoreDevice returned `This device is not currently reachable. (CoreDeviceError 1011)`. No file was copied and no other container content was accessed. No retry was made.
+
+**Build 9 delivery:** source HEAD, signed executable and IPA hashes, ASC build id, and processing/beta state are recorded below after the internal upload completes. Target is the existing internal Household group only; no App Store submission or external testing. The current iPhone trace remains unavailable, so there is no iPhone/iPad marker comparison yet.
+
+**Aydin's device test (verbatim):**
+> Install build 9 from TestFlight. Launch it and wait about 5 seconds WITHOUT touching anything — note whether it is still black. Then tap the screen once and note whether anything renders. Leave it a few seconds more, then force-quit the app so the trace is complete.
