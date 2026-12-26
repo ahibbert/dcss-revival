@@ -611,3 +611,11 @@ Packaged from the staged `dist/StoneSoupRevival.app` (build identity `4d7787a548
 **Build 18 host stage:** built with `STAGE1_TRACE=1` from source commit `277f92051a739dfe45b348c7ed146531731dd539`. The unsigned app is `../dist/StoneSoupRevival.app`, bundle `com.pebblerocket.dcssrevival`, version `0.35.0` / build `18`. Executable SHA-256: `0801a6af3aa992769a9ebdf0ac8c0f4732402c3895881fc8f71b9ab64186d823`. Executable strings include `build=18 revision=277f92051a`, the trace log path, and swipe frame/touch/reset/consume markers. This is a host build only; it was not signed, packaged, uploaded, or installed.
 
 **Whose move:** coordinator ships build 18; Aydin's device test follows.
+
+## Build 18 ship record · 26 Dec 2026
+
+Packaged from the staged `dist/StoneSoupRevival.app` (build identity `277f92051a`) via the tf-swarm GUI packager route: package audit `AUDIT: ALL PASS`, IPA `DCSS-Revival-0.35.0-build18.ipa`. Apple upload succeeded; ASC build / delivery id `9c6b7d60-426c-48d1-97b4-cdda104fc4d6` is `VALID` and `IN_BETA_TESTING`; `usesNonExemptEncryption=false` set via the API. An independent API read confirms build 18 in the private internal Household group `020f9b5f-c40f-4a19-b725-6acd6dfac967` (group builds now 8-18). No external/public group or App Store submission was used.
+
+**Aydin's device test:** install build 18 (it contains everything in 17 plus the bottom bar). Taps everywhere first; then on the map: swipe moves, tap waits, hold describes; pinch zooms (the +/- buttons are gone); the bottom row is now Gear, Bag, KB, Character (@ - character status incl. aptitudes), Auto-explore (o).
+
+**Whose move:** Aydin - the device test above. The build 15-17 traces in the phone's `Documents/dcss-stage1-trace.log` remain the discriminating evidence for the original swipe failure; Aydin plans to cable the phone to the mini tonight (~22:30), and the pull + trace addendum follow on that contact.
