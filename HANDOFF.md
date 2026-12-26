@@ -589,3 +589,11 @@ Packaged from the staged `dist/StoneSoupRevival.app` (build identity `78727a8272
 **Build 17 host stage:** `ios/build-game-ios.sh` completed with `STAGE1_TRACE=1` from source commit `4d7787a548523958cd07346635788359848b9ecf`. The unsigned app is `../dist/StoneSoupRevival.app`, bundle `com.pebblerocket.dcssrevival`, version `0.35.0` / build `17`. Its executable SHA-256 is `a98a95f99218adbbb87866ed6bf9b7ed73b3e845790dbe61f147ad7402033376`. Executable strings include `build=17 revision=4d7787a548`, `dcss-stage1-trace.log`, `swipe frame guard=`, `swipe touchesMoved receipt`, `swipe resetTracking reason=`, and the RVMV consume marker. This is a host build only: it was not signed, packaged, uploaded, or installed.
 
 **Whose move:** coordinator ships build 17; Aydin's device test follows (taps everywhere first, then swipe/tap-wait/hold on the map).
+
+## Build 17 ship record · 26 Dec 2026
+
+Packaged from the staged `dist/StoneSoupRevival.app` (build identity `4d7787a548`) via the tf-swarm GUI packager route: package audit `AUDIT: ALL PASS`, IPA `DCSS-Revival-0.35.0-build17.ipa`. Apple upload succeeded; ASC build / delivery id `0d5a57cb-bde3-49da-bc96-ca384b6ae2ab` is `VALID` and `IN_BETA_TESTING`; `usesNonExemptEncryption=false` set via the API. An independent API read confirms build 17 in the private internal Household group `020f9b5f-c40f-4a19-b725-6acd6dfac967` (group builds now 8-17). No external/public group or App Store submission was used.
+
+**Aydin's device test:** install build 17. FIRST: taps - the startup menu, popups and buttons should respond to taps exactly as build 15 did. THEN in SWIPE mode on the map: a swipe should move; a short tap should wait one turn; a press-and-hold on a tile should describe it. Force-quit afterwards so the trace completes - it now covers builds 15, 16 and 17 in one file and discriminates the remaining swipe suspects.
+
+**Whose move:** Aydin - the device test above. The bottom-bar build (Character button, pinch zoom, Auto-explore) follows as build 18, rebased onto this fix.
