@@ -450,3 +450,16 @@ Apple upload succeeded; ASC build / delivery id `95558dbb-56b2-4f0b-a098-42f93e6
 **Aydin's build-12 device test:** in TestFlight, check the build number and install build **12** specifically; launch — the loading screen should be VISIBLE this time; wait until loading completes; tap once — the tap should release the "press any key" gate; the startup menu should appear. Then force-quit so the trace is complete. The trace is at `Documents/dcss-stage1-trace.log` in the app container; the build-12 run should show the SDL window present in the UIKit dump, touch-probe / hit-test records for the tap, and the gate-exit + menu-entry markers — the on-device confirmation of the fix.
 
 **Whose move:** Aydin's — the device test above. Stage 2 remains gated on a launching build.
+
+## Build 12 crash report - iPad evidence - 26 Dec 2026
+
+Aydin reported at 19:04 AEDT: “build 12 - Crash on load.” Evidence pulled from the iPad at ~19:05–19:10 AEDT shows build 12 NEVER ran on the iPad:
+
+1. `devicectl device info apps` shows Stone Soup Revival 0.35.0 build 11 still installed, not 12.
+2. The pulled `Documents/dcss-stage1-trace.log` is byte-identical to the 18:33 build-11 pull (28,694 bytes, mtime 18:33) and contains runs for builds 8, 9, 10, and 11 only — no `build=12` run. Its last lines are the build-11 run parked in the blocking wait at the loading gate.
+3. The iPad `systemCrashLogs` store contains no StoneSoupRevival crash report from ~19:04. The only app entries today are UIKit-runloop hang reports at 06:04 and 17:57.
+4. The iPhone remained unreachable (CoreDevice 1011) across repeated checks ~19:05–19:12.
+
+**Conclusion:** the crash-on-load did not happen on the iPad. The build-12 run and its crash evidence are almost certainly on the iPhone, stranded until phone contact. The armed watcher pulls the phone DCSS trace on contact until 21:30 tonight; the phone crash log needs the same contact. No crash signature exists on any reachable device, so there is **NO diagnosis and NO fix** from this report, and no build 13.
+
+**Whose move:** Aydin — either install build 12 on the iPad and re-run the tap test (the iPad pull route is proven), or cable/unlock the iPhone so its trace and crash log can be pulled.
