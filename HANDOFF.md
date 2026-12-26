@@ -435,3 +435,18 @@ Aydin installed build 11 on the iPad and ran the tap test. Installed build confi
 **Sibling-port note:** Starward declares the same scene-manifest shape and links the same SDL 2.32.10, so the same mechanism is a strong candidate for its blank screen. That tree was not touched in this chunk.
 
 **Whose move:** Muse's (parent) — ship build 12 with the plist fix; Aydin's device test follows (install, launch — the loading screen should be VISIBLE this time; tap to release the gate; the startup menu should appear). Stage 2 remains gated on a launching build.
+
+
+## Build 12 ship record · 26 Dec 2026
+
+Built with `STAGE1_TRACE=1` from source revision `ce68324117` ("Set build 12 trace identity", on top of the `5a846ce3cd` scene-manifest fix). Bundle identity is `com.pebblerocket.dcssrevival`, marketing version `0.35.0`, bundle version `12`. The fix: `ios/Info.plist` no longer declares `UIApplicationSceneManifest`, so the app launches under the classic app-delegate lifecycle — the configuration this SDL 2.32.10 build's UIKit driver is written for — and its legacy `UIWindow` should now be the presented, key, hit-tested window of the app. All stage-1 tracing is kept in: the packaged executable strings confirm the trace line `build=12 revision=ce68324117`, the UIKit hierarchy-dump markers, and `loading screen released by mousedown`. The shipped IPA's `Info.plist` was verified directly: `CFBundleVersion` 12 and no `UIApplicationSceneManifest` key.
+
+Host suite: 56 scripts, 56 passed, 0 failed (run with `TMPDIR` on the external Mac-Development volume, which five of the scripts require).
+
+The signed executable SHA-256 is `b850cb993d45728910000e3d26f74b34588763f676e021af99eb67dc45aa6307`; the IPA SHA-256 is `f582d9dcc97dfbecef16e1d5a3a17c52c53b5103ba39f77f11bdb31dc139c3c9`. `codesign --verify --deep --strict` passed on the extracted IPA payload and all package-audit checks passed (`AUDIT: ALL PASS`).
+
+Apple upload succeeded; ASC build / delivery id `95558dbb-56b2-4f0b-a098-42f93e6b1e3b` is `VALID` and `IN_BETA_TESTING`, attached only to the private internal Household group `020f9b5f-c40f-4a19-b725-6acd6dfac967` (a fresh group read after the setup confirms build 12 in the group's build list). `usesNonExemptEncryption=false` was set via the API. No external/public group or App Store submission was used.
+
+**Aydin's build-12 device test:** in TestFlight, check the build number and install build **12** specifically; launch — the loading screen should be VISIBLE this time; wait until loading completes; tap once — the tap should release the "press any key" gate; the startup menu should appear. Then force-quit so the trace is complete. The trace is at `Documents/dcss-stage1-trace.log` in the app container; the build-12 run should show the SDL window present in the UIKit dump, touch-probe / hit-test records for the tap, and the gate-exit + menu-entry markers — the on-device confirmation of the fix.
+
+**Whose move:** Aydin's — the device test above. Stage 2 remains gated on a launching build.
