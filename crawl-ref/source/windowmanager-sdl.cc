@@ -7,6 +7,9 @@
 #ifdef USE_SDL
 
 #include "windowmanager-sdl.h"
+#if defined(__APPLE__) && TARGET_OS_IPHONE && defined(REVIVAL_STAGE1_TRACE)
+extern "C" void RevivalStage1UIKitDump(const char *when);
+#endif
 #include "../../ios/ios_stage1_trace.h"
 
 #include "sound.h"      // Needs to be here because WINMM_PLAY_SOUNDS is used below
@@ -605,6 +608,10 @@ int SDLWrapper::init(coord_def *m_windowsz)
 #if defined(__APPLE__) && TARGET_OS_IPHONE
     REVIVAL_STAGE1_MARK(m_window ? "SDL window creation success"
                                  : "SDL window creation failure");
+#ifdef REVIVAL_STAGE1_TRACE
+    if (m_window)
+        RevivalStage1UIKitDump("after SDL window creation");
+#endif
 #endif
     glDebug("SDL_CreateWindow");
     if (!m_window)

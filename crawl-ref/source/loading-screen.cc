@@ -11,6 +11,10 @@
 #include "ui.h"
 #include <cstdio>
 
+#if defined(REVIVAL_IOS) && defined(REVIVAL_STAGE1_TRACE)
+extern "C" void RevivalStage1UIKitDump(const char *when);
+#endif
+
 using namespace ui;
 
 class UIShrinkableImage : public Widget
@@ -89,6 +93,9 @@ void loading_screen_close()
              (Options.tile_skip_title || crawl_state.test || crawl_state.script) ? 1 : 0,
              Options.tile_skip_title ? 1 : 0);
     REVIVAL_STAGE1_MARK(initialDone);
+#if defined(REVIVAL_IOS) && defined(REVIVAL_STAGE1_TRACE)
+    RevivalStage1UIKitDump("loading_screen_close entry");
+#endif
     if (!crawl_state.title_screen || in_headless_mode())
         return;
     bool done = Options.tile_skip_title

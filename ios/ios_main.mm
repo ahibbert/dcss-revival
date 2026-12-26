@@ -59,6 +59,161 @@ extern "C" void RevivalStage1Trace(const char *marker)
         fclose(file);
     }
 }
+
+static unsigned revivalUIKitTouchLogs = 0;
+static bool revivalUIKitProbeInstalled = false;
+
+static NSString *RevivalViewName(UIView *view)
+{
+    return view ? NSStringFromClass([view class]) : @"(none)";
+}
+
+static void RevivalTraceViewTree(UIView *view, NSUInteger depth)
+{
+    if (!view)
+        return;
+    NSString *indent = [@"" stringByPaddingToLength:MIN(depth * 2, 40)
+        withString:@" " startingAtIndex:0];
+    CGRect frame = view.frame;
+    char line[512];
+    snprintf(line, sizeof(line),
+        "UIKit view %s%s frame=%.1f,%.1f,%.1f,%.1f hidden=%d userInteractionEnabled=%d",
+        [indent UTF8String], [RevivalViewName(view) UTF8String],
+        frame.origin.x, frame.origin.y, frame.size.width, frame.size.height,
+        view.hidden ? 1 : 0, view.userInteractionEnabled ? 1 : 0);
+    RevivalStage1Trace(line);
+    for (UIView *child in view.subviews)
+        RevivalTraceViewTree(child, depth + 1);
+}
+
+@interface RevivalStage1TouchProbe : UIGestureRecognizer
+@end
+
+@implementation RevivalStage1TouchProbe
+- (void)revivalLogTouches:(NSSet<UITouch *> *)touches phase:(const char *)phase
+{
+    for (UITouch *touch in touches)
+    {
+        if (revivalUIKitTouchLogs >= 100)
+            return;
+        ++revivalUIKitTouchLogs;
+        UIWindow *window = (UIWindow *)self.view;
+        CGPoint point = [touch locationInView:window];
+        UIView *hit = [window hitTest:point withEvent:nil];
+        char line[256];
+        snprintf(line, sizeof(line), "UIKit touch phase=%s x=%.1f y=%.1f hit=%s",
+            phase, point.x, point.y, [RevivalViewName(hit) UTF8String]);
+        RevivalStage1Trace(line);
+    }
+}
+- (void)touchesBegan:(NSSet<UITouch *> *)touches withEvent:(UIEvent *)event
+{ [self revivalLogTouches:touches phase:"began"]; }
+- (void)touchesMoved:(NSSet<UITouch *> *)touches withEvent:(UIEvent *)event
+{ [self revivalLogTouches:touches phase:"moved"]; }
+- (void)touchesEnded:(NSSet<UITouch *> *)touches withEvent:(UIEvent *)event
+{ [self revivalLogTouches:touches phase:"ended"]; }
+- (void)touchesCancelled:(NSSet<UITouch *> *)touches withEvent:(UIEvent *)event
+{ [self revivalLogTouches:touches phase:"cancelled"]; }
+@end
+
+static void RevivalUIKitDump(const char *when)
+{
+    if (![NSThread isMainThread])
+    {
+        NSString *label = [NSString stringWithUTF8String:when ?: "unknown"];
+        dispatch_async(dispatch_get_main_queue(), ^{ RevivalUIKitDump(label.UTF8String); });
+        return;
+    }
+    @autoreleasepool {
+        char title[128];
+        snprintf(title, sizeof(title), "UIKit hierarchy dump: %s", when ?: "unknown");
+        RevivalStage1Trace(title);
+        UIWindow *keyWindow = nil;
+        UIWindowScene *keyScene = nil;
+        for (UIScene *scene in UIApplication.sharedApplication.connectedScenes)
+        {
+            if (![scene isKindOfClass:[UIWindowScene class]])
+                continue;
+            UIWindowScene *windowScene = (UIWindowScene *)scene;
+            for (UIWindow *window in windowScene.windows)
+                if (window.isKeyWindow) { keyWindow = window; keyScene = windowScene; }
+            for (UIWindow *window in windowScene.windows)
+            {
+                char line[256];
+                snprintf(line, sizeof(line), "UIKit window key=%d level=%.1f root=%s",
+                    window.isKeyWindow ? 1 : 0, window.windowLevel,
+                    window.rootViewController
+                        ? [NSStringFromClass([window.rootViewController class]) UTF8String]
+                        : "(none)");
+                RevivalStage1Trace(line);
+                RevivalTraceViewTree(window, 0);
+            }
+        }
+        if (!keyWindow)
+        {
+            RevivalStage1Trace("UIKit key window not found");
+            return;
+        }
+        __block bool foundSDL = false;
+        __block bool sdlFrontmost = false;
+        __block bool hasSiblingAbove = false;
+        __block void (^findSDL)(UIView *);
+        findSDL = ^(UIView *view) {
+            NSString *name = RevivalViewName(view);
+            if ([name containsString:@"SDL_uikitview"])
+            {
+                foundSDL = true;
+                UIView *parent = view.superview;
+                NSUInteger index = [parent.subviews indexOfObjectIdenticalTo:view];
+                sdlFrontmost = index == parent.subviews.count - 1;
+                hasSiblingAbove = !sdlFrontmost;
+                RevivalStage1Trace("UIKit SDL view located");
+                RevivalStage1Trace([[NSString stringWithFormat:
+                    "UIKit SDL view frontmost among siblings=%d", sdlFrontmost ? 1 : 0] UTF8String]);
+                RevivalStage1Trace([[NSString stringWithFormat:
+                    "UIKit views ordered above SDL among siblings=%lu",
+                    (unsigned long)(parent.subviews.count - index - 1)] UTF8String]);
+            }
+            for (UIView *child in view.subviews) findSDL(child);
+        };
+        findSDL(keyWindow);
+        RevivalStage1Trace(foundSDL ? "UIKit SDL view in key window hierarchy"
+                                    : "UIKit SDL view NOT in key window hierarchy");
+        if (!foundSDL) RevivalStage1Trace("UIKit SDL view frontmost=unknown; no SDL view found");
+        (void)hasSiblingAbove;
+        NSUInteger keyIndex = [keyScene.windows indexOfObjectIdenticalTo:keyWindow];
+        for (NSUInteger i = 0; i < keyScene.windows.count; ++i)
+        {
+            UIWindow *window = keyScene.windows[i];
+            if (window != keyWindow && (window.windowLevel > keyWindow.windowLevel
+                || (window.windowLevel == keyWindow.windowLevel && i > keyIndex)))
+            {
+                char line[256];
+                snprintf(line, sizeof(line), "UIKit window ordered above key window level=%.1f root=%s",
+                    window.windowLevel,
+                    window.rootViewController
+                        ? [NSStringFromClass([window.rootViewController class]) UTF8String]
+                        : "(none)");
+                RevivalStage1Trace(line);
+            }
+        }
+        if (!revivalUIKitProbeInstalled)
+        {
+            RevivalStage1TouchProbe *probe = [[RevivalStage1TouchProbe alloc] initWithTarget:nil action:nil];
+            probe.cancelsTouchesInView = NO;
+            probe.delaysTouchesBegan = NO;
+            probe.delaysTouchesEnded = NO;
+            [keyWindow addGestureRecognizer:probe];
+            revivalUIKitProbeInstalled = true;
+            RevivalStage1Trace("UIKit non-cancelling touch probe installed on key window");
+        }
+    }
+}
+
+extern "C" void RevivalStage1UIKitDump(const char *when)
+{
+    RevivalUIKitDump(when);
+}
 #endif
 
 // Used by files.cc only on this port. The path stays alive through crawl_main.
