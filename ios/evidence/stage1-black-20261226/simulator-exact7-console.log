@@ -1,0 +1,363 @@
+Timestamp               Ty Process[PID:TID]
+2026-12-26 12:57:32.388 Df StoneSoupRevival[44758:0] [com.apple.libsystem.libdispatch:] BUG in libdispatch: 26C62 24B8117 - 653 - 0x4
+2026-12-26 12:57:32.388 Df StoneSoupRevival[44758:176abb2] [com.apple.UIKit.tracing:UITraceManager] UITraceInitialize: registering notify listener
+2026-12-26 12:57:32.389 Df StoneSoupRevival[44758:176abb2] [com.apple.UIKit.tracing:UITraceManager] handle_trace_notification: received notify (state=0)
+2026-12-26 12:57:32.391 Df StoneSoupRevival[44758:176abf6] [com.apple.xpc:connection] [0x106b813b0] activating connection: mach=true listener=false peer=false name=com.apple.cfprefsd.daemon
+2026-12-26 12:57:32.393 A  StoneSoupRevival[44758:176abf7] (CoreFoundation) Loading Preferences From User Session CFPrefsD
+2026-12-26 12:57:32.394 Df StoneSoupRevival[44758:176abf6] [com.apple.UIKit:BackgroundTask] Creating new assertion because there is no existing background assertion.
+2026-12-26 12:57:32.394 Df StoneSoupRevival[44758:176abf6] [com.apple.UIKit:BackgroundTask] Creating new background assertion
+2026-12-26 12:57:32.395 Df StoneSoupRevival[44758:176abf6] [com.apple.UIKit:BackgroundTask] Created new background assertion <BKSProcessAssertion: 0x106b870f0>
+2026-12-26 12:57:32.395 Df StoneSoupRevival[44758:176abf6] [com.apple.runningboard:connection] Initializing connection
+2026-12-26 12:57:32.395 Df StoneSoupRevival[44758:176abf6] [com.apple.runningboard:process] Removing all cached process handles
+2026-12-26 12:57:32.395 Df StoneSoupRevival[44758:176abb2] (libMobileGestalt.dylib) No persisted cache on this platform.
+2026-12-26 12:57:32.395 Df StoneSoupRevival[44758:176abf6] [com.apple.runningboard:connection] Creating connection to com.apple.runningboard
+2026-12-26 12:57:32.395 Df StoneSoupRevival[44758:176abf6] [com.apple.xpc:connection] [0x106b89640] activating connection: mach=true listener=false peer=false name=com.apple.runningboard
+2026-12-26 12:57:32.395 Df StoneSoupRevival[44758:176abf7] [com.apple.runningboard:connection] Sending handshake request attempt #1 to server
+2026-12-26 12:57:32.396 Df StoneSoupRevival[44758:176abf8] [com.apple.xpc:connection] [0x107624140] activating connection: mach=false listener=false peer=false name=(anonymous)
+2026-12-26 12:57:32.397 A  StoneSoupRevival[44758:176abf9] (RunningBoardServices) didChangeInheritances
+2026-12-26 12:57:32.398 Df StoneSoupRevival[44758:176abf7] [com.apple.runningboard:connection] Handshake succeeded
+2026-12-26 12:57:32.398 Df StoneSoupRevival[44758:176abf7] [com.apple.runningboard:connection] Identity resolved as app<com.pebblerocket.dcssrevival.uitests((null))>
+2026-12-26 12:57:32.398 Df StoneSoupRevival[44758:176abf6] [com.apple.UIKit:BackgroundTask] Incrementing reference count for background assertion <BKSProcessAssertion: 0x106b870f0>
+2026-12-26 12:57:32.398 Df StoneSoupRevival[44758:176abf6] [com.apple.UIKit:BackgroundTask] Created background task <_UIBackgroundTaskInfo: 0x107430740>: taskID = 1, taskName = Launch Background Task for Coalescing, creationTime = 726521 (elapsed = 0).
+2026-12-26 12:57:32.398 Df StoneSoupRevival[44758:176abf6] [com.apple.FrontBoard:SceneExtension] Realizing settings extension _UIApplicationSceneKeyboardSettings on FBSSceneSettings
+2026-12-26 12:57:32.398 Df StoneSoupRevival[44758:176abf6] [com.apple.FrontBoard:SceneExtension] Realizing settings extension <_UISceneOcclusionSettings> on FBSSceneSettings
+2026-12-26 12:57:32.398 Df StoneSoupRevival[44758:176abf6] [com.apple.FrontBoard:SceneExtension] Realizing settings extension <_UISceneInterfaceProtectionSettings> on FBSSceneSettings
+2026-12-26 12:57:32.399 Df StoneSoupRevival[44758:176abf6] [com.apple.FrontBoard:SceneExtension] Realizing settings extension <_UISceneDestructionClientSettings> on FBSSceneClientSettings
+2026-12-26 12:57:32.399 Df StoneSoupRevival[44758:176abf6] [com.apple.FrontBoard:SceneExtension] Realizing settings extension _UISceneLayoutPreferencesHostSettingsExtension on FBSSceneSettings
+2026-12-26 12:57:32.399 Df StoneSoupRevival[44758:176abf6] [com.apple.FrontBoard:SceneExtension] Realizing settings extension _UISceneSafeAreaSettingsExtension on FBSSceneSettings
+2026-12-26 12:57:32.399 Df StoneSoupRevival[44758:176abf6] [com.apple.FrontBoard:SceneExtension] Realizing settings extension _UISceneBarPositionSettingsExtension on FBSSceneSettings
+2026-12-26 12:57:32.399 Df StoneSoupRevival[44758:176abf6] [com.apple.FrontBoard:SceneExtension] Realizing settings extension _UISceneLayoutPreferenceClientSettingsExtension on FBSSceneClientSettings
+2026-12-26 12:57:32.402 Df StoneSoupRevival[44758:176abb2] [com.apple.UIKit:Application] Deactivation reason added: 10; deactivation reasons: 0 -> 1024; animating application lifecycle event: 0
+2026-12-26 12:57:32.402 Df StoneSoupRevival[44758:176abb2] [com.apple.BoardServices:Injection] activating monitor for service com.apple.frontboard.open
+2026-12-26 12:57:32.404 Df StoneSoupRevival[44758:176abf6] [com.apple.FrontBoard:SceneExtension] Realizing settings extension <_UIHomeAffordanceHostSceneSettings> on FBSSceneSettings
+2026-12-26 12:57:32.411 Df StoneSoupRevival[44758:176abb2] [com.apple.BoardServices:Injection] activating monitor for service com.apple.frontboard.workspace-service
+2026-12-26 12:57:32.411 Df StoneSoupRevival[44758:176abf6] [com.apple.FrontBoard:SceneExtension] Realizing settings extension _UISystemShellSceneHostingEnvironmentSettings on FBSSceneSettings
+2026-12-26 12:57:32.414 Df StoneSoupRevival[44758:176abf6] [com.apple.FrontBoard:SceneExtension] Realizing settings extension _UISceneRenderingEnvironmentSettings on FBSSceneSettings
+2026-12-26 12:57:32.415 Df StoneSoupRevival[44758:176abf6] [com.apple.FrontBoard:SceneExtension] Realizing settings extension _UISceneRenderingEnvironmentClientSettings on FBSSceneClientSettings
+2026-12-26 12:57:32.415 Df StoneSoupRevival[44758:176abf6] [com.apple.FrontBoard:SceneExtension] Realizing settings extension <_UISceneTransitioningHostSettings> on FBSSceneSettings
+2026-12-26 12:57:32.415 Df StoneSoupRevival[44758:176abf6] [com.apple.FrontBoard:SceneExtension] Realizing settings extension <_UISceneActivationInteractionSettings> on FBSSceneSettings
+2026-12-26 12:57:32.419 Df StoneSoupRevival[44758:176abf6] [com.apple.FrontBoard:SceneExtension] Realizing settings extension <_UISceneFocusSystemSettings> on FBSSceneSettings
+2026-12-26 12:57:32.419 Df StoneSoupRevival[44758:176abb2] [com.apple.FrontBoard:Common] FBSWorkspace registering source: com.apple.frontboard.systemappservices
+2026-12-26 12:57:32.419 Df StoneSoupRevival[44758:176abb2] [com.apple.FrontBoard:Common] FBSWorkspace connected to endpoint : <BSServiceConnectionEndpoint: 0x1075e9400; target: com.apple.frontboard.systemappservices; service: com.apple.frontboard.workspace-service>
+2026-12-26 12:57:32.420 Df StoneSoupRevival[44758:176abb2] [com.apple.FrontBoard:Common] <FBSWorkspaceScenesClient:0x107585400 com.apple.frontboard.systemappservices> attempting immediate handshake from activate
+2026-12-26 12:57:32.420 Df StoneSoupRevival[44758:176abb2] [com.apple.FrontBoard:Common] <FBSWorkspaceScenesClient:0x107585400 com.apple.frontboard.systemappservices> sent handshake
+2026-12-26 12:57:32.420 Df StoneSoupRevival[44758:176abb2] [com.apple.runningboard:general] Added observer for process assertions expiration warning: <_RBSExpirationWarningClient: 0x1075e9c40>
+2026-12-26 12:57:32.421 Df StoneSoupRevival[44758:176abf6] [com.apple.FrontBoard:SceneExtension] Realizing settings extension _UISceneOrientationSettingsExtension on FBSSceneSettings
+2026-12-26 12:57:32.421 Df StoneSoupRevival[44758:176abf6] [com.apple.FrontBoard:SceneExtension] Realizing settings extension _UISceneOrientationClientSettingsExtension on FBSSceneClientSettings
+2026-12-26 12:57:32.421 Df StoneSoupRevival[44758:176abf6] [com.apple.FrontBoard:SceneExtension] Realizing settings extension _UISceneRegionSettings on FBSSceneSettings
+2026-12-26 12:57:32.421 Df StoneSoupRevival[44758:176abf6] [com.apple.FrontBoard:SceneExtension] Realizing settings extension _UISceneWindowingControlClientSettings on FBSSceneClientSettings
+2026-12-26 12:57:32.421 Df StoneSoupRevival[44758:176abf6] [com.apple.FrontBoard:SceneExtension] Realizing settings extension <_UICompanionSceneInterestClientSettings> on FBSSceneClientSettings
+2026-12-26 12:57:32.421 Df StoneSoupRevival[44758:176abf6] [com.apple.FrontBoard:SceneExtension] Realizing settings extension <_UIResourceConditionsSceneSettings> on FBSSceneSettings
+2026-12-26 12:57:32.422 Df StoneSoupRevival[44758:176abf6] [com.apple.FrontBoard:SceneExtension] Realizing settings extension _UIKeyboardInputScenePairingSettings on FBSSceneSettings
+2026-12-26 12:57:32.422 Df StoneSoupRevival[44758:176abf6] [com.apple.FrontBoard:SceneExtension] Realizing settings extension <_UISceneHostingContentSizePreferenceClientSettings> on FBSSceneClientSettings
+2026-12-26 12:57:32.422 Df StoneSoupRevival[44758:176abf6] [com.apple.FrontBoard:SceneExtension] Realizing settings extension _UISceneHostingTraitCollectionPropagationSettings on FBSSceneSettings
+2026-12-26 12:57:32.422 Df StoneSoupRevival[44758:176abf6] [com.apple.FrontBoard:SceneExtension] Realizing settings extension <_UISceneHostingSheetPresentationSettings> on FBSSceneSettings
+2026-12-26 12:57:32.423 Df StoneSoupRevival[44758:176abf6] [com.apple.FrontBoard:SceneExtension] Realizing settings extension <_UISceneHostingSheetPresentationClientSettings> on FBSSceneClientSettings
+2026-12-26 12:57:32.423 Df StoneSoupRevival[44758:176abf6] [com.apple.FrontBoard:SceneExtension] Realizing settings extension <UIKit__UITypedKeyValueSceneSettings> on FBSSceneSettings
+2026-12-26 12:57:32.425 Df StoneSoupRevival[44758:176abb2] [com.apple.dt.xctest:Default] Registering for test daemon availability notify post.
+2026-12-26 12:57:32.425 Df StoneSoupRevival[44758:176abb2] [com.apple.dt.xctest:Default] notify_get_state check indicated test daemon not ready.
+2026-12-26 12:57:32.425 Df StoneSoupRevival[44758:176abb2] [com.apple.dt.xctest:Default] notify_get_state check indicated test daemon not ready.
+2026-12-26 12:57:32.425 Df StoneSoupRevival[44758:176abb2] [com.apple.dt.xctest:Default] notify_get_state check indicated test daemon not ready.
+2026-12-26 12:57:32.426 Df StoneSoupRevival[44758:176abb2] [com.apple.UIKit:Application] Deactivation reason added: 11; deactivation reasons: 1024 -> 3072; animating application lifecycle event: 0
+2026-12-26 12:57:32.427 Df StoneSoupRevival[44758:176abf6] [com.apple.FrontBoard:SceneExtension] Realizing settings extension <UIKit__UITypedKeyValueSceneSettings> on FBSSceneClientSettings
+2026-12-26 12:57:32.427 Df StoneSoupRevival[44758:176abf6] [com.apple.FrontBoard:SceneExtension] Realizing settings extension <_UISceneHostingViewControllerPreferencePropagationClientSettings> on FBSSceneClientSettings
+2026-12-26 12:57:32.427 Df StoneSoupRevival[44758:176abf6] [com.apple.FrontBoard:SceneExtension] Realizing settings extension <_UISceneZoomTransitionSettings> on FBSSceneSettings
+2026-12-26 12:57:32.428 Df StoneSoupRevival[44758:176abb2] (libMobileGestalt.dylib) MGIsDeviceOneOfType is not supported on this platform.
+2026-12-26 12:57:32.430 Df StoneSoupRevival[44758:176abb2] [com.apple.UIKit:UIScreen] Evaluated capturing state as 0 on <UIScreen: 0x107624500> for initial
+2026-12-26 12:57:32.430 Df StoneSoupRevival[44758:176abb2] [com.apple.UIKit:UIScreen] Evaluated capturing state as 0 on <UIScreen: 0x107624500> for CADisplay KVO
+2026-12-26 12:57:32.431 Df StoneSoupRevival[44758:176abb2] [com.apple.Accessibility:AXSupportCommon] Read CategoryName: per-app = 1, category name = (null)
+2026-12-26 12:57:32.431 Df StoneSoupRevival[44758:176abb2] [com.apple.Accessibility:AXSupportCommon] Read CategoryName: per-app = 0, category name = (null)
+2026-12-26 12:57:32.434 Df StoneSoupRevival[44758:176abf8] [com.apple.FrontBoard:SceneExtension] Realizing settings extension FBSSceneSettingsCore on FBSSceneSettings
+2026-12-26 12:57:32.435 Df StoneSoupRevival[44758:176abf8] [com.apple.FrontBoard:SceneExtension] Realizing settings extension FBSSceneClientSettingsCore on FBSSceneClientSettings
+2026-12-26 12:57:32.436 E  StoneSoupRevival[44758:176abb2] [com.apple.UIKit:Assert] -[UIApplication statusBarOrientation] API has been deprecated and is a no-op on 27.0 and later.
+2026-12-26 12:57:32.436 E  StoneSoupRevival[44758:176abb2] [com.apple.UIKit:Assert] -[UIApplication statusBarOrientation] API has been deprecated and is a no-op on 27.0 and later.
+2026-12-26 12:57:32.437 E  StoneSoupRevival[44758:176abb2] [com.apple.coreui:framework] CoreUI: -[CUICatalog initWithName:fromBundle:error:] unable to find a bundle 'NSBundle </Users/aydinsareff-hibbert/Library/Developer/CoreSimulator/Devices/121BE6D3-D0EE-4E1E-9D72-07D08D612D8E/data/Containers/Bundle/Application/3DD6195A-8BF6-4F79-8F35-9F97D616CAC7/StoneSoupRevival.app> (loaded)' with identifier 'com.pebblerocket.dcssrevival.uitests'
+2026-12-26 12:57:32.437 F  StoneSoupRevival[44758:176abb2] [com.apple.coreui:framework] CoreUI: -[CUICatalog initWithName:fromBundle:error:] unable to find a bundle 'NSBundle </Users/aydinsareff-hibbert/Library/Developer/CoreSimulator/Devices/121BE6D3-D0EE-4E1E-9D72-07D08D612D8E/data/Containers/Bundle/Application/3DD6195A-8BF6-4F79-8F35-9F97D616CAC7/StoneSoupRevival.app> (loaded)' with identifier 'com.pebblerocket.dcssrevival.uitests'
+2026-12-26 12:57:32.437 A  StoneSoupRevival[44758:176abb2] (libsystem_trace.dylib) Activity for state dumps
+2026-12-26 12:57:32.439 Df StoneSoupRevival[44758:176abb2] [com.apple.UIKit:AssetManager] Could not load asset catalog from bundle NSBundle </Users/aydinsareff-hibbert/Library/Developer/CoreSimulator/Devices/121BE6D3-D0EE-4E1E-9D72-07D08D612D8E/data/Containers/Bundle/Application/3DD6195A-8BF6-4F79-8F35-9F97D616CAC7/StoneSoupRevival.app> (loaded): Error Domain=NSCocoaErrorDomain Code=260 "RunTimeThemeRefForBundleIdentifierAndName() couldn't find Assets.car in bundle with identifier: com.pebblerocket.dcssrevival.uitests" UserInfo={NSLocalizedDescription=RunTimeThemeRefForBundleIdentifierAndName() couldn't find Assets.car in bundle with identifier: com.pebblerocket.dcssrevival.uitests}
+2026-12-26 12:57:32.443 Df StoneSoupRevival[44758:176abf8] [com.apple.FrontBoard:SceneExtension] UIMutableApplicationSceneSettings setting counterpart class: UIApplicationSceneSettings
+2026-12-26 12:57:32.444 Df StoneSoupRevival[44758:176abf8] [com.apple.FrontBoard:SceneExtension] UIMutableApplicationSceneClientSettings setting counterpart class: UIApplicationSceneClientSettings
+2026-12-26 12:57:32.444 Df StoneSoupRevival[44758:176abf8] [com.apple.FrontBoard:SceneExtension] Realizing settings extension FBSSceneTransitionContextCore on FBSSceneTransitionContext
+2026-12-26 12:57:32.446 Df StoneSoupRevival[44758:176abb2] [com.apple.UIKit:Application] Deactivation reason removed: 10; deactivation reasons: 3072 -> 2048; animating application lifecycle event: 0
+2026-12-26 12:57:32.458 Df StoneSoupRevival[44758:176abb2] [com.apple.app_launch_measurement:ApplicationLaunch] alm_acquire_pageins_recording_assertion: acquired pageins recording assertion!
+2026-12-26 12:57:32.458 Df StoneSoupRevival[44758:176abb2] [com.apple.UIKit:UIScreen] Evaluated capturing state as 0 on <UIScreen: 0x107624500> for initial
+2026-12-26 12:57:32.458 Df StoneSoupRevival[44758:176abb2] [com.apple.UIKit:UIScreen] Evaluated capturing state as 0 on <UIScreen: 0x107624500> for CADisplay KVO
+2026-12-26 12:57:32.462 E  StoneSoupRevival[44758:176abb2] [com.apple.UIKit:SceneConfiguration] Info.plist configuration "Default Configuration" for UIWindowSceneSessionRoleApplication contained UISceneDelegateClassName key, but could not load class with name "SDLUIKitSceneDelegate".
+2026-12-26 12:57:32.462 E  StoneSoupRevival[44758:176abb2] [com.apple.UIKit:SceneConfiguration] Info.plist configuration "(no name)" for UIWindowSceneSessionRoleApplication contained UISceneDelegateClassName key, but could not load class with name "SDLUIKitSceneDelegate".
+2026-12-26 12:57:32.465 Df StoneSoupRevival[44758:176abb2] [com.apple.UIKit:Application] Deactivation reason added: 5; deactivation reasons: 2048 -> 2080; animating application lifecycle event: 1
+2026-12-26 12:57:32.466 Df StoneSoupRevival[44758:176abb2] [com.apple.UIKit:InterfaceStyle] Should send trait collection or coordinate space update, interface style 1 -> 1, <UIWindowScene: 0x10765c280> (7056469F-742B-4388-9A27-C84A06B42414)
+2026-12-26 12:57:32.467 Df StoneSoupRevival[44758:176abb2] [com.apple.UIKit:InterfaceStyle] Not push traits update to screen for new style 1, <UIWindowScene: 0x10765c280> (7056469F-742B-4388-9A27-C84A06B42414)
+2026-12-26 12:57:32.467 Df StoneSoupRevival[44758:176abb2] [com.apple.UIKit:HomeAffordanceObservation] Initializing: <_UIHomeAffordanceSceneNotifier: 0x1076fc930>; with scene: <UIWindowScene: 0x10765c280>
+2026-12-26 12:57:32.467 Df StoneSoupRevival[44758:176abb2] [com.apple.BacklightServices:scenes] 0x1076f0390 setDelegate:<0x1076f0930 _UIBacklightEnvironment> hasDelegate:YES for environment:sceneID:com.pebblerocket.dcssrevival.uitests-default
+2026-12-26 12:57:32.467 Df StoneSoupRevival[44758:176abb2] [com.apple.UIKit:InterfaceStyle] Not push traits update to screen for new style 1, <UIWindowScene: 0x10765c280> (7056469F-742B-4388-9A27-C84A06B42414)
+2026-12-26 12:57:32.467 Df StoneSoupRevival[44758:176abb2] [com.apple.UIKit:EventDeferring] [0x107716d00] Initialized with scene: <UIWindowScene: 0x10765c280>; behavior: <_UIEventDeferringBehavior_iOS: 0x1076f5e40>; availableForProcess: 1, systemShellManagesKeyboardFocus: 1
+2026-12-26 12:57:32.468 Df StoneSoupRevival[44758:176abb2] [com.apple.GenerativeModels:availability] UserDefaults(com.apple.gms.availability, 501
+2026-12-26 12:57:32.472 Df StoneSoupRevival[44758:176abb2] [com.apple.GenerativeModels:availability] registering darwin observer for name: com.apple.gms.availability.notification
+2026-12-26 12:57:32.472 Df StoneSoupRevival[44758:176abb2] [com.apple.GenerativeModels:availability] registering darwin observer for name: com.apple.os-eligibility-domain.change.greymatter
+2026-12-26 12:57:32.472 Df StoneSoupRevival[44758:176abb2] [com.apple.GenerativeModels:availability] registering darwin observer for name: com.apple.language.changed
+2026-12-26 12:57:32.472 Df StoneSoupRevival[44758:176abb2] [com.apple.UIKit:InterfaceStyle] Not push traits update to screen for new style 1, <UIWindowScene: 0x10765c280> (7056469F-742B-4388-9A27-C84A06B42414)
+2026-12-26 12:57:32.472 Df StoneSoupRevival[44758:176abb2] [com.apple.xpc:connection] [0x107625400] activating connection: mach=false listener=false peer=false name=(anonymous)
+2026-12-26 12:57:32.473 Df StoneSoupRevival[44758:176abb2] [com.apple.BackBoard:EventDelivery] policy observer <BKSHIDEventDeliveryPolicyObserver: 0x1076fc460; process scope; policy: UNKNOWN> added
+2026-12-26 12:57:32.473 Df StoneSoupRevival[44758:176abb2] [com.apple.BackBoard:EventDelivery] [BKSHIDEventObserver] set observing:YES
+2026-12-26 12:57:32.475 Df StoneSoupRevival[44758:176abf6] [com.apple.BackBoard:EventDelivery] [BKSHIDEventObserver] - connection activation
+2026-12-26 12:57:32.475 Df StoneSoupRevival[44758:176abb2] [com.apple.BackBoard:EventDelivery] policyStatus:<BKSHIDEventDeliveryPolicyObserver: 0x1076fc460; process scope; <none; generation: 0>> was:(null)
+2026-12-26 12:57:32.475 Df StoneSoupRevival[44758:176abb2] [com.apple.BackBoard:EventDelivery] [BKSHIDEventObserver] 0x1076fc460 _UIKeyWindowSceneObserver-0x1076f0840 setToken:com.apple.frontboard.systemappservices/FBSceneManager:sceneID%3Acom.pebblerocket.dcssrevival.uitests-default
+2026-12-26 12:57:32.475 Df StoneSoupRevival[44758:176abb2] [com.apple.UIKit:KeyWindow] Setting default evaluation strategy for UIUserInterfaceIdiomPad to LastOneWins
+2026-12-26 12:57:32.475 Df StoneSoupRevival[44758:176abf6] [com.apple.BackBoard:EventDelivery] will update observations for 0 observers
+2026-12-26 12:57:32.476 Df StoneSoupRevival[44758:176abb2] [com.apple.UIKit:InterfaceStyle] Not push traits update to screen for new style 1, <UIWindowScene: 0x10765c280> (7056469F-742B-4388-9A27-C84A06B42414)
+2026-12-26 12:57:32.476 Df StoneSoupRevival[44758:176abb2] [com.apple.UIKit:InterfaceStyle] Not push traits update to screen for new style 1, <UIWindowScene: 0x10765c280> (7056469F-742B-4388-9A27-C84A06B42414)
+2026-12-26 12:57:32.476 Df StoneSoupRevival[44758:176abb2] [com.apple.BackBoard:EventDelivery] policy observer <BKSHIDEventDeliveryPolicyObserver: 0x1076fc1c0; process scope; policy: UNKNOWN> added
+2026-12-26 12:57:32.476 Df StoneSoupRevival[44758:176abb2] [com.apple.BackBoard:EventDelivery] [BKSHIDEventObserver] set observing:YES
+2026-12-26 12:57:32.476 Df StoneSoupRevival[44758:176abb2] [com.apple.BackBoard:EventDelivery] policyStatus:<BKSHIDEventDeliveryPolicyObserver: 0x1076fc1c0; process scope; <none; generation: 0>> was:(null)
+2026-12-26 12:57:32.476 Df StoneSoupRevival[44758:176abb2] [com.apple.BackBoard:EventDelivery] [BKSHIDEventObserver] 0x1076fc1c0  setToken:com.apple.frontboard.systemappservices/FBSceneManager:sceneID%3Acom.pebblerocket.dcssrevival.uitests-default
+2026-12-26 12:57:32.476 Df StoneSoupRevival[44758:176abf7] [com.apple.BackBoard:EventDelivery] will update observations for 0 observers
+2026-12-26 12:57:32.476 Df StoneSoupRevival[44758:176abb2] [com.apple.UIKit:KeyboardFocusAssistant] Event deferring policy changed: finalScene:N->N (token: com.apple.frontboard.systemappservices/FBSceneManager:sceneID%3Acom.pebblerocket.dcssrevival.uitests-default)
+2026-12-26 12:57:32.476 Df StoneSoupRevival[44758:176abb2] [com.apple.UIKit:InterfaceStyle] Not push traits update to screen for new style 1, <UIWindowScene: 0x10765c280> (7056469F-742B-4388-9A27-C84A06B42414)
+2026-12-26 12:57:32.476 Df StoneSoupRevival[44758:176abb2] [com.apple.UIKit:InterfaceStyle] Not push traits update to screen for new style 1, <UIWindowScene: 0x10765c280> (7056469F-742B-4388-9A27-C84A06B42414)
+2026-12-26 12:57:32.476 Df StoneSoupRevival[44758:176abb2] [com.apple.UIKit:InterfaceStyle] Not push traits update to screen for new style 1, <UIWindowScene: 0x10765c280> (7056469F-742B-4388-9A27-C84A06B42414)
+2026-12-26 12:57:32.476 Df StoneSoupRevival[44758:176abb2] [com.apple.UIKit:InterfaceStyle] Not push traits update to screen for new style 1, <UIWindowScene: 0x10765c280> (7056469F-742B-4388-9A27-C84A06B42414)
+2026-12-26 12:57:32.476 Df StoneSoupRevival[44758:176abb2] [com.apple.UIKit:InterfaceStyle] Not push traits update to screen for new style 1, <UIWindowScene: 0x10765c280> (7056469F-742B-4388-9A27-C84A06B42414)
+2026-12-26 12:57:32.476 Df StoneSoupRevival[44758:176abb2] [com.apple.UIKit:InterfaceStyle] Not push traits update to screen for new style 1, <UIWindowScene: 0x10765c280> (7056469F-742B-4388-9A27-C84A06B42414)
+2026-12-26 12:57:32.476 Df StoneSoupRevival[44758:176abb2] [com.apple.UIKit:InterfaceStyle] Not push traits update to screen for new style 1, <UIWindowScene: 0x10765c280> (7056469F-742B-4388-9A27-C84A06B42414)
+2026-12-26 12:57:32.478 Df StoneSoupRevival[44758:176abb2] [com.apple.UIKit:KeyboardScene] Requesting keyboard scene for (FBSceneManager):sceneID:com.pebblerocket.dcssrevival.uitests-default
+2026-12-26 12:57:32.478 Df StoneSoupRevival[44758:176abb2] [com.apple.xpc:connection] [0x107627980] activating connection: mach=false listener=false peer=false name=(anonymous)
+2026-12-26 12:57:32.478 Df StoneSoupRevival[44758:176abb2] [com.apple.FrontBoard:Common] FBSWorkspace registering source: com.apple.UIKit.KeyboardManagement.hosted
+2026-12-26 12:57:32.478 Df StoneSoupRevival[44758:176abb2] [com.apple.FrontBoard:Common] FBSWorkspace connected to endpoint : <BSServiceConnectionEndpoint: 0x1076f6f20; target: NL:com.apple.UIKit.KeyboardManagement.hosted; service: com.apple.frontboard.workspace-service>
+2026-12-26 12:57:32.481 Df StoneSoupRevival[44758:176abf6] [com.apple.FrontBoard:Common] <FBSWorkspaceScenesClient:0x107586d00 com.apple.UIKit.KeyboardManagement.hosted> attempting delayed handshake from activation handler
+2026-12-26 12:57:32.482 Df StoneSoupRevival[44758:176abf6] [com.apple.FrontBoard:Common] <FBSWorkspaceScenesClient:0x107586d00 com.apple.UIKit.KeyboardManagement.hosted> sent handshake
+2026-12-26 12:57:32.482 A  StoneSoupRevival[44758:176abf7] (RunningBoardServices) didChangeInheritances
+2026-12-26 12:57:32.486 F  StoneSoupRevival[44758:176abb2] [com.apple.runtime-issues:UIKit App Config] Update the Info.plist: 1) `UIRequiresFullScreen` will soon be ignored. 2) Support for all orientations will soon be required.
+2026-12-26 12:57:32.486 A  StoneSoupRevival[44758:176abb2] (libsystem_trace.dylib) Activity for state dumps
+2026-12-26 12:57:32.486 Df StoneSoupRevival[44758:176abb2] [com.apple.UIKit:InterfaceStyle] Not push traits update to screen for new style 1, <UIWindowScene: 0x10765c280> (7056469F-742B-4388-9A27-C84A06B42414)
+2026-12-26 12:57:32.489 Df StoneSoupRevival[44758:176abf6] [com.apple.FrontBoard:SceneExtension] Realizing settings extension <_UIKeyboardInputSceneSettings> on FBSSceneSettings
+2026-12-26 12:57:32.493 Df StoneSoupRevival[44758:176abf6] [com.apple.FrontBoard:SceneExtension] Realizing settings extension <_UIKeyboardInputSceneClientSettings> on FBSSceneClientSettings
+2026-12-26 12:57:32.509 Df StoneSoupRevival[44758:176abb2] [com.apple.UIKit:AppLifecycle] sceneOfRecord: sceneID: sceneID:com.pebblerocket.dcssrevival.uitests-default  persistentID: 7056469F-742B-4388-9A27-C84A06B42414
+2026-12-26 12:57:32.509 Df StoneSoupRevival[44758:176abb2] [com.apple.UIKit:Application] Ignoring already applied deactivation reason: 5; deactivation reasons: 2080
+2026-12-26 12:57:32.509 Df StoneSoupRevival[44758:176abb2] [com.apple.UIKit:Application] Deactivation reason added: 12; deactivation reasons: 2080 -> 6176; animating application lifecycle event: 1
+2026-12-26 12:57:32.509 Df StoneSoupRevival[44758:176abb2] [com.apple.UIKit:Application] Deactivation reason removed: 11; deactivation reasons: 6176 -> 4128; animating application lifecycle event: 1
+2026-12-26 12:57:32.509 Df StoneSoupRevival[44758:176abb2] [com.apple.FrontBoard:SceneExtension] Realizing settings extension <_UISceneIntelligenceSupportSettings> on FBSSceneSettings
+2026-12-26 12:57:32.511 Df StoneSoupRevival[44758:176abb2] [com.apple.UIKit:InterfaceStyle] Scene did update interface style to 1, <UIWindowScene: 0x10765c280> (7056469F-742B-4388-9A27-C84A06B42414)
+2026-12-26 12:57:32.511 Df StoneSoupRevival[44758:176abb2] [com.apple.UIKit:InterfaceStyle] Push traits update to screen for new style 1, <UIWindowScene: 0x10765c280> (7056469F-742B-4388-9A27-C84A06B42414)
+2026-12-26 12:57:32.512 Df StoneSoupRevival[44758:176abb2] [com.apple.UIKit:InterfaceStyle] Not push traits update to screen for new style 1, <UIWindowScene: 0x10765c280> (7056469F-742B-4388-9A27-C84A06B42414)
+2026-12-26 12:57:32.512 Df StoneSoupRevival[44758:176abb2] [com.apple.FrontBoard:SceneExtension] Ingesting properties from UIApplicationSceneSettings...
+2026-12-26 12:57:32.513 Df StoneSoupRevival[44758:176abf6] [com.apple.UIIntelligenceSupport:xpc] establishing connection to agent
+2026-12-26 12:57:32.513 Df StoneSoupRevival[44758:176abf6] [com.apple.xpc:session] [0x107638be0] Session created.
+2026-12-26 12:57:32.513 Df StoneSoupRevival[44758:176abf6] [com.apple.xpc:session] [0x107638be0] Session created from connection [0x107769400]
+2026-12-26 12:57:32.513 Df StoneSoupRevival[44758:176abf6] [com.apple.xpc:connection] [0x107769400] activating connection: mach=true listener=false peer=false name=com.apple.uiintelligencesupport.agent
+2026-12-26 12:57:32.513 Df StoneSoupRevival[44758:176abf6] [com.apple.xpc:session] [0x107638be0] Session activated
+2026-12-26 12:57:32.518 Df StoneSoupRevival[44758:176abb2] [com.apple.FrontBoard:SceneExtension] Realizing settings extension <UIApplicationSceneSettings[derived]> on FBSSceneSettings
+2026-12-26 12:57:32.519 Df StoneSoupRevival[44758:176abb2] [com.apple.UIKit:ScenePostSettingsUpdateResponse] <_UIScenePostSettingsUpdateResponseComponent: 0x1076f1ec0>: Scheduling <_UIScenePostSettingsUpdateWindowLayout: 0x10766ccc0>
+2026-12-26 12:57:32.520 Df StoneSoupRevival[44758:176abb2] [com.apple.UIKit:ScenePostSettingsUpdateResponse] <_UIScenePostSettingsUpdateResponseComponent: 0x1076f1ec0>: Reducing <_UIScenePostSettingsUpdateWindowLayout: 0x10766c8f0> into <_UIScenePostSettingsUpdateWindowLayout: 0x10766ccc0>
+2026-12-26 12:57:32.521 Df StoneSoupRevival[44758:176abb2] [com.apple.UIKit:InterfaceStyle] Not push traits update to screen for new style 1, <UIWindowScene: 0x10765c280> (7056469F-742B-4388-9A27-C84A06B42414)
+2026-12-26 12:57:32.523 Df StoneSoupRevival[44758:176abb2] [com.apple.network:activity] Create activity from XPC object <nw_activity 50:1 [B4B0FE59-FEFC-4881-B37E-5E10C5D3DFA9] (reporting strategy default)>
+2026-12-26 12:57:32.523 Df StoneSoupRevival[44758:176abb2] [com.apple.network:activity] Create activity from XPC object <nw_activity 50:2 [2BC6CCDA-71CF-4CC7-8796-9EABE2DC4A6D] (reporting strategy default)>
+2026-12-26 12:57:32.523 Df StoneSoupRevival[44758:176abb2] [com.apple.network:activity] Set activity <nw_activity 50:1 [B4B0FE59-FEFC-4881-B37E-5E10C5D3DFA9] (reporting strategy default)> as the global parent
+2026-12-26 12:57:32.523 Df StoneSoupRevival[44758:176abb2] [com.apple.UIKit:BackgroundTask] Ending background task with UIBackgroundTaskIdentifier: 1
+2026-12-26 12:57:32.523 Df StoneSoupRevival[44758:176abb2] [com.apple.UIKit:BackgroundTask] Ending task with identifier 1 and description: <_UIBackgroundTaskInfo: 0x107430740>: taskID = 1, taskName = Launch Background Task for Coalescing, creationTime = 726521 (elapsed = 0), _expireHandler: (null)
+2026-12-26 12:57:32.523 Df StoneSoupRevival[44758:176abb2] [com.apple.UIKit:BackgroundTask] Decrementing reference count for assertion <BKSProcessAssertion: 0x106b870f0> (used by background task with identifier 1: <_UIBackgroundTaskInfo: 0x107430740>: taskID = 1, taskName = Launch Background Task for Coalescing, creationTime = 726521 (elapsed = 0))
+2026-12-26 12:57:32.523 Df StoneSoupRevival[44758:176abb2] [com.apple.UIKit:BackgroundTask] Will invalidate assertion: <BKSProcessAssertion: 0x106b870f0> for task identifier: 1
+2026-12-26 12:57:32.523 Df StoneSoupRevival[44758:176abf7] [com.apple.CoreAnalytics:client] No XPC connection in Simulator
+2026-12-26 12:57:32.523 E  StoneSoupRevival[44758:176abf7] [com.apple.app_launch_measurement:General] Failed to send CA Event for app launch measurements for ca_event_type: 0 event_name: com.apple.app_launch_measurement.FirstFramePresentationMetric
+2026-12-26 12:57:32.525 E  StoneSoupRevival[44758:176abb2] [com.apple.UIKit:Assert] -[UIApplication statusBarOrientation] API has been deprecated and is a no-op on 27.0 and later.
+2026-12-26 12:57:32.525 E  StoneSoupRevival[44758:176abb2] [com.apple.UIKit:Assert] -[UIApplication statusBarOrientation] API has been deprecated and is a no-op on 27.0 and later.
+2026-12-26 12:57:32.526 E  StoneSoupRevival[44758:176abb2] [com.apple.UIKit:Assert] -[UIApplication statusBarOrientation] API has been deprecated and is a no-op on 27.0 and later.
+2026-12-26 12:57:32.575 Df StoneSoupRevival[44758:176abb2] [com.apple.gamecontroller:Session] Creating the shared game controller session...
+2026-12-26 12:57:32.591 Df StoneSoupRevival[44758:176abb2] [com.apple.BackBoard:EventDelivery] policy observer <BKSHIDEventDeliveryPolicyObserver: 0x1076ffcd0; process scope; policy: UNKNOWN> added
+2026-12-26 12:57:32.591 Df StoneSoupRevival[44758:176abb2] [com.apple.BackBoard:EventDelivery] [BKSHIDEventObserver] set observing:YES
+2026-12-26 12:57:32.592 Df StoneSoupRevival[44758:176abb2] [com.apple.BackBoard:EventDelivery] policyStatus:<BKSHIDEventDeliveryPolicyObserver: 0x1076ffcd0; process scope; <none; generation: 0>> was:(null)
+2026-12-26 12:57:32.592 A  StoneSoupRevival[44758:176abb2] (GameController) [GCDeviceSession] Activate
+2026-12-26 12:57:32.592 Df StoneSoupRevival[44758:176abb2] You need UIApplicationSupportsIndirectInputEvents in your Info.plist for mouse support
+2026-12-26 12:57:32.592 Df StoneSoupRevival[44758:176abf7] [com.apple.BackBoard:EventDelivery] will update observations for 0 observers
+2026-12-26 12:57:32.604 E  StoneSoupRevival[44758:176abb2] [com.apple.UIKit:Assert] -[UIApplication setStatusBarHidden:] API has been deprecated and is a no-op on 27.0 and later.
+2026-12-26 12:57:32.605 E  StoneSoupRevival[44758:176abb2] [com.apple.UIKit:Assert] -[UIApplication statusBarOrientation] API has been deprecated and is a no-op on 27.0 and later.
+2026-12-26 12:57:32.611 Df StoneSoupRevival[44758:176abf7] [com.apple.xpc:connection] [0x107768a00] activating connection: mach=true listener=false peer=false name=com.apple.fontservicesd
+2026-12-26 12:57:32.643 E  StoneSoupRevival[44758:176abb2] [com.apple.UIKit:KeyboardUI] Keyboard screen not found for window (null)
+2026-12-26 12:57:32.647 E  StoneSoupRevival[44758:176abb2] [com.apple.UIKit:KeyboardUI] Keyboard screen not found for window (null)
+2026-12-26 12:57:32.647 E  StoneSoupRevival[44758:176abb2] [com.apple.UIKit:KeyboardUI] Keyboard screen not found for window (null)
+2026-12-26 12:57:32.647 E  StoneSoupRevival[44758:176abb2] [com.apple.UIKit:KeyboardUI] Keyboard screen not found for window (null)
+2026-12-26 12:57:32.647 E  StoneSoupRevival[44758:176abb2] [com.apple.UIKit:KeyboardUI] Keyboard screen not found for window (null)
+2026-12-26 12:57:32.647 E  StoneSoupRevival[44758:176abb2] [com.apple.UIKit:KeyboardUI] Keyboard screen not found for window (null)
+2026-12-26 12:57:32.647 E  StoneSoupRevival[44758:176abb2] [com.apple.UIKit:KeyboardUI] Keyboard screen not found for window (null)
+2026-12-26 12:57:32.647 E  StoneSoupRevival[44758:176abb2] [com.apple.UIKit:KeyboardUI] Keyboard screen not found for window (null)
+2026-12-26 12:57:32.654 Df StoneSoupRevival[44758:176abf6] [com.apple.xpc:connection] [0x10776a440] activating connection: mach=false listener=false peer=false name=(anonymous)
+2026-12-26 12:57:32.656 E  StoneSoupRevival[44758:176abb2] [com.apple.UIKit:Assert] -[UIApplication setStatusBarHidden:] API has been deprecated and is a no-op on 27.0 and later.
+2026-12-26 12:57:32.656 E  StoneSoupRevival[44758:176abb2] [com.apple.UIKit:Assert] -[UIApplication statusBarOrientation] API has been deprecated and is a no-op on 27.0 and later.
+2026-12-26 12:57:32.656 E  StoneSoupRevival[44758:176abb2] [com.apple.UIKit:Assert] -[UIApplication statusBarOrientation] API has been deprecated and is a no-op on 27.0 and later.
+2026-12-26 12:57:32.721 E  StoneSoupRevival[44758:176abb2] [com.apple.UIKit:Assert] -[UIApplication statusBarOrientation] API has been deprecated and is a no-op on 27.0 and later.
+2026-12-26 12:57:32.722 E  StoneSoupRevival[44758:176abb2] [com.apple.UIKit:Assert] -[UIApplication statusBarOrientation] API has been deprecated and is a no-op on 27.0 and later.
+2026-12-26 12:57:32.722 E  StoneSoupRevival[44758:176abb2] [com.apple.UIKit:Assert] -[UIApplication setStatusBarHidden:] API has been deprecated and is a no-op on 27.0 and later.
+2026-12-26 12:57:32.722 E  StoneSoupRevival[44758:176abb2] [com.apple.UIKit:Assert] -[UIApplication statusBarOrientation] API has been deprecated and is a no-op on 27.0 and later.
+2026-12-26 12:57:32.722 E  StoneSoupRevival[44758:176abb2] [com.apple.UIKit:Assert] -[UIApplication statusBarOrientation] API has been deprecated and is a no-op on 27.0 and later.
+2026-12-26 12:57:32.722 E  StoneSoupRevival[44758:176abb2] [com.apple.UIKit:Assert] -[UIApplication statusBarOrientation] API has been deprecated and is a no-op on 27.0 and later.
+2026-12-26 12:57:32.762 A  StoneSoupRevival[44758:176abf7] (RunningBoardServices) didChangeInheritances
+2026-12-26 12:57:32.766 A  StoneSoupRevival[44758:176abf7] (RunningBoardServices) didChangeInheritances
+2026-12-26 12:57:32.781 Df StoneSoupRevival[44758:176abf7] [com.apple.BackBoard:EventDelivery] will update observations for 3 observers
+2026-12-26 12:57:32.781 Df StoneSoupRevival[44758:176abf7] [com.apple.BackBoard:EventDelivery] policyStatus:<0x1076fc460; _UIKeyWindowSceneObserver-0x1076f0840; fb/FBSceneManager:sceneID%3Acom.pebblerocket.dcssrevival.uitests-default; <target; generation: 25; finalStringToken>> was:<none; generation: 0>
+2026-12-26 12:57:32.781 Df StoneSoupRevival[44758:176abf7] [com.apple.BackBoard:EventDelivery] [BKSHIDEventObserver] policyDidChange: 0x1076fc460 -> <_UIKeyWindowSceneObserver: 0x1076f0840> now:<target; generation: 25; finalStringToken>
+2026-12-26 12:57:32.781 Df StoneSoupRevival[44758:176abf7] [com.apple.BackBoard:EventDelivery] policyStatus:<BKSHIDEventDeliveryPolicyObserver: 0x1076ffcd0; env: keyboardFocus; <target; generation: 25; finalStringToken>> was:<none; generation: 0>
+2026-12-26 12:57:32.781 Df StoneSoupRevival[44758:176abf7] [com.apple.BackBoard:EventDelivery] policyStatus:<0x1076fc1c0; _UIKeyboardFocusAssistant-0x107634240; fb/FBSceneManager:sceneID%3Acom.pebblerocket.dcssrevival.uitests-default; <target; generation: 25; finalStringToken>> was:<none; generation: 0>
+2026-12-26 12:57:32.781 Df StoneSoupRevival[44758:176abf7] [com.apple.BackBoard:EventDelivery] [BKSHIDEventObserver] policyDidChange: 0x1076fc1c0 -> <_UIKeyboardFocusAssistant: 0x107634240> now:<target; generation: 25; finalStringToken>
+2026-12-26 12:57:32.781 Df StoneSoupRevival[44758:176abf7] [com.apple.BackBoard:EventDelivery] [BKSHIDEventObserver] policy-per (
+    <0x1076fc460; _UIKeyWindowSce…ver-0x1076f0840; fb/FBSceneManag…uitests-default; <target; generation: 25; finalStringToken>>,
+    <BKSHIDEventDeliveryPolicyObserver: 0x1076ffcd0; env: keyboardFocus; <target; generation: 25; finalStringToken>>,
+    <0x1076fc1c0; _UIKeyboardFocu…ant-0x107634240; fb/FBSceneManag…uitests-default; <target; generation: 25; finalStringToken>>
+)
+2026-12-26 12:57:32.782 Df StoneSoupRevival[44758:176abf7] [com.apple.BackBoard:EventDelivery] will update observations for 3 observers
+2026-12-26 12:57:32.782 Df StoneSoupRevival[44758:176abf7] [com.apple.BackBoard:EventDelivery] [BKSHIDEventObserver] policy-per (
+    <0x1076fc460; _UIKeyWindowSce…ver-0x1076f0840; fb/FBSceneManag…uitests-default; <target; generation: 25; finalStringToken>>,
+    <BKSHIDEventDeliveryPolicyObserver: 0x1076ffcd0; env: keyboardFocus; <target; generation: 25; finalStringToken>>,
+    <0x1076fc1c0; _UIKeyboardFocu…ant-0x107634240; fb/FBSceneManag…uitests-default; <target; generation: 25; finalStringToken>>
+)
+2026-12-26 12:57:32.841 A  StoneSoupRevival[44758:176abf6] (RunningBoardServices) didChangeInheritances
+2026-12-26 12:57:32.852 Df StoneSoupRevival[44758:176abb2] [com.apple.gamecontroller:Session] Connected devices changed (2 added, 0 removed) -> [2] {(
+    <GCMouse 0x107789d40 'CoreDevice touchscreenGesture'>,
+    <GCController 0x109e583c0 'MFi'/'Gamepad'>
+)}
+2026-12-26 12:57:32.859 Df StoneSoupRevival[44758:176abb2] [com.apple.gamecontroller:Session] Connected devices changed (0 added, 0 removed) -> [2] {(
+    <GCMouse 0x107789d40 'CoreDevice touchscreenGesture'>,
+    <GCController 0x109e583c0 'MFi'/'Gamepad'>
+)}
+2026-12-26 12:57:32.860 Df StoneSoupRevival[44758:176abb2] [com.apple.gamecontroller:Session] Connected devices changed (0 added, 0 removed) -> [2] {(
+    <GCMouse 0x107789d40 'CoreDevice touchscreenGesture'>,
+    <GCController 0x109e583c0 'MFi'/'Gamepad'>
+)}
+2026-12-26 12:57:32.861 A  StoneSoupRevival[44758:176abb2] (GameControllerFoundation) [HID Event System Client] Activate
+2026-12-26 12:57:32.861 E  StoneSoupRevival[44758:176abb2] [com.apple.BoardServices:XPCErrors] non-launching port is incompatible with service identifier "com.apple.PointerUI.pointeruid.default-service"
+2026-12-26 12:57:32.861 Df StoneSoupRevival[44758:176abb2] [com.apple.UIKit:KeyWindow] Scene target of keyboard event deferring environment did change: target=1; ancestor=0; scene: UIWindowScene: 0x10765c280; scene identity: com.apple.frontboard.systemappservices/FBSceneManager:sceneID%3Acom.pebblerocket.dcssrevival.uitests-default
+2026-12-26 12:57:32.861 Df StoneSoupRevival[44758:176abb2] [com.apple.UIKit:EventDeferring] [0x107716d00] Scene target of event deferring environments did update: scene: 0x10765c280; current systemShellManagesKeyboardFocus: 1; systemShellManagesKeyboardFocusForScene: 1; eligibleForRecordRemoval: 1;
+2026-12-26 12:57:32.861 Df StoneSoupRevival[44758:176abb2] [com.apple.UIKit:KeyWindow] Scene became target of keyboard event deferring environment: UIWindowScene: 0x10765c280; scene identity: com.apple.frontboard.systemappservices/FBSceneManager:sceneID%3Acom.pebblerocket.dcssrevival.uitests-default
+2026-12-26 12:57:32.861 Df StoneSoupRevival[44758:176abb2] [com.apple.UIKit:KeyWindow] Stack[KeyWindow] 0x1076f09c0: Taking no further action for migration from LastOneWins -> SystemShellManaged as there are no scenes
+2026-12-26 12:57:32.861 Df StoneSoupRevival[44758:176abb2] [com.apple.UIKit:KeyWindow] Setting default evaluation strategy for UIUserInterfaceIdiomPad to SystemShellManaged
+2026-12-26 12:57:32.861 Df StoneSoupRevival[44758:176abb2] [com.apple.UIKit:KeyWindow] Key window needs update: 0; currentKeyWindowScene: 0x0; evaluatedKeyWindowScene: 0x10765c280; currentApplicationKeyWindow: 0x0; evaluatedApplicationKeyWindow: 0x0; reason: UIWindowScene: 0x10765c280: Window scene became target of keyboard environment
+2026-12-26 12:57:32.861 Df StoneSoupRevival[44758:176abb2] [com.apple.UIKit:KeyboardFocusAssistant] Event deferring policy changed: finalScene:N->Y (token: com.apple.frontboard.systemappservices/FBSceneManager:sceneID%3Acom.pebblerocket.dcssrevival.uitests-default)
+2026-12-26 12:57:32.862 Df StoneSoupRevival[44758:176abb2] [com.apple.UIKit:KeyboardSceneDelegate] Scene gained keyboard focus (scene: <UIWindowScene: 0x10765c280>, responder: (nil), wantsKB: N)
+2026-12-26 12:57:32.864 Df StoneSoupRevival[44758:176abb2] [com.apple.UIKit:KeyboardArbiterClientLog] isWritingToolsHandlingKeyboardTracking:Y (WT ready:Y, Arbiter ready:Y)
+2026-12-26 12:57:32.864 Df StoneSoupRevival[44758:176abb2] [com.apple.UIKit:KeyboardArbiterClientLog] -[_UIRemoteKeyboards prepareToMoveKeyboard:withIAV:isIAVRelevant:showing:notifyRemote:forScene:] position: {{0, 0}, {0, 0}} visible: 0; notifyRemote: 1; isMinimized: NO
+2026-12-26 12:57:32.866 Df StoneSoupRevival[44758:176abb2] [com.apple.UIKit:AppLifecycle] sceneOfRecord: sceneID: sceneID:com.pebblerocket.dcssrevival.uitests-default  persistentID: 7056469F-742B-4388-9A27-C84A06B42414
+2026-12-26 12:57:32.866 Df StoneSoupRevival[44758:176abb2] [com.apple.KeyboardArbiter:Client] setDeactivatedKeyboard:Y forScene:(nil) forSuppressionAssertion:NO (reason: setSuppressingKeyboard)
+2026-12-26 12:57:32.866 Df StoneSoupRevival[44758:176abb2] [com.apple.UIKit:UIPeripheralHost] setDeactivatedKeyboard: 1 forScene: (null) forSuppressionAssertion: 0
+2026-12-26 12:57:32.866 Df StoneSoupRevival[44758:176abb2] [com.apple.UIKit:Application] Acting on addition of deactivation reason: 8; deactivation reasons: 4128
+2026-12-26 12:57:32.867 Df StoneSoupRevival[44758:176abb2] (UIKitCore) Unbalanced calls to begin/end appearance transitions for <SDL_uikitviewcontroller: 0x107644000>.
+2026-12-26 12:57:32.867 Df StoneSoupRevival[44758:176abb2] (UIKitCore) Unbalanced calls to begin/end appearance transitions for <SDL_uikitviewcontroller: 0x107644000>.
+2026-12-26 12:57:32.868 Df StoneSoupRevival[44758:176abb2] [com.apple.UIKit:UIScreen] Evaluated capturing state as 0 on <UIScreen: 0x109e59040> for initial
+2026-12-26 12:57:32.868 Df StoneSoupRevival[44758:176abb2] [com.apple.UIKit:UIScreen] Evaluated capturing state as 0 on <UIScreen: 0x109e59040> for CADisplay KVO
+2026-12-26 12:57:32.868 Df StoneSoupRevival[44758:176abb2] [com.apple.UIKit:InterfaceStyle] Not push traits update to screen for new style 0, <_UIKeyboardInputScene: 0x109e80000> (KeyboardInputScene-com.apple.frontboard.systemappservices/FBSceneManager:sceneID%3Acom.pebblerocket.dcssrevival.uitests-default)
+2026-12-26 12:57:32.868 Df StoneSoupRevival[44758:176abb2] [com.apple.UIKit:InterfaceStyle] Should send trait collection or coordinate space update, interface style 1 -> 1, <_UIKeyboardInputScene: 0x109e80000> (KeyboardInputScene-com.apple.frontboard.systemappservices/FBSceneManager:sceneID%3Acom.pebblerocket.dcssrevival.uitests-default)
+2026-12-26 12:57:32.869 Df StoneSoupRevival[44758:176abb2] [com.apple.UIKit:InterfaceStyle] Not push traits update to screen for new style 0, <_UIKeyboardInputScene: 0x109e80000> (KeyboardInputScene-com.apple.frontboard.systemappservices/FBSceneManager:sceneID%3Acom.pebblerocket.dcssrevival.uitests-default)
+2026-12-26 12:57:32.869 Df StoneSoupRevival[44758:176abb2] [com.apple.UIKit:HomeAffordanceObservation] Initializing: <_UIHomeAffordanceSceneNotifier: 0x107671110>; with scene: <_UIKeyboardInputScene: 0x109e80000>
+2026-12-26 12:57:32.869 Df StoneSoupRevival[44758:176abb2] [com.apple.BacklightServices:scenes] 0x10778b810 setDelegate:<0x10778b8d0 _UIBacklightEnvironment> hasDelegate:YES for environment:KeyboardInputScene-com.apple.frontboard.systemappservices/FBSceneManager:sceneID%3Acom.pebblerocket.dcssrevival.uitests-default
+2026-12-26 12:57:32.869 Df StoneSoupRevival[44758:176abb2] [com.apple.UIKit:InterfaceStyle] Not push traits update to screen for new style 0, <_UIKeyboardInputScene: 0x109e80000> (KeyboardInputScene-com.apple.frontboard.systemappservices/FBSceneManager:sceneID%3Acom.pebblerocket.dcssrevival.uitests-default)
+2026-12-26 12:57:32.869 Df StoneSoupRevival[44758:176abb2] [com.apple.UIKit:EventDeferring] [0x109e99580] Initialized with scene: <_UIKeyboardInputScene: 0x109e80000>; behavior: <_UIEventDeferringBehavior_iOS: 0x109e953e0>; availableForProcess: 1, systemShellManagesKeyboardFocus: 1
+2026-12-26 12:57:32.869 Df StoneSoupRevival[44758:176abb2] [com.apple.UIKit:InterfaceStyle] Not push traits update to screen for new style 0, <_UIKeyboardInputScene: 0x109e80000> (KeyboardInputScene-com.apple.frontboard.systemappservices/FBSceneManager:sceneID%3Acom.pebblerocket.dcssrevival.uitests-default)
+2026-12-26 12:57:32.869 Df StoneSoupRevival[44758:176abb2] [com.apple.BackBoard:EventDelivery] policy observer <BKSHIDEventDeliveryPolicyObserver: 0x1076713b0; process scope; policy: UNKNOWN> added
+2026-12-26 12:57:32.869 Df StoneSoupRevival[44758:176abb2] [com.apple.BackBoard:EventDelivery] [BKSHIDEventObserver] set observing:YES
+2026-12-26 12:57:32.871 Df StoneSoupRevival[44758:176abb2] [com.apple.BackBoard:EventDelivery] policyStatus:<BKSHIDEventDeliveryPolicyObserver: 0x1076713b0; process scope; <target; generation: 25; finalStringToken>> was:(null)
+2026-12-26 12:57:32.871 Df StoneSoupRevival[44758:176abb2] [com.apple.BackBoard:EventDelivery] [BKSHIDEventObserver] 0x1076713b0 _UIKeyWindowSceneObserver-0x10778bb70 setToken:com.apple.UIKit.KeyboardManagement.hosted/com.apple.InputUI.keyboard:KeyboardInputScene-com.apple.frontboard.systemappservices%2FFBSceneManager%3AsceneID%253Acom.pebblerocket.dcssrevival.uitests-default
+2026-12-26 12:57:32.871 Df StoneSoupRevival[44758:176abb2] [com.apple.BackBoard:EventDelivery] policyStatus:<0x1076713b0; _UIKeyWindowSceneObserver-0x10778bb70; com.apple.UIKit.KeyboardManagement.hosted/com.apple.InputUI.keyboard:KeyboardInputScene-com.apple.frontboard.systemappservices%2FFBSceneManager%3AsceneID%253Acom.pebblerocket.dcssrevival.uitests-default; <none; generation: 0>> was:<target; generation: 25; finalStringToken>
+2026-12-26 12:57:32.871 Df StoneSoupRevival[44758:176abf9] [com.apple.BackBoard:EventDelivery] will update observations for 0 observers
+2026-12-26 12:57:32.871 Df StoneSoupRevival[44758:176abb2] [com.apple.UIKit:InterfaceStyle] Not push traits update to screen for new style 0, <_UIKeyboardInputScene: 0x109e80000> (KeyboardInputScene-com.apple.frontboard.systemappservices/FBSceneManager:sceneID%3Acom.pebblerocket.dcssrevival.uitests-default)
+2026-12-26 12:57:32.871 Df StoneSoupRevival[44758:176abb2] [com.apple.UIKit:InterfaceStyle] Not push traits update to screen for new style 0, <_UIKeyboardInputScene: 0x109e80000> (KeyboardInputScene-com.apple.frontboard.systemappservices/FBSceneManager:sceneID%3Acom.pebblerocket.dcssrevival.uitests-default)
+2026-12-26 12:57:32.871 Df StoneSoupRevival[44758:176abb2] [com.apple.UIKit:InterfaceStyle] Not push traits update to screen for new style 0, <_UIKeyboardInputScene: 0x109e80000> (KeyboardInputScene-com.apple.frontboard.systemappservices/FBSceneManager:sceneID%3Acom.pebblerocket.dcssrevival.uitests-default)
+2026-12-26 12:57:32.871 Df StoneSoupRevival[44758:176abb2] [com.apple.UIKit:InterfaceStyle] Not push traits update to screen for new style 0, <_UIKeyboardInputScene: 0x109e80000> (KeyboardInputScene-com.apple.frontboard.systemappservices/FBSceneManager:sceneID%3Acom.pebblerocket.dcssrevival.uitests-default)
+2026-12-26 12:57:32.871 Df StoneSoupRevival[44758:176abb2] [com.apple.UIKit:InterfaceStyle] Not push traits update to screen for new style 0, <_UIKeyboardInputScene: 0x109e80000> (KeyboardInputScene-com.apple.frontboard.systemappservices/FBSceneManager:sceneID%3Acom.pebblerocket.dcssrevival.uitests-default)
+2026-12-26 12:57:32.871 Df StoneSoupRevival[44758:176abb2] [com.apple.UIKit:InterfaceStyle] Not push traits update to screen for new style 0, <_UIKeyboardInputScene: 0x109e80000> (KeyboardInputScene-com.apple.frontboard.systemappservices/FBSceneManager:sceneID%3Acom.pebblerocket.dcssrevival.uitests-default)
+2026-12-26 12:57:32.871 Df StoneSoupRevival[44758:176abb2] [com.apple.UIKit:InterfaceStyle] Not push traits update to screen for new style 0, <_UIKeyboardInputScene: 0x109e80000> (KeyboardInputScene-com.apple.frontboard.systemappservices/FBSceneManager:sceneID%3Acom.pebblerocket.dcssrevival.uitests-default)
+2026-12-26 12:57:32.871 Df StoneSoupRevival[44758:176abb2] [com.apple.UIKit:InterfaceStyle] Not push traits update to screen for new style 0, <_UIKeyboardInputScene: 0x109e80000> (KeyboardInputScene-com.apple.frontboard.systemappservices/FBSceneManager:sceneID%3Acom.pebblerocket.dcssrevival.uitests-default)
+2026-12-26 12:57:32.871 Df StoneSoupRevival[44758:176abb2] [com.apple.UIKit:InterfaceStyle] Not push traits update to screen for new style 0, <_UIKeyboardInputScene: 0x109e80000> (KeyboardInputScene-com.apple.frontboard.systemappservices/FBSceneManager:sceneID%3Acom.pebblerocket.dcssrevival.uitests-default)
+2026-12-26 12:57:32.873 Df StoneSoupRevival[44758:176abb2] [com.apple.UIKit:InterfaceStyle] Not push traits update to screen for new style 0, <_UIKeyboardInputScene: 0x109e80000> (KeyboardInputScene-com.apple.frontboard.systemappservices/FBSceneManager:sceneID%3Acom.pebblerocket.dcssrevival.uitests-default)
+2026-12-26 12:57:32.873 Df StoneSoupRevival[44758:176abb2] [com.apple.UIKit:AppLifecycle] sceneOfRecord: sceneID: sceneID:com.pebblerocket.dcssrevival.uitests-default  persistentID: 7056469F-742B-4388-9A27-C84A06B42414
+2026-12-26 12:57:32.873 Df StoneSoupRevival[44758:176abb2] [com.apple.UIKit:InterfaceStyle] Scene did update interface style to 0, <_UIKeyboardInputScene: 0x109e80000> (KeyboardInputScene-com.apple.frontboard.systemappservices/FBSceneManager:sceneID%3Acom.pebblerocket.dcssrevival.uitests-default)
+2026-12-26 12:57:32.873 Df StoneSoupRevival[44758:176abb2] [com.apple.UIKit:InterfaceStyle] Push traits update to screen for new style 0, <_UIKeyboardInputScene: 0x109e80000> (KeyboardInputScene-com.apple.frontboard.systemappservices/FBSceneManager:sceneID%3Acom.pebblerocket.dcssrevival.uitests-default)
+2026-12-26 12:57:32.874 Df StoneSoupRevival[44758:176abb2] [com.apple.UIKit:InterfaceStyle] Not push traits update to screen for new style 0, <_UIKeyboardInputScene: 0x109e80000> (KeyboardInputScene-com.apple.frontboard.systemappservices/FBSceneManager:sceneID%3Acom.pebblerocket.dcssrevival.uitests-default)
+2026-12-26 12:57:32.874 Df StoneSoupRevival[44758:176abb2] [com.apple.UIKit:InterfaceStyle] Not push traits update to screen for new style 0, <_UIKeyboardInputScene: 0x109e80000> (KeyboardInputScene-com.apple.frontboard.systemappservices/FBSceneManager:sceneID%3Acom.pebblerocket.dcssrevival.uitests-default)
+2026-12-26 12:57:32.875 Df StoneSoupRevival[44758:176abb2] [com.apple.UIKit:ScenePostSettingsUpdateResponse] <_UIScenePostSettingsUpdateResponseComponent: 0x10778b990>: Scheduling <_UIScenePostSettingsUpdateWindowLayout: 0x10766db60>
+2026-12-26 12:57:32.876 Df StoneSoupRevival[44758:176abb2] [com.apple.UIKit:KeyboardScene] Notifying observers of geometry update -> app scene 1: {{0, 0}, {820, 1180}}, keyboard scene: 1: {{0, 0}, {820, 1180}}
+2026-12-26 12:57:32.876 Df StoneSoupRevival[44758:176abb2] [com.apple.UIKit:InterfaceStyle] Not push traits update to screen for new style 0, <_UIKeyboardInputScene: 0x109e80000> (KeyboardInputScene-com.apple.frontboard.systemappservices/FBSceneManager:sceneID%3Acom.pebblerocket.dcssrevival.uitests-default)
+2026-12-26 12:57:32.876 Df StoneSoupRevival[44758:176abb2] [com.apple.KeyboardArbiter:Client] applicationWillResume note:UIApplicationWillEnterForegroundNotification
+2026-12-26 12:57:32.877 Df StoneSoupRevival[44758:176abb2] [com.apple.KeyboardArbiter:Client] startConnection
+2026-12-26 12:57:32.884 Sd StoneSoupRevival[44758:0] (B76E27F9-3E90-367E-B5D5-8D8BDC140E09) IOHIDManager State
+{
+    DispatchQueue = 0;
+    RunLoop = 1;
+    createOptions = 0;
+    isOpen = 0;
+    openOptions = 0;
+}
+2026-12-26 12:57:32.885 Df StoneSoupRevival[44758:176abb2] [com.apple.FrontBoard:SceneExtension] Realizing settings extension <_UISceneMainMenuSettings> on FBSSceneSettings
+2026-12-26 12:57:32.886 Df StoneSoupRevival[44758:176abb2] [com.apple.UIKit:AppLifecycle] sceneOfRecord: sceneID: sceneID:com.pebblerocket.dcssrevival.uitests-default  persistentID: 7056469F-742B-4388-9A27-C84A06B42414
+2026-12-26 12:57:32.887 Df StoneSoupRevival[44758:176abb2] [com.apple.UIKit:AppLifecycle] sceneOfRecord: sceneID: sceneID:com.pebblerocket.dcssrevival.uitests-default  persistentID: 7056469F-742B-4388-9A27-C84A06B42414
+2026-12-26 12:57:32.888 Df StoneSoupRevival[44758:176abb2] [com.apple.UIKit:InterfaceStyle] Not push traits update to screen for new style 1, <UIWindowScene: 0x10765c280> (7056469F-742B-4388-9A27-C84A06B42414)
+2026-12-26 12:57:32.907 Df StoneSoupRevival[44758:176abb2] [com.apple.UIKit:InterfaceStyle] Not push traits update to screen for new style 1, <UIWindowScene: 0x10765c280> (7056469F-742B-4388-9A27-C84A06B42414)
+2026-12-26 12:57:32.907 Df StoneSoupRevival[44758:176abb2] [com.apple.UIKit:AppLifecycle] sceneOfRecord: sceneID: sceneID:com.pebblerocket.dcssrevival.uitests-default  persistentID: 7056469F-742B-4388-9A27-C84A06B42414
+2026-12-26 12:57:32.907 Df StoneSoupRevival[44758:176abb2] [com.apple.UIKit:Application] Deactivation reason removed: 12; deactivation reasons: 4128 -> 32; animating application lifecycle event: 1
+2026-12-26 12:57:32.907 Df StoneSoupRevival[44758:176abb2] [com.apple.KeyboardArbiter:Client] Send setDeactivating: N (-DeactivationReason:SuspendedEventsOnly)
+2026-12-26 12:57:32.908 Df StoneSoupRevival[44758:176abb2] [com.apple.UIKit:Application] Deactivation reason removed: 5; deactivation reasons: 32 -> 0; animating application lifecycle event: 0
+2026-12-26 12:57:32.908 Df StoneSoupRevival[44758:176abb2] [com.apple.KeyboardArbiter:Client] applicationDidBecomeActive (force:N)
+2026-12-26 12:57:32.908 A  StoneSoupRevival[44758:176abb2] (GameController) Notify ApplicationDidBecomeActive
+2026-12-26 12:57:32.909 Df StoneSoupRevival[44758:176abb2] [com.apple.KeyboardArbiter:Client] setDeactivatedKeyboard:N forScene:(nil) forSuppressionAssertion:NO (reason: setSuppressingKeyboard)
+2026-12-26 12:57:32.909 Df StoneSoupRevival[44758:176abb2] [com.apple.UIKit:UIPeripheralHost] setDeactivatedKeyboard: 0 forScene: (null) forSuppressionAssertion: 0
+2026-12-26 12:57:32.909 Df StoneSoupRevival[44758:176abb2] [com.apple.UIKit:UIPeripheralHost] setDeactivatedKeyboard, shouldUpdatePlacement: 1
+2026-12-26 12:57:32.909 Df StoneSoupRevival[44758:176abb2] [com.apple.UIKit:Application] Acting on removal of deactivation reason: 8; deactivation reasons: 0
+2026-12-26 12:57:32.909 Df StoneSoupRevival[44758:176abb2] [com.apple.UIKit:InterfaceStyle] Not push traits update to screen for new style 1, <UIWindowScene: 0x10765c280> (7056469F-742B-4388-9A27-C84A06B42414)
+2026-12-26 12:57:32.909 Df StoneSoupRevival[44758:176abb2] [com.apple.UIKit:DisplayLink] Legacy remapping target changed from '(null)' to '93CD9EE1-F436-4BB2-BE3C-524F086B8EA7'
+2026-12-26 12:57:32.909 Df StoneSoupRevival[44758:176abb2] [com.apple.UIKit:ScenePostSettingsUpdateResponse] <_UIScenePostSettingsUpdateResponseComponent: 0x1076f1ec0>: Scheduling <_UIScenePostSettingsUpdateWindowLayout: 0x10766d8e0>
+2026-12-26 12:57:32.910 Df StoneSoupRevival[44758:176abb2] [com.apple.UIKit:KeyboardScene] Notifying observers of geometry update -> app scene 1: {{0, 0}, {820, 1180}}, keyboard scene: 1: {{0, 0}, {820, 1180}}
+2026-12-26 12:57:32.910 Df StoneSoupRevival[44758:176abb2] [com.apple.UIKit:AppLifecycle] sceneOfRecord: sceneID: sceneID:com.pebblerocket.dcssrevival.uitests-default  persistentID: 7056469F-742B-4388-9A27-C84A06B42414
+2026-12-26 12:57:32.910 Df StoneSoupRevival[44758:176abb2] [com.apple.UIKit:InterfaceStyle] Scene did update interface style to 1, <_UIKeyboardInputScene: 0x109e80000> (KeyboardInputScene-com.apple.frontboard.systemappservices/FBSceneManager:sceneID%3Acom.pebblerocket.dcssrevival.uitests-default)
+2026-12-26 12:57:32.910 Df StoneSoupRevival[44758:176abb2] [com.apple.UIKit:InterfaceStyle] Push traits update to screen for new style 1, <_UIKeyboardInputScene: 0x109e80000> (KeyboardInputScene-com.apple.frontboard.systemappservices/FBSceneManager:sceneID%3Acom.pebblerocket.dcssrevival.uitests-default)
+2026-12-26 12:57:32.910 Df StoneSoupRevival[44758:176abb2] [com.apple.KeyboardArbiter:Client] startConnection callback handleKeyboardChange:Y (hasFocus:N hasActiveInput:N expectingInitialState:Y disabled:N hasInfo:Y isWritingTOols:N)
+2026-12-26 12:57:32.910 Df StoneSoupRevival[44758:176abb2] [com.apple.KeyboardArbiter:Client] handleKeyboardChange: set currentKeyboard:N (wasKeyboard:N)
+2026-12-26 12:57:32.911 Df StoneSoupRevival[44758:176abb2] [com.apple.UIKit:KeyboardSceneDelegate] forceReloadInputViews
+2026-12-26 12:57:32.911 Df StoneSoupRevival[44758:176abb2] [com.apple.UIKit:KeyboardSceneDelegate] Try reloading input views for responder:(nil) requiresKB:N force:Y scene-identity:com.apple.frontboard.systemappservices/FBSceneManager:sceneID%3Acom.pebblerocket.dcssrevival.uitests-default
+2026-12-26 12:57:32.911 Df StoneSoupRevival[44758:176abb2] [com.apple.UIKit:KeyboardSceneDelegate] Reloading input views for non-key-window scene responder:(nil) requiresKB:N force:Y scene-identity:com.apple.frontboard.systemappservices/FBSceneManager:sceneID%3Acom.pebblerocket.dcssrevival.uitests-default
+2026-12-26 12:57:32.911 Df StoneSoupRevival[44758:176abb2] [com.apple.UIKit:KeyboardSceneDelegate] _inputViewsForResponder: <(null): 0x0; >, automaticKeyboard: 0, force: 1
+2026-12-26 12:57:32.911 Df StoneSoupRevival[44758:176abb2] [com.apple.UIKit:KeyboardSceneDelegate] _inputViewsForResponder responderRequiresKeyboard:0, useKeyboard:0 (automaticKeyboardEnabled: 0, activeInstance:<(null): 0x0>, self.isOnScreen:0, requiresKBWhenFirstResponder:0, allowsSystemInputView:1, inputView:<(null): 0x0>)
+2026-12-26 12:57:32.911 Df StoneSoupRevival[44758:176abb2] [com.apple.UIKit:KeyboardSceneDelegate] _inputViewsForResponder returning: <<UIInputViewSet: 0x1076ab300>; (empty)>
+2026-12-26 12:57:32.911 Df StoneSoupRevival[44758:176abb2] [com.apple.UIKit:KeyboardSceneDelegate] setInputViews will not set input views: container window not yet created and input views are empty
+2026-12-26 12:57:32.911 Df StoneSoupRevival[44758:176abb2] [com.apple.UIKit:KeyboardScene] Keyboard scene for com.apple.frontboard.systemappservices/FBSceneManager:sceneID%3Acom.pebblerocket.dcssrevival.uitests-default successfully connected: com.apple.UIKit.KeyboardManagement.hosted/com.apple.InputUI.keyboard:KeyboardInputScene-com.apple.frontboard.systemappservices%2FFBSceneManager%3AsceneID%253Acom.pebblerocket.dcssrevival.uitests-default
+2026-12-26 12:57:32.911 Df StoneSoupRevival[44758:176abb2] [com.apple.UIKit:AppLifecycle] sceneOfRecord: sceneID: sceneID:com.pebblerocket.dcssrevival.uitests-default  persistentID: 7056469F-742B-4388-9A27-C84A06B42414
+2026-12-26 12:57:32.911 E  StoneSoupRevival[44758:176abb2] [com.apple.UIKit:Assert] -[UIApplication setStatusBarHidden:] API has been deprecated and is a no-op on 27.0 and later.
+2026-12-26 12:57:32.912 E  StoneSoupRevival[44758:176abb2] [com.apple.UIKit:Assert] -[UIApplication statusBarOrientation] API has been deprecated and is a no-op on 27.0 and later.
+2026-12-26 12:57:32.912 E  StoneSoupRevival[44758:176abb2] [com.apple.UIKit:Assert] -[UIApplication statusBarOrientation] API has been deprecated and is a no-op on 27.0 and later.
+2026-12-26 12:57:32.912 Df StoneSoupRevival[44758:176abb2] [com.apple.FrontBoard:SceneExtension] Ingesting properties from UIApplicationSceneClientSettings...
+2026-12-26 12:57:32.917 Df StoneSoupRevival[44758:176abb2] [com.apple.FrontBoard:SceneExtension] Realizing settings extension <UIApplicationSceneClientSettings[derived]> on FBSSceneClientSettings
+2026-12-26 12:57:33.122 Df StoneSoupRevival[44758:176abb2] [com.apple.Accessibility:AXCommon] Read Per-App on Init: Smart invert = (null)
+2026-12-26 12:57:33.314 E  StoneSoupRevival[44758:176abb2] [com.apple.libsqlite3:logging] table dbm already exists in "CREATE TABLE dbm (key STRING UNIQUE PRIMARY KEY,                  value STRING);"
+2026-12-26 12:57:33.336 E  StoneSoupRevival[44758:176abb2] [com.apple.libsqlite3:logging] table dbm already exists in "CREATE TABLE dbm (key STRING UNIQUE PRIMARY KEY,                  value STRING);"
+2026-12-26 12:57:33.336 E  StoneSoupRevival[44758:176abb2] [com.apple.libsqlite3:logging] table dbm already exists in "CREATE TABLE dbm (key STRING UNIQUE PRIMARY KEY,                  value STRING);"
+2026-12-26 12:57:33.340 E  StoneSoupRevival[44758:176abb2] [com.apple.libsqlite3:logging] table dbm already exists in "CREATE TABLE dbm (key STRING UNIQUE PRIMARY KEY,                  value STRING);"
+2026-12-26 12:57:33.340 E  StoneSoupRevival[44758:176abb2] [com.apple.libsqlite3:logging] table dbm already exists in "CREATE TABLE dbm (key STRING UNIQUE PRIMARY KEY,                  value STRING);"
+2026-12-26 12:57:33.345 E  StoneSoupRevival[44758:176abb2] [com.apple.libsqlite3:logging] table dbm already exists in "CREATE TABLE dbm (key STRING UNIQUE PRIMARY KEY,                  value STRING);"
+2026-12-26 12:57:33.345 E  StoneSoupRevival[44758:176abb2] [com.apple.libsqlite3:logging] table dbm already exists in "CREATE TABLE dbm (key STRING UNIQUE PRIMARY KEY,                  value STRING);"
+2026-12-26 12:57:33.358 E  StoneSoupRevival[44758:176abb2] [com.apple.libsqlite3:logging] table dbm already exists in "CREATE TABLE dbm (key STRING UNIQUE PRIMARY KEY,                  value STRING);"
+2026-12-26 12:57:33.359 E  StoneSoupRevival[44758:176abb2] [com.apple.libsqlite3:logging] table dbm already exists in "CREATE TABLE dbm (key STRING UNIQUE PRIMARY KEY,                  value STRING);"
+2026-12-26 12:57:33.363 E  StoneSoupRevival[44758:176abb2] [com.apple.libsqlite3:logging] table dbm already exists in "CREATE TABLE dbm (key STRING UNIQUE PRIMARY KEY,                  value STRING);"
+2026-12-26 12:57:33.364 E  StoneSoupRevival[44758:176abb2] [com.apple.libsqlite3:logging] table dbm already exists in "CREATE TABLE dbm (key STRING UNIQUE PRIMARY KEY,                  value STRING);"
+2026-12-26 12:57:33.367 A  StoneSoupRevival[44758:176abf9] (RunningBoardServices) didChangeInheritances
+2026-12-26 12:57:33.370 E  StoneSoupRevival[44758:176abb2] [com.apple.libsqlite3:logging] table dbm already exists in "CREATE TABLE dbm (key STRING UNIQUE PRIMARY KEY,                  value STRING);"
+2026-12-26 12:57:33.370 E  StoneSoupRevival[44758:176abb2] [com.apple.libsqlite3:logging] table dbm already exists in "CREATE TABLE dbm (key STRING UNIQUE PRIMARY KEY,                  value STRING);"
+2026-12-26 12:57:33.376 E  StoneSoupRevival[44758:176abb2] [com.apple.libsqlite3:logging] table dbm already exists in "CREATE TABLE dbm (key STRING UNIQUE PRIMARY KEY,                  value STRING);"
+2026-12-26 12:57:33.377 E  StoneSoupRevival[44758:176abb2] [com.apple.libsqlite3:logging] table dbm already exists in "CREATE TABLE dbm (key STRING UNIQUE PRIMARY KEY,                  value STRING);"
+2026-12-26 12:57:33.379 E  StoneSoupRevival[44758:176abb2] [com.apple.libsqlite3:logging] table dbm already exists in "CREATE TABLE dbm (key STRING UNIQUE PRIMARY KEY,                  value STRING);"
+2026-12-26 12:57:33.380 E  StoneSoupRevival[44758:176abb2] [com.apple.libsqlite3:logging] table dbm already exists in "CREATE TABLE dbm (key STRING UNIQUE PRIMARY KEY,                  value STRING);"
+2026-12-26 12:57:33.382 E  StoneSoupRevival[44758:176abb2] [com.apple.libsqlite3:logging] table dbm already exists in "CREATE TABLE dbm (key STRING UNIQUE PRIMARY KEY,                  value STRING);"
+2026-12-26 12:57:33.382 E  StoneSoupRevival[44758:176abb2] [com.apple.libsqlite3:logging] table dbm already exists in "CREATE TABLE dbm (key STRING UNIQUE PRIMARY KEY,                  value STRING);"
+2026-12-26 12:57:33.386 E  StoneSoupRevival[44758:176abb2] [com.apple.libsqlite3:logging] table dbm already exists in "CREATE TABLE dbm (key STRING UNIQUE PRIMARY KEY,                  value STRING);"
+2026-12-26 12:57:33.387 E  StoneSoupRevival[44758:176abb2] [com.apple.libsqlite3:logging] table dbm already exists in "CREATE TABLE dbm (key STRING UNIQUE PRIMARY KEY,                  value STRING);"
+2026-12-26 12:57:33.389 E  StoneSoupRevival[44758:176abb2] [com.apple.libsqlite3:logging] table dbm already exists in "CREATE TABLE dbm (key STRING UNIQUE PRIMARY KEY,                  value STRING);"
+2026-12-26 12:57:33.389 Df StoneSoupRevival[44758:176abb2] [com.apple.UIKit:AppLifecycle] sceneOfRecord: sceneID: sceneID:com.pebblerocket.dcssrevival.uitests-default  persistentID: 7056469F-742B-4388-9A27-C84A06B42414
+2026-12-26 12:57:33.389 Df StoneSoupRevival[44758:176abb2] [com.apple.UIKit:InterfaceStyle] Not push traits update to screen for new style 1, <UIWindowScene: 0x10765c280> (7056469F-742B-4388-9A27-C84A06B42414)
+2026-12-26 12:57:33.390 Df StoneSoupRevival[44758:176abb2] [com.apple.UIKit:AppLifecycle] sceneOfRecord: sceneID: sceneID:com.pebblerocket.dcssrevival.uitests-default  persistentID: 7056469F-742B-4388-9A27-C84A06B42414
+2026-12-26 12:57:33.390 Df StoneSoupRevival[44758:176abb2] [com.apple.UIKit:Orientation] <UIWindowScene: 0x10765c280> (7056469F-742B-4388-9A27-C84A06B42414) Scene will change interface orientation: landscapeRight (3)
+2026-12-26 12:57:33.390 Df StoneSoupRevival[44758:176abb2] [com.apple.UIKit:InterfaceStyle] Should send trait collection or coordinate space update, interface style 1 -> 1, <UIWindowScene: 0x10765c280> (7056469F-742B-4388-9A27-C84A06B42414)
+2026-12-26 12:57:33.390 Df StoneSoupRevival[44758:176abb2] [com.apple.UIKit:ScenePostSettingsUpdateResponse] <_UIScenePostSettingsUpdateResponseComponent: 0x1076f1ec0>: Scheduling <_UIScenePostSettingsUpdateWindowLayout: 0x10766dba0>
+2026-12-26 12:57:33.392 Df StoneSoupRevival[44758:176abb2] [com.apple.UIKit:KeyboardScene] Notifying observers of geometry update -> app scene 1: {{0, 0}, {820, 1180}}, keyboard scene: 3: {{0, 0}, {1180, 820}}
+2026-12-26 12:57:33.474 A  StoneSoupRevival[44758:176abf9] (RunningBoardServices) didChangeInheritances
+2026-12-26 12:57:35.706 Df StoneSoupRevival[44758:176abb2] [com.apple.network:] networkd_settings_read_from_file_locked initialized networkd settings by reading plist directly
+2026-12-26 12:57:35.706 Df StoneSoupRevival[44758:176abb2] [com.apple.network:] networkd_settings_read_from_file_locked initialized networkd settings by reading plist directly
+2026-12-26 12:57:35.706 Df StoneSoupRevival[44758:176abb2] [com.apple.network:activity] <nw_activity 50:1 [B4B0FE59-FEFC-4881-B37E-5E10C5D3DFA9] (global parent) (reporting strategy default) complete (reason success)> complete with reason 2 (success), duration 3654ms
+2026-12-26 12:57:35.706 Df StoneSoupRevival[44758:176abb2] [com.apple.network:activity] <nw_activity 50:2 [2BC6CCDA-71CF-4CC7-8796-9EABE2DC4A6D] (reporting strategy default) complete (reason success)> complete with reason 2 (success), duration 3655ms
+2026-12-26 12:57:35.706 Df StoneSoupRevival[44758:176abb2] [com.apple.network:activity] Unsetting the global parent activity <nw_activity 50:1 [B4B0FE59-FEFC-4881-B37E-5E10C5D3DFA9] (global parent) (reporting strategy default) complete (reason success)>
+2026-12-26 12:57:35.706 Df StoneSoupRevival[44758:176abb2] [com.apple.network:activity] Unset the global parent activity
+2026-12-26 12:57:35.706 Df StoneSoupRevival[44758:176abb2] [com.apple.app_launch_measurement:ApplicationLaunch] alm_release_pageins_recording_assertion: releasing pageins recording assertion
+2026-12-26 12:57:35.706 E  StoneSoupRevival[44758:176abf9] [com.apple.app_launch_measurement:General] Failed to send CA Event for app launch measurements for ca_event_type: 1 event_name: com.apple.app_launch_measurement.ExtendedLaunchMetrics

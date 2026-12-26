@@ -1,0 +1,65 @@
+{
+  "date_local": "2026-12-26",
+  "purpose": "Attempt the build 7 presentation test on a simulator and compare the last device-known-presenting source point, build 5.",
+  "simulator": {
+    "name": "DCSS-Stage1-iPad-20261226",
+    "udid": "121BE6D3-D0EE-4E1E-9D72-07D08D612D8E",
+    "device_type": "iPad A16",
+    "runtime": "iOS 27.2",
+    "state": "Booted",
+    "ownership": "Created for this test; no other simulator was operated."
+  },
+  "builds": [
+    {
+      "label": "build 5 source comparator",
+      "source_revision": "125793b8f8",
+      "bundle_id": "com.pebblerocket.dcssrevival.uitests",
+      "bundle_version": "1",
+      "launch_pid": 51367,
+      "result": "black app surface in immediate and settled screenshots",
+      "evidence": {
+        "immediate": "simulator-exact5-immediate.png",
+        "settled": "simulator-exact5-settled.png",
+        "console": "simulator-exact5-console.log",
+        "immediate_sha256": "d5343c901b4c0520710a67d07a37b499fe48fe820b213d99cf2f806a7208a348",
+        "settled_sha256": "90395fcfadb52caf00f05c931fd972c44a4a74068bde86a3acefb5c897a74348"
+      }
+    },
+    {
+      "label": "exact build 7 source",
+      "source_revision": "60f1682854b0dce9452d2175c07f975a06875549",
+      "bundle_id": "com.pebblerocket.dcssrevival.uitests",
+      "bundle_version": "7",
+      "launch_pid": 44758,
+      "result": "black app surface in immediate and settled screenshots",
+      "evidence": {
+        "immediate": "simulator-exact7-immediate.png",
+        "settled": "simulator-exact7-settled.png",
+        "console": "simulator-exact7-console.log",
+        "immediate_sha256": "7bea6d48c2e3944087d04e60dba064d4b242878d61365f1387dee9e3cd04c683",
+        "settled_sha256": "57166d1b636e9aa28dc303db209271a2c39da808501851a0d1a2691388172a8b"
+      }
+    }
+  ],
+  "trace_findings": {
+    "both_builds": [
+      "App process started and remained available for settled screenshot capture.",
+      "Simulator console recorded the UIApplicationSupportsIndirectInputEvents mouse-support notice.",
+      "Simulator console recorded two unbalanced begin/end appearance transition warnings for SDL_uikitviewcontroller.",
+      "No app-specific first-frame, draw, or present marker was emitted in the captured console output."
+    ],
+    "build7_only_warning_or_trace_divergence": "None identified in these captured startup traces."
+  },
+  "bisection": {
+    "status": "not narrowed",
+    "reason": "The simulator does not provide a presenting build 5 baseline: exact build 5 and exact build 7 both show black. This cannot distinguish a simulator/runtime limitation from a source defect already present by build 5, so it cannot identify the first failing revision in 5-to-7.",
+    "device_fact": "Build 5 is device-known-presenting; that fact does not make this simulator run a valid positive control."
+  },
+  "scope": {
+    "synthetic_or_throwaway_state_only": true,
+    "physical_devices_touched": false,
+    "player_bundle_or_container_touched": false,
+    "build8_created": false,
+    "stage2_started": false
+  }
+}
