@@ -5015,6 +5015,78 @@ command_type describe_item_popup(const item_def &item,
 }
 
 #if defined(USE_TILE_LOCAL) && defined(REVIVAL_IOS)
+// Build 25: the '@' character-status output, captured by
+// display_char_status() in player.cc, presented in the same popup as
+// item and monster descriptions instead of the message area. The text
+// is shown verbatim (plain formatted_string, no markup parsing), in a
+// scroller, with the usual touch Scroll/Close controls.
+void show_char_status_popup(const string &status_text)
+{
+    auto vbox = make_shared<Box>(Widget::VERT);
+    auto title_hbox = make_shared<Box>(Widget::HORZ);
+
+    auto title = make_shared<Text>();
+    title->set_text(formatted_string("Character status"));
+    title->set_margin_for_sdl(0, 0, 0, 10);
+    title_hbox->add_child(std::move(title));
+
+    title_hbox->set_cross_alignment(Widget::CENTER);
+    title_hbox->set_margin_for_crt(0, 0, 1, 0);
+    title_hbox->set_margin_for_sdl(0, 0, 20, 0);
+    vbox->add_child(std::move(title_hbox));
+
+    bool done = false;
+    auto scroller = make_shared<Scroller>();
+    auto text = make_shared<Text>(formatted_string(status_text));
+    text->set_wrap_text(true);
+    scroller->set_child(text);
+    vbox->add_child(scroller);
+
+    auto touch_targets = make_shared<revival_touch_target_state>();
+    touch_targets->done = &done;
+    auto touch_controls = make_shared<Box>(Widget::HORZ);
+    touch_controls->add_child(touch_targets->add("Scroll up", [&]() {
+        scroller->set_scroll(scroller->get_scroll()
+            - max(44, scroller->get_region().height - 44));
+    }));
+    touch_controls->add_child(touch_targets->add("Scroll down", [&]() {
+        scroller->set_scroll(scroller->get_scroll()
+            + max(44, scroller->get_region().height - 44));
+    }));
+    touch_controls->add_child(touch_targets->add("Close", [&]() {
+        done = true;
+    }));
+    vbox->add_child(touch_controls);
+
+    vbox->max_size().width = tiles.get_crt_font()->char_width()*80;
+
+    auto popup = make_shared<ui::Popup>(std::move(vbox));
+
+    popup->on_mousedown_event([&](const MouseEvent& ev) {
+        return ev.button() == MouseEvent::Button::Left;
+    });
+    popup->on_mouseup_event([&](const MouseEvent& ev) {
+        if (ev.button() != MouseEvent::Button::Left)
+            return false;
+        touch_targets->disarm();
+        return true;
+    });
+    popup->on_keydown_event([&](const KeyEvent& ev) {
+        if (ui::key_exits_popup(ev.key(), true))
+        {
+            done = true;
+            return true;
+        }
+        if (scroller->on_event(ev))
+            return true;
+        return false;
+    });
+
+    ui::run_layout(std::move(popup), done);
+}
+#endif
+
+#if defined(USE_TILE_LOCAL) && defined(REVIVAL_IOS)
 bool describe_bag_item(item_def &item)
 {
     bool amount_requested = false;

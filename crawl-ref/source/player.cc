@@ -3722,6 +3722,37 @@ bool dur_expiring(duration_type dur)
     return value <= duration_expire_point(dur);
 }
 
+#if defined(USE_TILE_LOCAL) && defined(REVIVAL_IOS)
+// Build 25 (iOS): display_char_status() captures the lines it would have
+// printed and presents them in the description popup (describe.cc:
+// show_char_status_popup) instead of dumping them into the message area.
+// The capture sink is only ever set for the duration of that one call, so
+// every other build and every other message path is byte-identical.
+static string *_revival_char_status_capture = nullptr;
+#endif
+
+static void _char_status_mpr(const string &msg)
+{
+#if defined(USE_TILE_LOCAL) && defined(REVIVAL_IOS)
+    if (_revival_char_status_capture)
+    {
+        *_revival_char_status_capture += msg;
+        *_revival_char_status_capture += "\n";
+        return;
+    }
+#endif
+    mpr(msg);
+}
+
+static void _char_status_mprf(const char *fmt, ...)
+{
+    va_list argp;
+    va_start(argp, fmt);
+    const string msg = vmake_stringf(fmt, argp);
+    va_end(argp);
+    _char_status_mpr(msg);
+}
+
 static void _display_char_status(int value, const char *fmt, ...)
 {
     va_list argp;
@@ -3730,9 +3761,9 @@ static void _display_char_status(int value, const char *fmt, ...)
     string msg = vmake_stringf(fmt, argp);
 
     if (you.wizard)
-        mprf("%s (%d).", msg.c_str(), value);
+        _char_status_mprf("%s (%d).", msg.c_str(), value);
     else
-        mprf("%s.", msg.c_str());
+        _char_status_mprf("%s.", msg.c_str());
 
     va_end(argp);
 }
@@ -3817,7 +3848,7 @@ static void _display_attack_delay(const item_def *offhand)
                          shield_penalty ? "shield" : "armour");
     }
 
-    mprf("Your attack delay is about %.1f%s%s.",
+    _char_status_mprf("Your attack delay is about %.1f%s%s.",
          delay / 10,
          at_min_delay ?
             " (and cannot be improved with additional weapon skill)" : "",
@@ -3837,10 +3868,10 @@ static void _display_damage_rating(const item_def *weapon)
         weapon_name = "unarmed combat";
 
     if (weapon && is_unrandom_artefact(*weapon, UNRAND_WOE))
-        mpr(uppercase_first(damage_rating(weapon)));
+        _char_status_mpr(uppercase_first(damage_rating(weapon)));
     else
     {
-        mprf("Your damage rating with %s is about %s",
+        _char_status_mprf("Your damage rating with %s is about %s",
              weapon_name.c_str(),
              damage_rating(weapon).c_str());
     }
@@ -3852,28 +3883,32 @@ static string _constriction_description();
 
 void display_char_status()
 {
+#if defined(USE_TILE_LOCAL) && defined(REVIVAL_IOS)
+    string captured_status;
+    _revival_char_status_capture = &captured_status;
+#endif
     const int halo_size = you.halo_radius();
     if (halo_size >= 0)
     {
         if (halo_size > 5)
-            mpr("You are illuminated by a large divine halo.");
+            _char_status_mpr("You are illuminated by a large divine halo.");
         else if (halo_size > 3)
-            mpr("You are illuminated by a divine halo.");
+            _char_status_mpr("You are illuminated by a divine halo.");
         else
-            mpr("You are illuminated by a small divine halo.");
+            _char_status_mpr("You are illuminated by a small divine halo.");
     }
     else if (you.haloed())
-        mpr("An external divine halo illuminates you.");
+        _char_status_mpr("An external divine halo illuminates you.");
 
     status_info inf;
     for (unsigned i = 0; i <= STATUS_LAST_STATUS; ++i)
     {
         if (fill_status_info(i, inf) && !inf.long_text.empty())
-            mpr(inf.long_text);
+            _char_status_mpr(inf.long_text);
     }
     string cinfo = _constriction_description();
     if (!cinfo.empty())
-        mpr(cinfo);
+        _char_status_mpr(cinfo);
 
     const item_def* offhand = you.offhand_weapon();
     _display_movement_speed();
@@ -3888,11 +3923,15 @@ void display_char_status()
         || innate_stat(STAT_INT) != you.intel()
         || innate_stat(STAT_DEX) != you.dex())
     {
-        mprf("Your base attributes are Str %d, Int %d, Dex %d.",
+        _char_status_mprf("Your base attributes are Str %d, Int %d, Dex %d.",
              innate_stat(STAT_STR),
              innate_stat(STAT_INT),
              innate_stat(STAT_DEX));
     }
+#if defined(USE_TILE_LOCAL) && defined(REVIVAL_IOS)
+    _revival_char_status_capture = nullptr;
+    show_char_status_popup(captured_status);
+#endif
 }
 
 bool player::clarity(bool items) const
