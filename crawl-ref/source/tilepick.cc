@@ -4472,7 +4472,7 @@ tileidx_t tileidx_command(const command_type cmd)
     case CMD_CYCLE_QUIVER_FORWARD:
     case CMD_CYCLE_QUIVER_BACKWARD:
     case CMD_SWAP_QUIVER_RECENT:
-        return TILEG_CMD_AUTOFIRE; // reuse the quiver fire action tile
+        return TILEG_CMD_AUTOFIGHT; // reuse the autofight/autofire action tile
     case CMD_SEARCH_STASHES:
         return TILEG_CMD_SEARCH_STASHES;
     case CMD_REPLAY_MESSAGES:

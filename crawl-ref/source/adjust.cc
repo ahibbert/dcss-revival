@@ -16,6 +16,7 @@
 #include "message.h"
 #include "prompt.h"
 #include "spl-util.h"
+#include "stringutil.h"
 #include "ui.h"
 
 #if defined(REVIVAL_IOS) && defined(USE_TILE_LOCAL)

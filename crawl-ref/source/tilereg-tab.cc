@@ -6,6 +6,7 @@
 #include "tilereg-tab.h"
 #ifdef REVIVAL_IOS
 #include "tilebuf.h"
+#include "tilefont.h"
 #include "tilesdl.h"
 #endif
 
