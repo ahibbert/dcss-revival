@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
 """Pure host regression for iOS keyboard/safe-area/cluster geometry."""
 from pathlib import Path
+import os
 import subprocess
 import tempfile
 
 ROOT = Path(__file__).resolve().parents[2]
 HEADER = ROOT / "crawl-ref/source/RevivalMore.h"
-TMP = ROOT.parent / "tmp"
+TMP = Path(os.environ.get("TMPDIR", ROOT / "tmp"))
 
 SOURCE = r'''#include <cassert>
 #include <cmath>

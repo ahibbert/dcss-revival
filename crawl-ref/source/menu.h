@@ -25,6 +25,9 @@
 #include "ui.h"
 
 class formatted_string;
+#if defined(REVIVAL_IOS) && defined(USE_TILE_LOCAL)
+struct revival_touch_target_state;
+#endif
 
 enum MenuEntryLevel
 {
@@ -433,6 +436,10 @@ protected:
     KeymapContext m_kmc;
 
     resumable_line_reader *m_filter;
+#if defined(REVIVAL_IOS) && defined(USE_TILE_LOCAL)
+    bool m_revival_menu_done;
+    shared_ptr<revival_touch_target_state> m_revival_search_touch;
+#endif
 
     struct {
         shared_ptr<ui::Popup> popup;

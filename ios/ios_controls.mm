@@ -2265,6 +2265,19 @@ void RevivalSetInteractionPrompt(const char *text)
     });
 }
 
+// Genuine game text prompts own the system keyboard for their lifetime.
+// This path is independent of the KB troubleshooting button and keeps that
+// button's explicit toggle semantics intact.
+void RevivalSetPromptTextInput(bool active)
+{
+    if (SDL_IsTextInputActive() == active)
+        return;
+    if (active)
+        SDL_StartTextInput();
+    else
+        SDL_StopTextInput();
+}
+
 void RevivalClearInteractionPrompt()
 {
     dispatch_async(dispatch_get_main_queue(), ^{

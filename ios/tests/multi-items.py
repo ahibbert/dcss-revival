@@ -7,7 +7,27 @@ import tempfile
 game = Path(__file__).resolve().parents[2] / "crawl-ref/source"
 src = (game / "invent.cc").read_text()
 menu = (game / "menu.cc").read_text()
+ui = (game / "ui.cc").read_text()
 target = (game / "revival-touch-target.h").read_text()
+
+# Host/source proof for tap selection: UIMenu emits CK_MOUSE_B1 on a valid
+# press/release pair; Menu::get_command maps that to toggle-selected when the
+# menu has MF_MULTISELECT, which process_command applies to the hovered row.
+mouse_start = menu.index("bool UIMenu::on_event(const Event& ev)")
+mouse_end = menu.index("void UIMenu::mark_buffers_dirty", mouse_start)
+mouse = menu[mouse_start:mouse_end]
+keymap_start = menu.index("command_type Menu::get_command(int keyin)")
+keymap_end = menu.index("bool Menu::process_key", keymap_start)
+keymap = menu[keymap_start:keymap_end]
+toggle_start = menu.index("case CMD_MENU_TOGGLE_SELECTED:", menu.index("bool Menu::process_command("))
+toggle = menu[toggle_start:menu.index("case CMD_MENU_SELECT_ALL:", toggle_start)]
+assert "Event::Type::MouseDown" in mouse
+assert "Event::Type::MouseUp" in mouse
+assert "key = event.button() == MouseEvent::Button::Right || held" in mouse
+assert "? CK_MOUSE_B2 : CK_MOUSE_B1" in mouse
+assert "is_set(MF_MULTISELECT)" in keymap and "CMD_MENU_TOGGLE_SELECTED" in keymap
+assert "select_item_index(last_hovered, MENU_SELECT_INVERT)" in toggle
+assert "deliver_event(mouse_event)" in ui and "Event::Type::MouseDown" in ui
 
 def block(s, start, end="\n}"):
     i = s.index(start)

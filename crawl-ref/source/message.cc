@@ -7,6 +7,8 @@
 #ifdef REVIVAL_IOS
 extern void RevivalSetInteractionPrompt(const char *text);
 extern void RevivalClearInteractionPrompt();
+extern void RevivalSetPromptTextInput(bool active);
+#include <SDL.h>
 #include "RevivalMore.h"
 #endif
 
@@ -1652,6 +1654,13 @@ void msgwin_got_input()
 int msgwin_get_line(string prompt, char *buf, int len,
                     input_history *mh, const string &fill)
 {
+#ifdef REVIVAL_IOS
+    struct prompt_text_input_scope
+    {
+        prompt_text_input_scope() { RevivalSetPromptTextInput(true); }
+        ~prompt_text_input_scope() { RevivalSetPromptTextInput(false); }
+    } text_input_scope;
+#endif
     bool use_popup = !crawl_state.need_save || ui::has_layout();
 
     int ret;

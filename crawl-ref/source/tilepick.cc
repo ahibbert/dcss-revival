@@ -4494,6 +4494,14 @@ tileidx_t tileidx_command(const command_type cmd)
         return TILEG_CMD_DISPLAY_CHARACTER_STATUS;
     case CMD_DISPLAY_KNOWN_OBJECTS:
         return TILEG_CMD_KNOWN_ITEMS;
+    case CMD_LIST_GOLD:
+    case CMD_LIST_JEWELLERY:
+    case CMD_LIST_ARMOUR:
+        return TILEG_CMD_DISPLAY_INVENTORY;
+    case CMD_DISPLAY_RUNES:
+        return TILEG_CMD_KNOWN_ITEMS;
+    case CMD_MAKE_NOTE:
+        return TILEG_CMD_REPLAY_MESSAGES;
     case CMD_SAVE_GAME_NOW:
     case CMD_SAVE_GAME:
         return TILEG_CMD_SAVE_GAME_NOW;

@@ -18,6 +18,10 @@
 #include "spl-util.h"
 #include "ui.h"
 
+#if defined(REVIVAL_IOS) && defined(USE_TILE_LOCAL)
+#include "revival-touch-picker.h"
+#endif
+
 #ifdef USE_TILE_WEB
     #include "tileweb.h"
 #endif
@@ -82,7 +86,32 @@ void adjust_item(int selector, item_def* to_adjust)
         mprf_nocap("%s", to_adjust->name(DESC_INVENTORY_EQUIP).c_str());
     }
 
-    const int to_slot = prompt_invent_item("Adjust to which letter? ",
+    int to_slot;
+#if defined(REVIVAL_IOS) && defined(USE_TILE_LOCAL)
+    if (to_adjust)
+    {
+        vector<string> slots;
+        slots.reserve(ENDOFPACK);
+        for (int i = 0; i < ENDOFPACK; ++i)
+        {
+            string label = make_stringf("%c — ", index_to_letter(i));
+            label += you.inv[i].defined()
+                ? you.inv[i].name(DESC_A)
+                : "(empty slot)";
+            slots.push_back(label);
+        }
+        const int chosen = revival_touch_pick("Adjust to which letter?", slots,
+                                              "adjust-inventory-slot");
+        if (chosen < 0)
+        {
+            canned_msg(MSG_OK);
+            return;
+        }
+        to_slot = chosen;
+    }
+    else
+#endif
+    to_slot = prompt_invent_item("Adjust to which letter? ",
                                            menu_type::invlist,
                                            selector, OPER_ANY,
                                            invprompt_flag::unthings_ok

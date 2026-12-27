@@ -45,6 +45,10 @@
 #include "outer-menu.h"
 #include "revival-touch-target.h"
 
+#ifdef REVIVAL_IOS
+extern void RevivalSetPromptTextInput(bool active);
+#endif
+
 using namespace ui;
 
 static void _choose_gamemode_map(newgame_def& ng, newgame_def& ng_choice,
@@ -829,6 +833,12 @@ static void _choose_name(newgame_def& ng, newgame_def& choice)
         return true;
     });
 
+    // Name entry uses a resumable TextEntry instead of msgwin_get_line, so
+    // explicitly give its sanctioned custom-name field the same keyboard
+    // lifetime as the other genuine text prompts.
+#ifdef REVIVAL_IOS
+    RevivalSetPromptTextInput(true);
+#endif
     ui::push_layout(std::move(popup));
     while (!done && !crawl_state.seen_hups)
     {
@@ -840,8 +850,15 @@ static void _choose_name(newgame_def& ng, newgame_def& choice)
 #ifdef REVIVAL_IOS
         if (overwrite_prompt)
         {
+#ifdef REVIVAL_IOS
+            RevivalSetPromptTextInput(false);
+#endif
             done = _confirm_name_overwrite(ng.name, cancel) || cancel;
             overwrite_prompt = false;
+#ifdef REVIVAL_IOS
+            if (!done && !cancel && !crawl_state.seen_hups)
+                RevivalSetPromptTextInput(true);
+#endif
             continue;
         }
 #else
@@ -854,6 +871,9 @@ static void _choose_name(newgame_def& ng, newgame_def& choice)
         ui::pump_events();
     }
     ui::pop_layout();
+#ifdef REVIVAL_IOS
+    RevivalSetPromptTextInput(false);
+#endif
 
     if (cancel || crawl_state.seen_hups)
         game_ended(game_exit::abort);

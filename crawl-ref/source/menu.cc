@@ -25,6 +25,12 @@
 #include "libutil.h"
 #include "macro.h"
 #include "message.h"
+#ifdef REVIVAL_IOS
+extern void RevivalSetPromptTextInput(bool active);
+#endif
+#if defined(REVIVAL_IOS) && defined(USE_TILE_LOCAL)
+#include "revival-touch-target.h"
+#endif
 #ifdef USE_TILE
  #include "mon-util.h"
 #endif
@@ -1372,6 +1378,9 @@ Menu::Menu(int _flags, const string& tagname, KeymapContext kmc)
     select_filter(), highlighter(new MenuHighlighter), num(-1), lastch(0),
     alive(false), more_needs_init(true), remap_numpad(true),
     last_hovered(-1), m_kmc(kmc), m_filter(nullptr)
+#if defined(REVIVAL_IOS) && defined(USE_TILE_LOCAL)
+    , m_revival_menu_done(false)
+#endif
 {
     m_ui.menu = make_shared<UIMenu>(this);
     m_ui.scroller = make_shared<UIMenuScroller>();
@@ -1391,6 +1400,19 @@ Menu::Menu(int _flags, const string& tagname, KeymapContext kmc)
     m_ui.vbox->add_child(scroller_wrap);
 #endif
     m_ui.vbox->add_child(m_ui.more);
+#if defined(REVIVAL_IOS) && defined(USE_TILE_LOCAL)
+    if (is_set(MF_ALLOW_FILTER))
+    {
+        m_revival_search_touch = make_shared<revival_touch_target_state>();
+        m_revival_search_touch->done = &m_revival_menu_done;
+        auto footer = make_shared<Box>(Widget::HORZ);
+        footer->add_child(m_revival_search_touch->add("Search", [this]() {
+            if (alive && m_ui.popup && ui::top_layout() == m_ui.popup)
+                process_command(CMD_MENU_SEARCH);
+        }));
+        m_ui.vbox->add_child(footer);
+    }
+#endif
     m_ui.scroller->set_child(m_ui.menu);
 
     set_flags(flags);
@@ -1727,6 +1749,9 @@ vector<MenuEntry *> Menu::show(bool reuse_selections)
 
 void Menu::do_menu()
 {
+#if defined(REVIVAL_IOS) && defined(USE_TILE_LOCAL)
+    m_revival_menu_done = false;
+#endif
     bool done = false;
     m_ui.popup = make_shared<UIMenuPopup>(m_ui.vbox, this);
 
@@ -1822,6 +1847,13 @@ bool Menu::filter_with_regex(const char *re)
 
 bool Menu::title_prompt(char linebuf[], int bufsz, const char* prompt, string help_tag)
 {
+#ifdef REVIVAL_IOS
+    struct prompt_text_input_scope
+    {
+        prompt_text_input_scope() { RevivalSetPromptTextInput(true); }
+        ~prompt_text_input_scope() { RevivalSetPromptTextInput(false); }
+    } text_input_scope;
+#endif
     bool validline;
 
     ASSERT(!m_filter);

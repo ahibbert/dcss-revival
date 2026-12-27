@@ -1,8 +1,8 @@
 # Keyboard-Free Audit — DCSS Revival (iOS)
 
-**Date:** 28 December 2026 · **Build audited:** 25 (source HEAD `973c0c253e`,
-branch `revival/0.35.0-ios`) · **Phase:** 1 of 2 (audit only; implementation
-is Phase 2)
+**Date:** 28 December 2026 · **Build audited:** 25 (source baseline
+`973c0c253e`, branch `revival/0.35.0-ios`) · **Phase:** 2 source outcomes
+recorded; no new build or device verification performed
 
 ## Why this audit exists
 
@@ -101,17 +101,24 @@ directional families grouped):
 
 | Classification | Count |
 |---|---|
-| Graphical (incl. covered in substance by a graphical equivalent) | 43 |
-| Panel (graphical but buried) | 3 |
-| Partial (graphical entry, key-driven step inside) | 3 |
-| GAP — keyboard-only | 21 |
+| Graphical (incl. covered in substance by a graphical equivalent) | 58 |
+| Panel (graphical but buried) | 1 |
+| Partial (graphical entry, key-driven step inside) | 2 |
+| GAP — keyboard-only | 9 |
 | Not needed / not applicable on iOS | 4 |
 
-Targeting context: every primary function is graphical (aim cluster,
-tap-to-aim, `target_options()` chooser); 3 gaps, all minor/obscure.
+The nine remaining main-context keyboard-only rows are accepted shortcuts or
+low-frequency display toggles listed under Phase 2 outcomes. The attack-toward-
+empty-square variant remains Partial: tapping an adjacent monster covers normal
+attacks, while deliberately attacking empty floor is a niche technique. The
+doll editor is a separate source finding: its entry is tap-reachable, but its
+editing controls have no source mouse handler (see Phase 2 outcomes).
+
+Targeting context: every function is graphical after the Phase 2 chooser
+additions (aim cluster, tap-to-aim, and `target_options()`).
 Level-map context: every command is graphical or panel via the map
 cluster, `map_options()` and the Navigation palette.
-Menus: graphical, with two exceptions (in-menu examine, menu search).
+Menus: graphical, including long-press examine and the Search footer.
 Character creation: graphical except name entry (sanctioned text, below).
 
 ## Main-game table
@@ -126,10 +133,10 @@ Character creation: graphical except name entry (sanctioned text, below).
 | `o` | CMD_EXPLORE | Native Auto button; Action tile | Graphical | ios_controls.mm `startAutoExplore` |
 | `v` | CMD_PRIMARY_ATTACK | Tap adjacent monster | Graphical | tilereg-dgn.cc |
 | `f` | CMD_FIRE | Tap distant monster (quiver primary); bag popup Fire | Graphical | tilereg-dgn.cc `_handle_distant_monster`; describe.cc |
-| `p` | CMD_AUTOFIRE | — | **GAP** (minor) | cmd-keys.h only |
-| Tab | CMD_AUTOFIGHT | — | **GAP** (core loop) | cmd-keys.h only |
+| `p` | CMD_AUTOFIRE | Action palette | Graphical | tilereg-cmd.h; P1 |
+| Tab | CMD_AUTOFIGHT | Action palette | Graphical | tilereg-cmd.h; P1 |
 | `z` | CMD_CAST_SPELL | Spells tab: tap spell casts | Graphical | tilereg-spl.cc |
-| `Z` | CMD_FORCE_CAST_SPELL | — | **GAP** (minor) | cmd-keys.h only |
+| `Z` | CMD_FORCE_CAST_SPELL | Action palette; standard cast tile | Graphical | tilereg-cmd.h; tilepick.cc; P2 |
 | `I` | CMD_DISPLAY_SPELLS | Spells tab (the list itself) | Graphical | tilereg-spl.cc (describing one spell is right-click only — minor note) |
 | `M` | CMD_MEMORISE_SPELL | Memorise tab: tap spell learns it; Action tile | Graphical | tilereg-mem.cc |
 | `a` | CMD_USE_ABILITY | Abilities tab: tap ability activates | Graphical | tilereg-abl.cc |
@@ -137,7 +144,7 @@ Character creation: graphical except name entry (sanctioned text, below).
 | `i` | CMD_DISPLAY_INVENTORY | Native Bag button (Item tab) | Graphical | ios_controls.mm `toggleBag` |
 | `g` `,` | CMD_PICKUP | Tap own square / floor-item tap / popup Pickup | Graphical | tilereg-dgn.cc; tilereg-inv.cc; describe.cc |
 | `d` | CMD_DROP | Action tile (drop menu); popup Drop + amount chooser | Graphical | tilereg-cmd.h; describe.cc |
-| `D` | CMD_DROP_LAST | — | **GAP** (minor; popup drop covers the need) | cmd-keys.h only |
+| `D` | CMD_DROP_LAST | Action palette | Graphical | tilereg-cmd.h; P2 |
 | `e` | CMD_EQUIP | Popup Wield/Wear actions per item | Graphical (substance) | describe.cc `_allowed_actions` |
 | `c` | CMD_UNEQUIP | Popup Unwield/Remove actions per item | Graphical (substance) | describe.cc `_allowed_actions` |
 | `w` | CMD_WIELD_WEAPON / CMD_UNWIELD_WEAPON | Popup actions | Graphical | describe.cc `_allowed_actions` |
@@ -147,13 +154,13 @@ Character creation: graphical except name entry (sanctioned text, below).
 | `r` | CMD_READ | Popup action (scrolls) | Graphical | describe.cc `_allowed_actions` |
 | `V` | CMD_EVOKE | Popup action (evokables) | Graphical | describe.cc `_allowed_actions` |
 | `Q` | CMD_QUIVER_ITEM | Popup action | Graphical | describe.cc `_allowed_actions` |
-| `'` | CMD_WEAPON_SWAP | — | **GAP** (minor; popup wield covers the need) | cmd-keys.h only |
-| `(` `)` `]` | CMD_CYCLE_QUIVER_FORWARD / BACKWARD, CMD_SWAP_QUIVER_RECENT | In-targeting equivalents exist (chooser Tools page); main context key-only | **GAP** (minor) | directn.cc `target_options`; cmd-keys.h |
+| `'` | CMD_WEAPON_SWAP | Action palette | Graphical | tilereg-cmd.h; P2 |
+| `(` `)` `]` | CMD_CYCLE_QUIVER_FORWARD / BACKWARD, CMD_SWAP_QUIVER_RECENT | Action palette | Graphical | tilereg-cmd.h; P2 |
 | `O` | CMD_OPEN_DOOR | Tap adjacent closed door (travel handles it) | Graphical | tilereg-dgn.cc `click_travel` |
 | `C` | CMD_CLOSE_DOOR | Tap adjacent open door | Graphical | tilereg-dgn.cc `click_travel` |
 | `<` `>` | CMD_GO_UPSTAIRS / CMD_GO_DOWNSTAIRS | Tap stairs square, or tap own square on stairs | Graphical | tilereg-dgn.cc |
 | `X` | CMD_DISPLAY_MAP | Navigation palette tile (minimap right-click route is unreachable by touch) | Panel | tilereg-cmd.h; tilereg-map.cc |
-| `x` | CMD_LOOK_AROUND | — (in-mode controls exist once entered; map-mode Look covers inspection in substance) | **GAP** (entry point) | directn.cc; viewmap.cc |
+| `x` | CMD_LOOK_AROUND | Action palette Look row | Graphical | tilereg-cmd.h; P1 |
 | `@` | CMD_DISPLAY_CHARACTER_STATUS | Native Char button → description popup | Graphical | ios_controls.mm `showCharacterInfo` |
 | `%` | CMD_RESISTS_SCREEN | System palette tile; stat-area tap | Graphical | tilereg-cmd.h; tilereg-stat.cc |
 | `^` | CMD_DISPLAY_RELIGION | System palette tile | Graphical | tilereg-cmd.h |
@@ -168,25 +175,25 @@ Character creation: graphical except name entry (sanctioned text, below).
 | `S` | CMD_SAVE_GAME | Game menu / gear "Return to main menu" (`~` then `S`) | Graphical (substance) | ios_controls.mm |
 | Ctrl-S | CMD_SAVE_GAME_NOW | System palette tile | Graphical | tilereg-cmd.h |
 | Ctrl-Q | CMD_QUIT | Game menu Quit entry | Graphical (substance) | cmd-keys.h; Menu |
-| `}` | CMD_DISPLAY_RUNES | — (runes also shown on the overmap screen) | **GAP** (minor) | cmd-keys.h only |
-| `$` `"` `[` | CMD_LIST_GOLD / CMD_LIST_JEWELLERY / CMD_LIST_ARMOUR | — (bag grid shows all items, unfiltered) | **GAP** (minor) | cmd-keys.h only |
+| `}` | CMD_DISPLAY_RUNES | System palette; reuses known-items tile | Graphical | tilereg-cmd.h; tilepick.cc |
+| `$` `"` `[` | CMD_LIST_GOLD / CMD_LIST_JEWELLERY / CMD_LIST_ARMOUR | System palette; each reuses inventory tile | Graphical | tilereg-cmd.h; tilepick.cc |
 | `#` | CMD_CHARACTER_DUMP | — (morgues/dumps already sync via iCloud) | **GAP** (obscure) | cmd-keys.h only |
 | `E` | CMD_EXPERIENCE_CHECK | — (Char popup shows level/XP in substance) | **GAP** (minor) | cmd-keys.h only |
 | `;` | CMD_INSPECT_FLOOR | — (Examine square / map Look cover inspection) | **GAP** (minor) | cmd-keys.h only |
 | `\|` | CMD_SHOW_TERRAIN | — | **GAP** (obscure) | cmd-keys.h only |
-| `=` | CMD_ADJUST_INVENTORY | Popup Adjust action opens the flow; the letter-choice step inside is key-driven | Partial | describe.cc `_allowed_actions` |
-| `{` | CMD_INSCRIBE_ITEM | Popup Inscribe action opens the flow; then free-text entry | Partial (text) | describe.cc `_allowed_actions` |
-| `:` | CMD_MAKE_NOTE | — | **GAP** (entry + text) | cmd-keys.h only |
-| `!` | CMD_ANNOTATE_LEVEL | Map chooser "Annotate level" opens it; then free-text entry | Panel (text step) | viewmap.cc `map_options` |
-| (popup) | CMD_SET_SKILL_TARGET | Popup action; numeric target step inside | Graphical (minor numeric step) | describe.cc `_allowed_actions` |
-| `t` | CMD_SHOUT | — | **GAP** (minor) | cmd-keys.h only |
-| Ctrl-A | CMD_TOGGLE_AUTOPICKUP | — | **GAP** (minor) | cmd-keys.h only |
+| `=` | CMD_ADJUST_INVENTORY | Popup Adjust action; destination letters are a touch picker | Graphical | describe.cc; adjust.cc |
+| `{` | CMD_INSCRIBE_ITEM | Popup Inscribe action; free-text prompt opens the system keyboard | Graphical | describe.cc; message.cc |
+| `:` | CMD_MAKE_NOTE | System palette; free-text prompt opens the system keyboard | Graphical | tilereg-cmd.h; message.cc |
+| `!` | CMD_ANNOTATE_LEVEL | Map chooser; optional Edit text opens the system keyboard | Graphical | viewmap.cc; dgn-overview.cc; message.cc |
+| (popup) | CMD_SET_SKILL_TARGET | Popup action; touch target stepper or Type | Graphical | describe.cc; skill-menu.cc |
+| `t` | CMD_SHOUT | Action palette | Graphical | tilereg-cmd.h; P2 |
+| Ctrl-A | CMD_TOGGLE_AUTOPICKUP | System palette | Graphical | tilereg-cmd.h; P2 |
 | Ctrl-C | CMD_CLEAR_MAP | — (map-mode equivalent exists in the map chooser) | **GAP** (obscure) | cmd-keys.h only |
 | Ctrl-T | CMD_IGNORE_INVISIBLE | — | **GAP** (obscure) | cmd-keys.h only |
 | Ctrl-W | CMD_FIX_WAYPOINT | — (setting waypoints is graphical in the map chooser) | **GAP** (obscure) | cmd-keys.h only |
 | Ctrl-X | CMD_FULL_VIEW | — (targeting equivalent covered by "Target list") | **GAP** (obscure) | cmd-keys.h only |
 | `` ` `` `0` | CMD_PREV_CMD_AGAIN / CMD_REPEAT_CMD | — | **GAP** (obscure) | cmd-keys.h only |
-| `-` | CMD_EDIT_PLAYER_TILE | Doll editor is a UI widget (`UIDollEditor`); entry from creation/menus | Panel (verify on device) | tilereg-doll.cc |
+| `-` | CMD_EDIT_PLAYER_TILE | Game Menu item; tap-reachable from System palette. Editor controls are key-driven in source | Partial | main.cc; tilereg-doll.cc; Phase 2 source check |
 | Ctrl-`+`/`-` | CMD_ZOOM_IN / CMD_ZOOM_OUT | Pinch gesture | Graphical | ios_controls.mm `handlePinch` |
 | Ctrl-R | CMD_REDRAW_SCREEN | — | Not needed | SDL renderer redraws continuously |
 | Ctrl-Z | CMD_SUSPEND_GAME | — | Not needed | iOS app switching suspends; saves sync via iCloud |
@@ -228,34 +235,31 @@ Game menus are touch-operable: tap an entry to select/confirm
 (`menu.cc` mouse handling), scroll and page via UI widgets (`ui.cc`),
 with Revival picker footers (Cancel / Up / Down) on Revival-built
 pickers (`revival-touch-picker.h`). Multi-select menus (drop, pickup)
-use the same Menu machinery. Two exceptions:
+use the same Menu machinery. Long-press examine and the Search footer close
+the two exceptions found in the original audit:
 
-| Key | Command | Note |
-|---|---|---|
-| right-click | in-menu examine (`CMD_MENU_EXAMINE`) | Mouse examine is the right button (CK_MOUSE_B2); touch supplies left only — **GAP** (minor) |
-| Ctrl-F | CMD_MENU_SEARCH | Free-text search inside menus — **GAP** (minor, text) |
+| Touch route | Command | Route | Class | Evidence |
+|---|---|---|---|---|
+| long press | in-menu examine (`CMD_MENU_EXAMINE`) | Long press maps to the existing examine action | Graphical | menu.cc; P2 |
+| Search footer | CMD_MENU_SEARCH | Filterable menus show Search; prompt opens system keyboard | Graphical | menu.cc; message input bridge |
 
 ## Character creation
 
 Species / background selection and all setup screens are game Menus
-(touch, above). The doll editor (`-`) is a UI widget
-(`tilereg-doll.cc` `UIDollEditor`) built from UI controls with mouse
-event handling (`ui.cc`) — graphical by construction; on-device
-verification is a Phase 2 test item. Name entry is the one sanctioned
-use of text input (HANDOFF goal: "Typing is optional for a custom name
-only" — a random name needs none).
+(touch, above). The Game Menu exposes the doll editor through a tappable
+entry, but the editor's own controls are keyboard-driven in source. Name
+entry is the one sanctioned use of text input (HANDOFF goal: "Typing is
+optional for a custom name only" — a random name needs none); the system
+keyboard now opens automatically for that field.
 
 ## Text-entry functions (a class of their own)
 
 These need characters, not commands: character name (sanctioned),
-inscribe (`{`), make note (`:`), annotate level (`!` — graphical
-entry), adjust-inventory letter choice (`=` — a single letter),
-skill-target number, menu search (Ctrl-F). Proposal for Phase 2:
-single-character and numeric choices go through the existing touch
-picker (`revival-touch-picker.h`); genuine free text presents the iOS
-system keyboard automatically when the game reaches a text prompt —
-that is a designed text UI, distinct from the KB troubleshooting
-button, which stays a fallback only.
+inscribe (`{`), make note (`:`), annotate level (`!`), adjust-inventory
+letter choice (`=`), skill-target number, and menu search (Ctrl-F). Genuine
+free text now starts and stops the iOS system keyboard with the prompt;
+single-letter and numeric steps use touch pickers or steppers. The KB
+troubleshooting button remains a separate fallback.
 
 ## Gap list, in priority order (Phase 2 scope)
 
@@ -293,8 +297,8 @@ button, which stays a fallback only.
    CMD_TARGET_CYCLE_BEAM). *Route:* add rows to the `target_options()`
    Find/Aim pages.
 
-**P3 — obscure or covered in substance (decision recorded per item in
-Phase 2; default is to leave keyboard-only with the reasoning here)**
+**P3 — obscure or covered in substance (decisions and reasoning recorded
+under Phase 2 outcomes below)**
 
 10. Filtered lists (`$` `"` `[`), runes (`}`), experience check (`E`),
     inspect floor (`;`), show terrain (`|`), character dump (`#`),
@@ -318,3 +322,118 @@ Phase 2; default is to leave keyboard-only with the reasoning here)**
   missing function.
 - No verified route in the coordinator's inventory was found to be
   absent or broken.
+
+## Phase 2 outcomes
+
+### P1 and P2
+
+- **P1 (commit `27a703552d`):** tab names, a first-open hint, and gear-card
+  help surface the existing bag tabs; Look Around, Autofight, and Autofire
+  are now Action palette entries. This resolves the three P1 command gaps;
+  the tab-discoverability issue is also addressed.
+- **P2 (commit `4f7a43fdf8`):** Force Cast, Drop Last, Weapon Swap, quiver
+  cycling, Shout, and Autopickup have palette or chooser routes. Long press
+  describes spell, skill, ability, and menu entries; targeting exposes beam
+  and object cycling. These close the corresponding P2 gaps.
+
+### P3 decisions
+
+- **Implement filtered gold, jewellery, and armour lists:** each is a System
+  palette row because inspecting carried currency and worn gear is normal play.
+  All three reuse the inventory command tile.
+- **Implement rune display:** it is a System palette row because rune progress
+  is a routine display screen. It reuses the known-items tile; the overmap
+  remains another graphical place to see runes.
+- **Leave Experience Check keyboard-only:** the Char popup already shows level
+  and XP, so a second entry to the same data is unnecessary.
+- **Leave Inspect Floor keyboard-only:** square examination and the map Look
+  control cover floor inspection, as noted in the audit.
+- **Leave Show Terrain keyboard-only:** this is an obscure display toggle with
+  no separate touch need established by the audit.
+- **Leave Character Dump keyboard-only:** character morgue/dump files already
+  sync through iCloud; an in-game dump command adds no required play function.
+- **Leave Clear Map keyboard-only:** the Navigation map chooser already has
+  the equivalent clear-map operation.
+- **Leave Ignore Invisible keyboard-only:** this obscure warning preference
+  has no routine touch workflow identified.
+- **Leave Fix Waypoint keyboard-only:** the map chooser already sets and finds
+  waypoints graphically.
+- **Leave Full View keyboard-only:** the targeting Target list gives the
+  relevant full target description.
+- **Leave Previous Command Again and Repeat Command keyboard-only:** these are
+  power-user command-repeat shortcuts, not required for the touch play loop.
+- **Wire Menu Search:** filterable menus now have a touch Search footer. The
+  search prompt receives automatic system-keyboard presentation, so the entry
+  is fully reachable without the troubleshooting KB button.
+- **Implement Make Note entry:** a System palette row opens the normal note
+  command; its shared text prompt presents the system keyboard automatically.
+- **Keep attack-toward-empty-square Partial:** tapping an adjacent monster
+  performs normal attacks; attacking empty squares is a niche technique.
+
+The remaining nine keyboard-only rows among the original 21 main-context GAPs
+are Experience Check, Inspect Floor, Show Terrain, Character Dump, Clear Map,
+Ignore Invisible, Fix Waypoint, Full View, and Previous Command Again / Repeat
+Command. The accepted reason for each is recorded above. Attack-toward-empty-
+square is Partial and is outside that nine-row GAP count.
+
+### Text-entry findings and changes
+
+- Character-name entry is a custom `ui::TextEntry` backed by a
+  `resumable_line_reader` in `newgame.cc`, rather than `msgwin_get_line`. Before
+  Phase 2, neither that path nor generic iOS line prompts started SDL text
+  input; the native KB button was the only iOS caller. Name entry now starts
+  the native system keyboard while the name field is active, closes it during
+  overwrite confirmation, and restores it if name editing resumes.
+- Inscribe, Make Note, and the free-text branch of level annotation use
+  `msgwin_get_line` / its history wrapper. That shared path now starts system
+  text input at prompt entry and stops it when the prompt returns. Menu Search
+  has its own `Menu::title_prompt` / resumable reader and now has the same
+  start/stop lifetime through a touch footer. Typed characters continue through
+  SDL `SDL_TEXTINPUT` to the game's existing readers.
+- The KB troubleshooting button was not changed; it remains an explicit
+  fallback toggle.
+- Bag-item Adjust now presents all candidate inventory letters and their
+  assigned item (or empty-slot label) in a `revival_touch_pick` picker.
+- Set Skill Target already had a touch target stepper and a Type option in
+  `skill-menu.cc`; no replacement was needed. The existing host test covers the
+  numeric target writes and cancellation.
+
+### Host/source checks for the two unverified items
+
+- **Doll editor:** source confirms `UIDollEditor` is a `Widget` in the UI
+  popup, and `ui.cc` dispatches mouse events through the UI tree. However,
+  `UIDollEditor` has no mouse handler and `DollEditRegion::handle_mouse` is a
+  no-op; its popup behavior is driven by key commands. Its entry is reachable
+  with taps through System palette → Game Menu → Edit player tile. Host source
+  therefore proves a touch-reachable entry, not touch-operable editing. The
+  editor's on-device rendering and any runtime gestures remain device checks;
+  the source currently indicates editing itself requires keyboard input.
+- **Multi-select menus:** source traces a valid mouse press/release to
+  `CK_MOUSE_B1`; `Menu::get_command` maps that to
+  `CMD_MENU_TOGGLE_SELECTED` for `MF_MULTISELECT`, and the command inverts the
+  hovered row's selection. The existing `multi-items.py` test exercises tap
+  selection and deselection in pickup/drop flows and passed 29/29. This closes
+  the tap-toggle question at host/source level.
+
+### Focused verification
+
+Ran with `TMPDIR` set to the checkout's existing `tmp` directory:
+
+- `keyboard-free-phase2-display-text.py` — 8/8
+- `doll-editor-source-audit.py` — passed all source assertions
+- `multi-items.py` — 29/29
+- `pushkey-textinput.py` — passed all three trace/input assertions
+- `keyboard-free-phase2.py` — 19/19
+- `keyboard-free-auto-combat.py` — 5/5
+- `keyboard-free-look-entry.py` — 4/4
+- `keyboard-free-tab-discoverability.py` — 4/4
+- `skill-target.py` — 2/2 ordinary, 284/284 iOS
+- `target-chooser.py` — 315 target checks passed
+- `target-buttons.py` — 1,543 native targeting checks passed
+- `level-notes.py` — 581 note, branch, cancellation, byte-limit, and warning
+  checks passed
+- `keyboard-frame-regression.py` — passed
+- `bag-persistence-regression.py` — passed all listed bag, map, and modal
+  regressions (failures=0)
+
+No full game build, packaging, installation, or device verification was run.
