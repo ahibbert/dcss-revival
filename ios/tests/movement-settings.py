@@ -17,7 +17,11 @@ write = extract("- (void)setMode:(NSInteger)mode\n{")
 panel = extract("- (void)buildSettingsPanelInWindow:(UIWindow *)window\n{")
 assert "How Spike" not in ios
 assert "_mode = RevivalReadMovementMode([NSUserDefaults standardUserDefaults]);" in ios
-for text in ("Swipe (default)", "Hold to repeat", "one turn", "Save and Exit",
+for text in ("Swipe (default)", "Tap a square to move", "Use the arrows to move",
+             "Swipe to step", "Hold to repeat", "one turn", "Save and Exit",
+             "Items (gear and supplies)", "Spells (cast)", "Memorise (learn)",
+             "Abilities (powers)", "Monsters (nearby foes)", "Skills (training)",
+             "Commands has actions such as rest, drop, Look, Autofight and Autofire",
              "System Commands", "Navigation", "Look", "replay messages", "resume"):
     assert text in panel, text
 for signature in ("- (void)relayoutForWindowBounds\n{", "- (void)toggleSettings\n{",

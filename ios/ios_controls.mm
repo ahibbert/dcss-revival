@@ -1457,7 +1457,7 @@ static NSInteger RevivalReadMovementMode(NSUserDefaults *defaults)
     _settingsHelp = [[UILabel alloc] initWithFrame:CGRectZero];
     _settingsHelp.text = @"Tap your character to pick up items or use stairs. On an empty floor tile, this waits one turn.\n\n"
                           @"Open the bag to browse tabs: Items (gear and supplies), Spells (cast), Memorise (learn), Abilities (powers), Monsters (nearby foes), and Skills (training).\n\n"
-                          @"Commands has actions such as rest, drop, look, autofight and autofire. System Commands has status, messages and save options. Navigation opens the map and travel tools.\n\n"
+                          @"Commands has actions such as rest, drop, Look, Autofight and Autofire. System Commands has status, messages and save options. Navigation opens the map and travel tools.\n\n"
                           @"Under System Commands, replay messages or choose Save and Exit. Select your character at startup to resume.";
     _settingsHelp.numberOfLines = 0;
     _settingsHelp.textColor = [UIColor colorWithWhite:0.9 alpha:1];

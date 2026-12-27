@@ -65,6 +65,8 @@ struct newgame_def
     int species = 1, job = 2;
     string name, filename;
 };
+// newgame.cc's REVIVAL_IOS declaration is outside the extracted functions.
+void RevivalSetPromptTextInput(bool) {}
 namespace species
 {
 string name(int)
