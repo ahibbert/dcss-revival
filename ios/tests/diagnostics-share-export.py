@@ -15,8 +15,8 @@ assert 'NSDocumentDirectory' in share and 'contentsOfDirectoryAtURL' in share
 assert '[name hasSuffix:@".log"]' in share and '[name containsString:@"trace"]' in share
 assert 'presentViewController:share' in share
 assert 'popover.sourceView = _settingsShareDiagnostics' in share
-assert 'build=22 revision=' in main
-assert '<key>CFBundleVersion</key>\n\t<string>22</string>' in plist
+assert 'build=23 revision=' in main
+assert '<key>CFBundleVersion</key>\n\t<string>23</string>' in plist
 print("PASS: settings exposes Share diagnostics and presents a native share sheet")
 print("PASS: export is limited to regular trace/log files in Documents")
 print("PASS: popover is anchored to the action; build identity is 20")

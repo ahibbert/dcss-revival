@@ -18,6 +18,7 @@
 #import "ios_controls.h"
 #include "RevivalResources.h"
 #include "ios_stage1_trace.h"
+#include "../crawl-ref/source/RevivalCloud.h"
 
 #include <cerrno>
 #include <chrono>
@@ -36,6 +37,74 @@
 int crawl_main(int argc, char *argv[]);
 
 static std::string resourceRoot;
+
+extern "C" void RevivalCloudSyncSaves(const char *trigger)
+{
+    @autoreleasepool {
+        NSFileManager *fm = [NSFileManager defaultManager];
+        if (!fm.ubiquityIdentityToken) return;
+        NSURL *container = [fm URLForUbiquityContainerIdentifier:@"iCloud.com.pebblerocket.dcssrevival"];
+        if (!container) return; // App ID container assignment is pending: local-only.
+        NSURL *cloudRoot = [[container URLByAppendingPathComponent:@"Documents"]
+            URLByAppendingPathComponent:@"StoneSoupRevival"];
+        NSString *docs = [NSSearchPathForDirectoriesInDomains(NSDocumentDirectory,
+            NSUserDomainMask, YES) firstObject];
+        std::string localRoot = [[docs stringByAppendingPathComponent:@"StoneSoupRevival"] fileSystemRepresentation];
+        std::string cloudPath = [cloudRoot fileSystemRepresentation];
+        // Discovery (Wesnoth pattern): enumerate the ubiquity metadata
+        // index for the cloud player directory and request every item,
+        // so saves uploaded by another device materialise here (as
+        // files or .icloud placeholders) before the merge scans the
+        // directories. Bounded: the launch/save/exit path never waits
+        // on iCloud for more than about three seconds.
+        {
+            NSMetadataQuery *query = [[NSMetadataQuery alloc] init];
+            [query setSearchScopes:@[NSMetadataQueryUbiquitousDocumentsScope]];
+            [query setPredicate:[NSPredicate predicateWithValue:YES]];
+            [query startQuery];
+            NSDate *deadline = [NSDate dateWithTimeIntervalSinceNow:3.0];
+            while ([query isGathering]
+                   && [[NSDate date] compare:deadline] == NSOrderedAscending)
+                [[NSRunLoop currentRunLoop] runMode:NSDefaultRunLoopMode
+                                         beforeDate:[NSDate dateWithTimeIntervalSinceNow:0.1]];
+            [query disableUpdates];
+            NSString *prefix = [[cloudRoot path] stringByAppendingString:@"/"];
+            unsigned found = 0, requested = 0;
+            for (NSMetadataItem *item in [query results]) {
+                NSURL *url = [item valueForAttribute:NSMetadataItemURLKey];
+                if (!url || ![[url path] hasPrefix:prefix]) continue;
+                ++found;
+                if ([fm startDownloadingUbiquitousItemAtURL:url error:nil])
+                    ++requested;
+            }
+            [query stopQuery];
+#ifdef REVIVAL_STAGE1_TRACE
+            char qline[256];
+            snprintf(qline, sizeof(qline),
+                     "icloud discover trigger=%s found=%u requested=%u",
+                     trigger ? trigger : "unknown", found, requested);
+            RevivalStage1Trace(qline);
+#endif
+        }
+        for (const char *name : {"saves", "morgue"}) {
+            std::string local = localRoot + "/" + name, cloud = cloudPath + "/" + name;
+            NSString *cloudDir = [NSString stringWithUTF8String:cloud.c_str()];
+            if (![fm createDirectoryAtPath:cloudDir withIntermediateDirectories:YES
+                attributes:nil error:nil]) continue;
+            auto result = revival_cloud::merge_save_directories(local, cloud);
+            char line[256]; snprintf(line, sizeof(line), "icloud sync trigger=%s dir=%s up=%u down=%u state=%d",
+                trigger ? trigger : "unknown", name, result.uploaded, result.downloaded,
+                static_cast<int>(result.state));
+#ifdef REVIVAL_STAGE1_TRACE
+            RevivalStage1Trace(line);
+#endif
+            for (const auto& pending : result.pending_downloads) {
+                NSString *path = [NSString stringWithUTF8String:(cloud + "/" + pending).c_str()];
+                [fm startDownloadingUbiquitousItemAtURL:[NSURL fileURLWithPath:path] error:nil];
+            }
+        }
+    }
+}
 
 #ifdef REVIVAL_STAGE1_TRACE
 static std::mutex revivalTraceMutex;
@@ -225,7 +294,7 @@ const char *RevivalResourceRoot()
 extern "C" int SDL_main(int argc, char *argv[])
 {
 #ifdef REVIVAL_STAGE1_TRACE
-    RevivalStage1Trace("build=22 revision="
+    RevivalStage1Trace("build=23 revision="
         REVIVAL_STAGE1_STRINGIFY(REVIVAL_STAGE1_TRACE_REV)
         " process-main SDL_main entry");
 #endif
@@ -254,6 +323,7 @@ extern "C" int SDL_main(int argc, char *argv[])
 #ifdef REVIVAL_STAGE1_TRACE
         RevivalStage1Trace("startup storage preparation complete");
 #endif
+        RevivalCloudSyncSaves("launch");
         int width = 0, height = 0;
         RevivalConfigurePanels();
 
@@ -356,6 +426,7 @@ extern "C" int SDL_main(int argc, char *argv[])
         RevivalInstallControlsAsync(dest);
 
         int result = crawl_main(static_cast<int>(args.size()) - 1, args.data());
+        RevivalCloudSyncSaves("exit");
 #ifdef REVIVAL_STAGE1_TRACE
         RevivalStage1Trace("startup early-exit crawl_main returned");
 #endif

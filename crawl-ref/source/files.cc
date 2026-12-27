@@ -14,6 +14,7 @@
 #ifdef REVIVAL_IOS
 #include "RevivalMovement.h"
 #endif
+#include "RevivalSaveHook.h"
 
 #include "files.h"
 
@@ -2704,12 +2705,14 @@ void save_game(bool leave_game, const char *farewellmsg)
             you.save->commit();
             save_game_prefs();
         }
+        RevivalCloudSyncSaves("save");
         return;
     }
 
     // Stack allocated string's go in separate function,
     // so Valgrind doesn't complain.
     _save_game_exit();
+    RevivalCloudSyncSaves("save");
 
     game_ended(game_exit::save, farewellmsg ? farewellmsg
                                 : "See you soon, " + you.your_name + "!");
