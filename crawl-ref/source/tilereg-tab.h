@@ -86,6 +86,7 @@ protected:
 private:
     int _icon_width;
     bool _show_tab_icons;
+    bool _bag_hint_dismissed;
 };
 
 #endif

@@ -23,6 +23,7 @@ TabbedRegion::TabbedRegion(const TileRegionInit &init) :
     m_mouse_tab(-1),
     m_use_small_layout(false),
     m_is_deactivated(false),
+    _bag_hint_dismissed(false),
     m_buf_gui(&init.im->get_texture(TEX_GUI))
 {
 }
@@ -285,6 +286,28 @@ void TabbedRegion::render()
     if (ox > 0)
         m_buf_gui.draw();
 
+#ifdef REVIVAL_IOS
+    if (revival_panels_bag_open() && !m_use_small_layout)
+    {
+        const int icon_width = (_icon_width * dx + 31) / 32;
+        for (const TabInfo &tab : m_tabs)
+        {
+            if (!tab.enabled)
+                continue;
+            const int y = sy + tab.min_y * dy / 32
+                + (tab.height * dy / 32 - m_tag_font->string_height(tab.reg->name().c_str())) / 2;
+            m_tag_font->render_string(sx + icon_width + 5, y,
+                                      formatted_string(tab.reg->name(), WHITE));
+        }
+
+        // The bag sheet has a compact toolbar above its clipped item area.
+        // Keep this first-open hint there until the player makes a selection.
+        if (m_tabs.size() > 1 && !_bag_hint_dismissed)
+            m_tag_font->render_string(sx + ox, sy + 5,
+                formatted_string("Tap a tab to browse items, spells, skills and commands.", WHITE));
+    }
+#endif
+
     m_tabs[m_active].reg->render();
 
     draw_tag();
@@ -315,7 +338,16 @@ void TabbedRegion::set_bag_layout(bool enabled)
     const bool bag_layout = enabled && !m_use_small_layout;
     // The tab artwork is stored in 32px-native coordinates, but is painted
     // at the inventory cell scale. Reserve the same scaled width for it.
-    ox = bag_layout ? (_icon_width * dx + 31) / 32 : _icon_width;
+    if (bag_layout)
+    {
+        int labels_width = 0;
+        for (const TabInfo &tab : m_tabs)
+            labels_width = max(labels_width,
+                               (int)m_tag_font->string_width(tab.reg->name().c_str()));
+        ox = (_icon_width * dx + 31) / 32 + labels_width + 10;
+    }
+    else
+        ox = _icon_width;
     recalculate();
 }
 
@@ -392,6 +424,7 @@ int TabbedRegion::handle_mouse(wm_mouse_event &event)
     {
         if (event.event == wm_mouse_event::PRESS)
         {
+            _bag_hint_dismissed = true;
             activate_tab(m_mouse_tab);
             // prevent clicking on tab from 'bubbling up' to other regions
             return CK_NO_KEY;
@@ -401,6 +434,10 @@ int TabbedRegion::handle_mouse(wm_mouse_event &event)
     // Otherwise, pass input to the active tab.
     if (!active_is_valid())
         return 0;
+
+    if (event.event == wm_mouse_event::PRESS && m_tabs.size() > 1
+        && revival_panels_bag_open())
+        _bag_hint_dismissed = true;
 
     return get_tab_region(active_tab())->handle_mouse(event);
 }

@@ -51,7 +51,7 @@ static const command_type ct_map_commands[] =
 
 static const command_type ct_action_commands[] =
 {
-    CMD_EXPLORE,
+    CMD_EXPLORE, CMD_LOOK_AROUND, CMD_AUTOFIGHT, CMD_AUTOFIRE,
     CMD_REST, CMD_WAIT,
     CMD_DISPLAY_INVENTORY, CMD_DROP,
     CMD_CAST_SPELL, CMD_USE_ABILITY,

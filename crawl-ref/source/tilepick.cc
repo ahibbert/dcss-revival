@@ -4461,6 +4461,7 @@ tileidx_t tileidx_command(const command_type cmd)
     case CMD_INTERLEVEL_TRAVEL:
         return TILEG_CMD_INTERLEVEL_TRAVEL;
     case CMD_AUTOFIGHT:
+    case CMD_AUTOFIRE:
         return TILEG_CMD_AUTOFIGHT;
     case CMD_WAIT:
         return TILEG_CMD_WAIT;
