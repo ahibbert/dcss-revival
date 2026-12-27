@@ -149,13 +149,60 @@ static void RevivalPushKeyEvent(SDL_Keycode sym, SDL_Keymod mod, Uint32 type)
     SDL_PushEvent(&e);
 }
 
-// One key press: KEYDOWN now, KEYUP shortly after (a real keyboard
-// produces both; the game commands on KEYDOWN). The delayed KEYUP runs
-// on a helper thread, the pattern the spike shim already used for its
-// wake events, so nothing depends on runloop behaviour.
+static const char *RevivalPrintableText(SDL_Keycode sym, SDL_Keymod mod)
+{
+    const bool shift = (mod & KMOD_SHIFT) != 0;
+    if (sym >= SDLK_a && sym <= SDLK_z)
+    {
+        static char letter[2];
+        letter[0] = static_cast<char>(shift ? sym - SDLK_a + 'A'
+                                           : sym - SDLK_a + 'a');
+        letter[1] = '\0';
+        return letter;
+    }
+    if (sym >= SDLK_0 && sym <= SDLK_9)
+    {
+        static const char shifted[] = ")!@#$%^&*(";
+        static char digit[2];
+        const int index = static_cast<int>(sym - SDLK_0);
+        digit[0] = shift ? shifted[index] : static_cast<char>('0' + index);
+        digit[1] = '\0';
+        return digit;
+    }
+    switch (sym)
+    {
+    case SDLK_SPACE: return " ";
+    case SDLK_BACKQUOTE: return shift ? "~" : "`";
+    case SDLK_MINUS: return shift ? "_" : "-";
+    case SDLK_EQUALS: return shift ? "+" : "=";
+    case SDLK_LEFTBRACKET: return shift ? "{" : "[";
+    case SDLK_RIGHTBRACKET: return shift ? "}" : "]";
+    case SDLK_BACKSLASH: return shift ? "|" : "\\";
+    case SDLK_SEMICOLON: return shift ? ":" : ";";
+    case SDLK_QUOTE: return shift ? "\"" : "'";
+    case SDLK_COMMA: return shift ? "<" : ",";
+    case SDLK_PERIOD: return shift ? ">" : ".";
+    case SDLK_SLASH: return shift ? "?" : "/";
+    default: return nullptr;
+    }
+}
+
+// iOS overlays inject keyboard-like input. SDL intentionally discards plain
+// printable KEYDOWNs in _translate_keysym and expects the paired TEXTINPUT.
+// Keep the real-keyboard ordering: KEYDOWN, printable TEXTINPUT, then KEYUP.
 static void RevivalPushKey(SDL_Keycode sym, SDL_Keymod mod = KMOD_NONE)
 {
     RevivalPushKeyEvent(sym, mod, SDL_KEYDOWN);
+    if (!(mod & (KMOD_CTRL | KMOD_ALT | KMOD_GUI)))
+    {
+        if (const char *text = RevivalPrintableText(sym, mod))
+        {
+            SDL_Event event{};
+            event.type = SDL_TEXTINPUT;
+            strncpy(event.text.text, text, SDL_TEXTINPUTEVENT_TEXT_SIZE - 1);
+            SDL_PushEvent(&event);
+        }
+    }
     std::thread([sym, mod] {
         std::this_thread::sleep_for(std::chrono::milliseconds(40));
         RevivalPushKeyEvent(sym, mod, SDL_KEYUP);
