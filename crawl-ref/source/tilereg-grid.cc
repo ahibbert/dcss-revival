@@ -4,6 +4,10 @@
 
 #include "tilereg-grid.h"
 
+#ifdef REVIVAL_IOS
+#include "tilesdl.h"
+#endif
+
 #include "format.h"
 #include "libutil.h"
 #include "random.h"
@@ -119,6 +123,44 @@ bool GridRegion::place_cursor(wm_mouse_event &event, unsigned int &item_idx)
 
     return true;
 }
+
+#ifdef REVIVAL_IOS
+bool GridRegion::revival_touch_press(wm_mouse_event &event,
+                                     unsigned int item_idx,
+                                     unsigned int &released_idx,
+                                     bool &long_press)
+{
+    if (!revival_panels_bag_open() || tiles.get_map_display()
+        || mouse_control::current_mode() != MOUSE_MODE_COMMAND
+        || event.button != wm_mouse_event::LEFT)
+        return false;
+
+    if (event.event == wm_mouse_event::PRESS)
+    {
+        m_revival_touch_pending = true;
+        m_revival_touch_item = item_idx;
+        m_revival_touch_x = event.px;
+        m_revival_touch_y = event.py;
+        m_revival_touch_started = std::chrono::steady_clock::now();
+        return true;
+    }
+    if (event.event != wm_mouse_event::RELEASE || !m_revival_touch_pending)
+        return false;
+
+    m_revival_touch_pending = false;
+    const int dx = int(event.px) - int(m_revival_touch_x);
+    const int dy = int(event.py) - int(m_revival_touch_y);
+    if (dx * dx + dy * dy > 20 * 20)
+    {
+        released_idx = static_cast<unsigned int>(-1);
+        return true;
+    }
+    released_idx = m_revival_touch_item;
+    long_press = std::chrono::steady_clock::now() - m_revival_touch_started
+                 >= std::chrono::milliseconds(500);
+    return true;
+}
+#endif
 
 int GridRegion::add_quad_char(char c, int x, int y,
                               int ofs_x, int ofs_y)

@@ -7,6 +7,10 @@
 
 #include "menu.h"
 
+#ifdef REVIVAL_IOS
+#include <chrono>
+#endif
+
 #include <cctype>
 #include <functional>
 
@@ -195,6 +199,7 @@ protected:
     bool m_mouse_pressed = false;
     int m_mouse_x = -1, m_mouse_y = -1;
 #ifdef REVIVAL_IOS
+    std::chrono::steady_clock::time_point m_revival_touch_started;
     bool m_confirm_press_armed = false;
     int m_confirm_press_index = -1;
     MenuEntry *m_confirm_press_entry = nullptr;
@@ -1141,6 +1146,9 @@ bool UIMenu::on_event(const Event& ev)
             || event.button() == MouseEvent::Button::Right))
     {
         m_mouse_pressed = true;
+#ifdef REVIVAL_IOS
+        m_revival_touch_started = std::chrono::steady_clock::now();
+#endif
         do_layout(m_region.width, m_num_columns);
 #ifdef REVIVAL_IOS
         if (confirm_menu)
@@ -1187,7 +1195,13 @@ bool UIMenu::on_event(const Event& ev)
         disarm_confirm_press();
         if (entry >= 0 && entry < static_cast<int>(m_menu->items.size())
             && m_menu->items[entry]->hotkeys_count() > 0)
-            key = event.button() == MouseEvent::Button::Left ? CK_MOUSE_B1 : CK_MOUSE_B2;
+        {
+            const bool held = event.button() == MouseEvent::Button::Left
+                && std::chrono::steady_clock::now() - m_revival_touch_started
+                   >= std::chrono::milliseconds(500);
+            key = event.button() == MouseEvent::Button::Right || held
+                ? CK_MOUSE_B2 : CK_MOUSE_B1;
+        }
         m_mouse_pressed = false;
         _queue_allocation();
     }
@@ -1201,7 +1215,17 @@ bool UIMenu::on_event(const Event& ev)
         // positioned over.
         int entry = m_real_hover_idx;
         if (entry != -1 && m_menu->items[entry]->hotkeys_count() > 0)
-            key = event.button() == MouseEvent::Button::Left ? CK_MOUSE_B1 : CK_MOUSE_B2;
+        {
+#ifdef REVIVAL_IOS
+            const bool held = event.button() == MouseEvent::Button::Left
+                && std::chrono::steady_clock::now() - m_revival_touch_started
+                   >= std::chrono::milliseconds(500);
+#else
+            const bool held = false;
+#endif
+            key = event.button() == MouseEvent::Button::Right || held
+                ? CK_MOUSE_B2 : CK_MOUSE_B1;
+        }
 
         m_mouse_pressed = false;
         _queue_allocation();

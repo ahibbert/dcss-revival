@@ -53,14 +53,55 @@ void AbilityRegion::draw_tag()
 int AbilityRegion::handle_mouse(wm_mouse_event &event)
 {
     unsigned int item_idx;
-    if (!place_cursor(event, item_idx)
-        || tile_command_not_applicable(CMD_USE_ABILITY, true))
+    bool long_press = false;
+#ifdef REVIVAL_IOS
+    unsigned int released_idx = 0;
+    const bool released = event.event == wm_mouse_event::RELEASE
+        && revival_touch_press(event, 0, released_idx, long_press);
+    if (released)
+        item_idx = released_idx;
+    else
+#endif
+    if (!place_cursor(event, item_idx))
     {
         return 0;
     }
 
+#ifdef REVIVAL_IOS
+    if (revival_panels_bag_open() && event.button == wm_mouse_event::LEFT)
+    {
+        if (event.event == wm_mouse_event::PRESS)
+        {
+            unsigned int ignored = item_idx;
+            revival_touch_press(event, item_idx, ignored, long_press);
+            return CK_NO_KEY;
+        }
+        if (event.event == wm_mouse_event::RELEASE)
+        {
+            if (!released || released_idx == static_cast<unsigned int>(-1))
+                return CK_NO_KEY;
+            const ability_type held = (ability_type)m_items[item_idx].idx;
+            if (long_press)
+            {
+                if (held != NUM_ABILITIES)
+                {
+                    describe_ability(held);
+                    redraw_screen();
+                    update_screen();
+                }
+                return CK_MOUSE_CMD;
+            }
+        }
+    }
+#endif
+    if (tile_command_not_applicable(CMD_USE_ABILITY, true))
+        return 0;
     const ability_type ability = (ability_type) m_items[item_idx].idx;
-    if (event.button == wm_mouse_event::LEFT)
+    if (event.button == wm_mouse_event::LEFT
+#ifdef REVIVAL_IOS
+        && (!revival_panels_bag_open() || event.event == wm_mouse_event::RELEASE)
+#endif
+        )
     {
         m_last_clicked_item = item_idx;
         tiles.set_need_redraw();

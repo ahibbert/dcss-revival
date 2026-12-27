@@ -2553,8 +2553,10 @@ public:
     {
         enum page { home = -1, aim = -2, beyond = -3, find = -4,
                     features = -5, stairs = -6, tools = -7,
-                    compass = -8, diagonal = -9, cardinal = -10 };
+                    compass = -8, diagonal = -9, cardinal = -10,
+                    cycle_targets = -11, find_more = -12 };
         page current = home;
+        page cycle_parent = find;
         while (!crawl_state.seen_hups && !crawl_state.invisible_targeting
                && ui::top_layout().get() == this)
         {
@@ -2585,6 +2587,8 @@ public:
             case aim:
                 if (!targeted)
                     return CMD_NO_CMD;
+                cycle_parent = aim;
+                add("Target cycling...", cycle_targets);
                 if (m_dc.needs_path)
                     add(m_dc.show_beam ? "Hide path" : "Show path", CMD_TARGET_TOGGLE_BEAM);
                 if (m_dc.in_range(m_dc.target()))
@@ -2593,7 +2597,6 @@ public:
                     add("Beyond range...", beyond);
                 if (m_dc.allow_shift_dir && m_dc.restricts == DIR_NONE)
                     add("Straight line...", compass);
-                add("Centre on yourself", CMD_TARGET_FIND_YOU);
                 break;
             case beyond:
                 parent = aim;
@@ -2604,10 +2607,22 @@ public:
                 break;
             case find:
                 add("Target list", CMD_TARGET_FULL_DESCRIBE);
-                add("Centre on yourself", CMD_TARGET_FIND_YOU);
                 add("Find feature", features);
                 if (in_bounds(m_dc.target()) && env.map_knowledge(m_dc.target()).item())
                     add(looking ? "Travel for pickup" : "Mark for pickup", CMD_TARGET_GET);
+                add("More find options...", find_more);
+                break;
+            case find_more:
+                parent = find;
+                cycle_parent = find_more;
+                add("Target cycling...", cycle_targets);
+                add("Centre on yourself", CMD_TARGET_FIND_YOU);
+                break;
+            case cycle_targets:
+                parent = cycle_parent;
+                add("Cycle beam path", CMD_TARGET_CYCLE_BEAM);
+                add("Next object", CMD_TARGET_OBJ_CYCLE_FORWARD);
+                add("Previous object", CMD_TARGET_OBJ_CYCLE_BACK);
                 break;
             case features:
                 parent = find;

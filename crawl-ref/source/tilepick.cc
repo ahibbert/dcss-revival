@@ -4467,6 +4467,12 @@ tileidx_t tileidx_command(const command_type cmd)
         return TILEG_CMD_WAIT;
     case CMD_USE_ABILITY:
         return TILEG_CMD_USE_ABILITY;
+    case CMD_WEAPON_SWAP:
+        return TILEG_CMD_USE_ABILITY; // reuse the generic ability action tile
+    case CMD_CYCLE_QUIVER_FORWARD:
+    case CMD_CYCLE_QUIVER_BACKWARD:
+    case CMD_SWAP_QUIVER_RECENT:
+        return TILEG_CMD_AUTOFIRE; // reuse the quiver fire action tile
     case CMD_SEARCH_STASHES:
         return TILEG_CMD_SEARCH_STASHES;
     case CMD_REPLAY_MESSAGES:
@@ -4504,11 +4510,17 @@ tileidx_t tileidx_command(const command_type cmd)
     case CMD_DISPLAY_INVENTORY:
         return TILEG_CMD_DISPLAY_INVENTORY;
     case CMD_CAST_SPELL:
+    case CMD_FORCE_CAST_SPELL:
         return TILEG_CMD_CAST_SPELL;
     case CMD_MEMORISE_SPELL:
         return TILEG_CMD_MEMORISE_SPELL;
     case CMD_DROP:
+    case CMD_DROP_LAST:
         return TILEG_CMD_DROP;
+    case CMD_SHOUT:
+        return TILEG_CMD_WAIT;
+    case CMD_TOGGLE_AUTOPICKUP:
+        return TILEG_CMD_DISPLAY_INVENTORY;
     case CMD_DISPLAY_MAP:
         return TILEG_CMD_DISPLAY_MAP;
     case CMD_MAP_EXIT_MAP:

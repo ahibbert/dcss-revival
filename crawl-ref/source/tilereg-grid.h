@@ -2,6 +2,9 @@
 #pragma once
 
 #include <vector>
+#ifdef REVIVAL_IOS
+#include <chrono>
+#endif
 
 #include "tiledgnbuf.h"
 #include "tilereg.h"
@@ -63,6 +66,15 @@ protected:
     int m_grid_page;
 
     vector<InventoryTile> m_items;
+
+#ifdef REVIVAL_IOS
+    bool revival_touch_press(wm_mouse_event &event, unsigned int item_idx,
+                             unsigned int &released_idx, bool &long_press);
+    bool m_revival_touch_pending = false;
+    unsigned int m_revival_touch_item = 0;
+    unsigned int m_revival_touch_x = 0, m_revival_touch_y = 0;
+    std::chrono::steady_clock::time_point m_revival_touch_started;
+#endif
 
     DungeonCellBuffer m_buf;
 };

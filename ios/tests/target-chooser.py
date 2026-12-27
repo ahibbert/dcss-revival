@@ -44,6 +44,7 @@ enum command_type { CMD_NO_CMD=0, CMD_TARGET_CYCLE_BACK=21, CMD_TARGET_CYCLE_FOR
     CMD_TARGET_TOGGLE_BEAM, CMD_TARGET_FIND_YOU, CMD_TARGET_GET,
     CMD_TARGET_FIND_TRAP, CMD_TARGET_FIND_PORTAL, CMD_TARGET_FIND_ALTAR, CMD_TARGET_FIND_UPSTAIR,
     CMD_TARGET_FIND_DOWNSTAIR, CMD_TARGET_CYCLE_QUIVER_BACKWARD, CMD_TARGET_CYCLE_QUIVER_FORWARD,
+    CMD_TARGET_CYCLE_BEAM, CMD_TARGET_OBJ_CYCLE_BACK, CMD_TARGET_OBJ_CYCLE_FORWARD,
     CMD_TARGET_SELECT_ACTION, CMD_TARGET_DIR_DOWN, CMD_TARGET_DIR_UP, CMD_TARGET_DIR_RIGHT,
     CMD_TARGET_DIR_LEFT, CMD_TARGET_DIR_UP_LEFT, CMD_TARGET_DIR_UP_RIGHT,
     CMD_TARGET_DIR_DOWN_LEFT, CMD_TARGET_DIR_DOWN_RIGHT };
@@ -224,7 +225,7 @@ int main(){
     check(q.pos==1&&!q.moves.isCancel&&!q.selections&&!offered("Actions and help"),"Back leaves targeting open");
     more(q,{"Examine square"},CMD_TARGET_DESCRIBE);
     more(q,{"Find target","Target list"},CMD_TARGET_FULL_DESCRIBE);
-    more(q,{"Find target","Centre on yourself"},CMD_TARGET_FIND_YOU);
+    more(q,{"Find target","More find options...","Centre on yourself"},CMD_TARGET_FIND_YOU);
     more(q,{"Find target","Find feature","Stairs","Downstairs"},CMD_TARGET_FIND_DOWNSTAIR);
     more(q,{"Find target","Back","Targeting help"},CMD_TARGET_HELP);
     more(q,{"Find target","dismiss"},CMD_NO_CMD);

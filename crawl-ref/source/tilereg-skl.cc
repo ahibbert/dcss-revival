@@ -56,11 +56,51 @@ void SkillRegion::draw_tag()
 int SkillRegion::handle_mouse(wm_mouse_event &event)
 {
     unsigned int item_idx;
+    bool long_press = false;
+#ifdef REVIVAL_IOS
+    unsigned int released_idx = 0;
+    const bool released = event.event == wm_mouse_event::RELEASE
+        && revival_touch_press(event, 0, released_idx, long_press);
+    if (released)
+        item_idx = released_idx;
+    else
+#endif
     if (!place_cursor(event, item_idx))
         return 0;
 
+#ifdef REVIVAL_IOS
+    if (revival_panels_bag_open() && event.button == wm_mouse_event::LEFT)
+    {
+        if (event.event == wm_mouse_event::PRESS)
+        {
+            unsigned int ignored = item_idx;
+            revival_touch_press(event, item_idx, ignored, long_press);
+            return CK_NO_KEY;
+        }
+        if (event.event == wm_mouse_event::RELEASE)
+        {
+            if (!released || released_idx == static_cast<unsigned int>(-1))
+                return CK_NO_KEY;
+            const skill_type held = (skill_type)m_items[item_idx].idx;
+            if (long_press)
+            {
+                if (held != NUM_SKILLS)
+                {
+                    describe_skill(held);
+                    redraw_screen();
+                    update_screen();
+                }
+                return CK_MOUSE_CMD;
+            }
+        }
+    }
+#endif
     const skill_type skill = (skill_type) m_items[item_idx].idx;
-    if (event.button == wm_mouse_event::LEFT)
+    if (event.button == wm_mouse_event::LEFT
+#ifdef REVIVAL_IOS
+        && (!revival_panels_bag_open() || event.event == wm_mouse_event::RELEASE)
+#endif
+        )
     {
         // TODO: Handle skill transferral using TILES_MOD_SHIFT.
 #ifdef WIZARD
